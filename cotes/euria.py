@@ -15,9 +15,11 @@ et p2 = P(Moins de L2) :
 
 L'espérance d'un milieu est la somme de celles de ses deux paris. Quand Pinnacle n'a pas l'une des deux lignes, sa
 probabilité est estimée (``estime``) : Poisson pour les totaux de buts (football, hockey) à partir de la ligne connue
-la plus proche, loi normale ajustée sur au moins deux lignes connues ailleurs. Mises « équilibrées » (même retour hors du milieu),
-100 € au total. Gardés : les deux cotes justes connues, une probabilité de milieu positive, une espérance positive ;
-tous, même plusieurs par match (paires de lignes différentes), classés par espérance.
+la plus proche, loi normale ajustée sur au moins deux lignes connues ailleurs (écart-type élargi, ``FACTEUR_SIGMA``).
+Mises « équilibrées » (même retour hors du milieu), 100 € au total. Gardés : les deux cotes justes connues, une
+probabilité de milieu positive, une espérance d'au moins ``SEUIL_SUIVI``, pas une échelle de lignes alternatives
+(``LARGEUR_MAX``) ; tous, même plusieurs par match (paires de lignes différentes), classés par espérance. En value :
+espérance positive et chance d'un modèle vérifié (``MODELES_FIABLES`` : deux lignes chez la référence, ou Poisson).
 
 Conversions de freebets. Pour chaque bookmaker B et chaque issue d'un marché complet (1N2, vainqueur, les deux
 équipes marquent, handicaps et totaux à demi-ligne ; 1N2 aussi contre la double chance des deux autres issues), le
@@ -61,7 +63,7 @@ REGLES_PUBLIES = 60
 # découpages faits dans le navigateur). Colonnes dans l'ordre de STATS_COLONNES.
 STATS_COLONNES = ("debut", "match", "sport", "ligue", "marche", "periode", "largeur", "reference", "bookmakers", "cotes",
                   "esperance", "p_milieu", "estime", "milieu_100", "hors_100", "avance_h", "duree_min",
-                  "esperance_derniere", "resultat_100", "tombe", "en_value")
+                  "esperance_derniere", "resultat_100", "tombe", "en_value", "modele")
 # Chance estimée quand Pinnacle n'a pas l'une des deux lignes : loi de Poisson ajustée sur la ligne connue la plus
 # proche (totaux de buts du football et du hockey), sinon loi normale ajustée sur au moins deux lignes connues du
 # match. Une ligne estimée doit rester proche des lignes connues, et sa cote proche de sa cote estimée.
@@ -69,6 +71,20 @@ POISSON = {("football", "TOTAL"), ("hockey", "TOTAL"), ("football", "TOTAL_DOM")
            ("hockey", "TOTAL_DOM"), ("hockey", "TOTAL_EXT")}
 ECART_POISSON_MAX = 2.0           # buts entre la ligne estimée et la ligne connue
 ECART_NORMALE_MAX = 1.0           # en écarts-types, hors de l'intervalle des lignes connues
+# Écart-type de la loi normale multiplié par ce facteur. Ajustée sur les lignes de Pinnacle proches de la ligne
+# principale, elle était trop étroite : sur les milieux réglés du 22 au 29/11/2026, scores réels du basket 1,6 fois plus
+# dispersés que prévu sur les handicaps et 1,9 fois sur les totaux (même facteur sur chaque moitié de la période),
+# chance du milieu surestimée de 35 % (docs/milieux-euria.md, etudes/milieux_euria.py). Autres sports : pas assez de
+# matchs pour le mesurer.
+FACTEUR_SIGMA = {("basket", "HANDICAP"): 1.6, ("basket", "TOTAL"): 1.8}
+# Modèles dont la chance du milieu s'est vérifiée sur les milieux réglés : les deux lignes chez la référence, Poisson
+# (totaux de buts du football : 54 milieux tombés pour 56 attendus). Un milieu estimé par la loi normale reste suivi
+# (réglé, archivé, onglet Stats) mais n'est jamais en value tant que la loi corrigée n'est pas vérifiée.
+MODELES_FIABLES = frozenset({"pinnacle", "poisson"})
+# Échelles de lignes alternatives : un milieu de plus de LARGEUR_MAX résultats entiers avec une cote sous COTE_MIN_LARGE
+# est écarté (pas suivi). Au 29/11 : 60 % des milieux réglés, 68 % des pertes, 2 900 tombés pour 4 485 attendus.
+LARGEUR_MAX = 10
+COTE_MIN_LARGE = 1.25
 UNITES = {"football": "buts", "hockey": "buts", "handball": "buts", "basket": "points", "football_americain": "points",
           "rugby": "points", "volley": "points", "badminton": "points", "tennis_de_table": "points"}
 
@@ -120,9 +136,10 @@ def _lambda(x: float, p: float) -> float | None:
     return (bas + haut) / 2
 
 
-def _survie(sport: str | None, marche: str, connus: dict[float, float]):
-    """S(x) = P(X > x) estimée à partir des points connus {x: P(X > x)} de Pinnacle, et la règle d'éloignement ;
-    None si on ne peut pas estimer."""
+def _survie(sport: str | None, marche: str, connus: dict[float, float]) -> tuple | None:
+    """(S, modèle) : S(x) = P(X > x) estimée à partir des points connus {x: P(X > x)} de Pinnacle, avec la règle
+    d'éloignement ; modèle = {"modele": "poisson"} ou {"modele": "normale", "mu", "sigma"} (sigma corrigé par
+    ``FACTEUR_SIGMA``). None si on ne peut pas estimer."""
     if not connus:
         return None
     if (sport, marche) in POISSON:
@@ -132,7 +149,7 @@ def _survie(sport: str | None, marche: str, connus: dict[float, float]):
                 return None
             lam = _lambda(x0, connus[x0])
             return _poisson_queue(lam, x) if lam else None
-        return s_poisson
+        return s_poisson, {"modele": "poisson"}
     if len(connus) < 2 or sport in ("football", "hockey"):
         return None                       # écart de buts : trop peu de valeurs pour une loi normale
     N = NormalDist()
@@ -149,12 +166,13 @@ def _survie(sport: str | None, marche: str, connus: dict[float, float]):
         return None
     mu = xm - sigma * zm
     lo, hi = min(connus), max(connus)
+    large = sigma * FACTEUR_SIGMA.get((sport, marche), 1.0)
 
     def s_normale(x):
-        if x < lo - ECART_NORMALE_MAX * sigma or x > hi + ECART_NORMALE_MAX * sigma:
+        if x < lo - ECART_NORMALE_MAX * sigma or x > hi + ECART_NORMALE_MAX * sigma:   # éloignement : sigma ajusté
             return None
-        return 1 - N.cdf((x - mu) / sigma)
-    return s_normale
+        return 1 - N.cdf((x - mu) / large)
+    return s_normale, {"modele": "normale", "mu": round(mu, 2), "sigma": round(large, 2)}
 
 
 def _connus(lignes: dict, marche: str) -> dict[float, float]:
@@ -183,7 +201,7 @@ def milieux(familles: dict, matchs: dict, maintenant: datetime, total: float = T
         haut_i, bas_i = SB.DEMI_LIGNE[marche]          # issue qui gagne quand X est haut (Plus, domicile), bas
         match = matchs.get((nom, mid)) or {}
         connus = _connus(lignes, marche)
-        survie = _survie(match.get("sport"), marche, connus)
+        survie, modele_estime = _survie(match.get("sport"), marche, connus) or (None, {})
         for l1, l2 in product(lignes, lignes):
             bas, haut = bornes(marche, l1, l2)
             if not bas < haut:
@@ -193,6 +211,8 @@ def milieux(familles: dict, matchs: dict, maintenant: datetime, total: float = T
             if not a or not b:
                 continue
             a, b = a[0], b[0]
+            if math.floor(haut) - math.ceil(bas) + 1 > LARGEUR_MAX and min(a["cote"], b["cote"]) < COTE_MIN_LARGE:
+                continue                                 # échelle de lignes alternatives (LARGEUR_MAX)
             # P(Plus de l1) = S(bas), P(Moins de l2) = 1 − S(haut) ; Pinnacle d'abord, sinon estimée
             p1 = connus.get(bas)
             p2 = None if haut not in connus else 1 - connus[haut]
@@ -219,6 +239,7 @@ def milieux(familles: dict, matchs: dict, maintenant: datetime, total: float = T
             esperance = m1 * (c1 * p1 - 1) + m2 * (c2 * p2 - 1)
             if esperance <= SEUIL_SUIVI:
                 continue
+            modele_m = modele_estime if estime else {"modele": "pinnacle"}
             cle_m = "|".join(str(x) for x in (nom, mid, marche, periode, l1, l2))
             jambes = []
             for i, (j, ligne, p) in enumerate(((a, l1, p1), (b, l2, p2))):
@@ -233,11 +254,11 @@ def milieux(familles: dict, matchs: dict, maintenant: datetime, total: float = T
                 "match": f'{match.get("domicile")} – {match.get("exterieur")}', "reference": nom, "marche": marche,
                 "periode": periode, "ecart": marche.endswith("HANDICAP"), "unite": unite(marche, match.get("sport")),
                 "bornes": [bas, haut], "de": math.ceil(bas), "a": math.floor(haut),
-                "jambes": jambes, "estime": bool(estime),
+                "jambes": jambes, "estime": bool(estime), **modele_m, "lignes_connues": len(connus),
                 "p_milieu": round(p_milieu, 4), "p_dessous": round(1 - p1, 4), "p_dessus": round(1 - p2, 4),
                 "mises_100": [round(m1, 2), round(m2, 2)], "milieu_100": round(m1 * c1 + m2 * c2 - total, 2),
                 "hors_100": round(m1 * c1 - total, 2), "esperance_100": round(esperance, 2),
-                "en_value": esperance > 0}
+                "en_value": esperance > 0 and modele_m["modele"] in MODELES_FIABLES}
     return sorted(meilleurs.values(), key=lambda x: -x["esperance_100"])
 
 
@@ -336,6 +357,8 @@ def _instantane(m: dict, t: str) -> dict:
     s'il était hors value avant (``value_depuis``)."""
     en_value = m.get("en_value", m["esperance_100"] > 0)
     return {"esperance_initiale": m["esperance_100"], "p_milieu_initiale": m["p_milieu"], "estime": bool(m.get("estime")),
+            # pour recaler le modèle pari par pari : chance de chaque côté, modèle, lignes de la référence
+            **{k: m[k] for k in ("p_dessous", "p_dessus", "modele", "mu", "sigma", "lignes_connues") if k in m},
             "en_value": en_value, **({"value_depuis": t} if en_value else {}),
             "bookmakers": sorted({j["bookmaker"] for j in m["jambes"]}),
             "cotes": [j["cote"] for j in m["jambes"]], "lignes": [j["ligne"] for j in m["jambes"]],
@@ -471,6 +494,16 @@ def _heures(a: str | None, b: str | None, par: float) -> float | None:
     return None if ta is None or tb is None else round((tb - ta).total_seconds() / par, 1)
 
 
+def modele(e: dict) -> str:
+    """Modèle de la chance du milieu : enregistré, ou déduit pour les milieux d'avant le 29/11/2026 (pas estimée :
+    les deux lignes chez la référence ; estimée : Poisson pour les totaux de buts, loi normale sinon)."""
+    if e.get("modele"):
+        return e["modele"]
+    if not e.get("estime"):
+        return "pinnacle"
+    return "poisson" if (e.get("sport"), e.get("marche")) in POISSON else "normale"
+
+
 def stats(episodes: list[dict]) -> dict:
     """Fichier ``euria-stats.json`` : chaque milieu réglé, du plus récent au plus ancien, pour l'onglet Stats de la page
     Euria (résultat par sport, type de pari, largeur du milieu, espérance, chance, bookmaker…). ``largeur`` : nombre de
@@ -482,6 +515,7 @@ def stats(episodes: list[dict]) -> dict:
                     key=lambda e: e.get("debut") or "", reverse=True):
         de, a = e.get("de"), e.get("a")
         x = {**e, "esperance": e.get("esperance_initiale"), "p_milieu": e.get("p_milieu_initiale"), "en_value": en_value(e),
+             "modele": modele(e),
              "largeur": a - de + 1 if isinstance(de, (int, float)) and isinstance(a, (int, float)) else None,
              "avance_h": _heures(e.get("premier"), e.get("debut"), 3600),
              "duree_min": _heures(e.get("premier"), e.get("dernier"), 60), "tombe": bool(e.get("tombe"))}

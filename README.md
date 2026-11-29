@@ -134,7 +134,7 @@ couvert dès 1 %, avec l'une ou l'autre case.
 référence aux deux lignes : P(milieu) = p1 + p2 − 1, espérance = somme de celles des deux paris ; quand la référence
 n'a pas une des lignes, sa probabilité est estimée, marquée « estimée » : Poisson ajusté sur la ligne connue la plus
 proche pour les totaux de buts du football et du hockey, à 2 buts au plus ; loi normale ajustée sur au moins deux
-lignes connues ailleurs ; la cote doit rester à −30 %/+15 % de sa cote estimée) et, pour chaque
+lignes connues ailleurs, écart-type élargi au basket, `FACTEUR_SIGMA` ; la cote doit rester à −30 %/+15 % de sa cote estimée ; en value seulement avec les deux lignes chez la référence ou Poisson, `MODELES_FIABLES` ; échelles de lignes alternatives écartées, `LARGEUR_MAX` ; audit du 29/11 : `docs/milieux-euria.md`, `etudes/milieux_euria.py`) et, pour chaque
 bookmaker, les meilleurs paris pour **convertir un freebet** ou un « pari remboursé si perdant » en gain garanti.
 `donnees/euria.json` garde aussi les milieux pas encore réglés (tous ceux du cycle sont suivis, 300 seulement affichés ; 10 000 au plus) ; une fois réglés, ils passent dans `donnees/euria_regles/AAAA-MM.json` (mois du match), gardés pour toujours : bilan et Stats d'Euria, choix futur des critères. Sont aussi suivis, dans tous les sports, les milieux presque en value (espérance jusqu'à −2 € pour 100 €, `SEUIL_SUIVI`) : marqués hors value (`en_value`), jamais affichés, alertés ni comptés dans le bilan, réglés et archivés pour l'onglet Stats. Le site publie `euria.json` (à venir seulement), lu par la
 page Euria (dépôt Euria, même origine matttgic.github.io), et `euria-stats.json` : tous les milieux réglés, une ligne
