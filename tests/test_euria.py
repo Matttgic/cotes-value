@@ -60,6 +60,7 @@ def test_milieu_sur_les_totaux():
     assert m["esperance_100"] == pytest.approx(m1 * (1.95 * 0.55 - 1) + (100 - m1) * (2.0 * 0.53 - 1), abs=0.01)
     assert m["milieu_100"] == pytest.approx(97.47, abs=0.01) and m["hors_100"] == pytest.approx(-1.27, abs=0.01)
     assert m["match"] == "Lakers – Celtics" and m["reference"] == "Pinnacle"
+    assert (m["modele"], m["lignes_connues"], m["en_value"]) == ("pinnacle", 2, True)
 
 
 def test_milieu_sur_les_handicaps_et_match_ecrit_a_l_envers():
@@ -239,6 +240,8 @@ def test_stats_tous_les_milieux_regles(tmp_path):
     assert x["largeur"] == e["a"] - e["de"] + 1 and x["resultat_100"] == e["resultat_100"]
     assert x["esperance"] == e["esperance_initiale"] and x["p_milieu"] == e["p_milieu_initiale"]
     assert x["reference"] == e["reference"] and x["avance_h"] > 0 and x["duree_min"] == 0
+    assert x["modele"] == e["modele"] == "pinnacle" and e["lignes_connues"] == 2
+    assert (e["p_dessous"], e["p_dessus"]) == (pytest.approx(0.45), pytest.approx(0.47))
     from cotes.site.construction import construire
     (tmp_path / "euria.json").write_text(json.dumps(E.publier(calcul, [e], T)))
     construire(tmp_path, tmp_path / "site", T + timedelta(hours=6))
@@ -283,21 +286,50 @@ def test_chance_estimee_par_poisson_quand_pinnacle_n_a_qu_une_ligne():
     assert m["estime"] is True and m["jambes"][1]["estimee"] is True and "estimee" not in m["jambes"][0]
     assert m["p_milieu"] == pytest.approx(0.55 + p2 - 1, abs=1e-4)
     assert (m["de"], m["a"]) == (3, 3)
+    assert m["modele"] == "poisson" and m["en_value"] is (m["esperance_100"] > 0)
     loin = [fr[0], _l("PMU", 2, "TOTAL", "MOINS", 1.10, 5.5, sport="football")]     # 3 buts de la ligne connue
     assert E.milieux(*_calcul(loin, index), T) == []
 
 
 def test_chance_estimee_par_loi_normale_sur_deux_lignes_connues():
-    """Basket : Pinnacle a 210,5 et 213,5 ; Moins de 214,5 (sans Pinnacle) estimé par la loi normale ajustée."""
+    """Basket : Pinnacle a 210,5 et 213,5 ; Moins de 214,5 (sans Pinnacle) estimé par la loi normale ajustée, écart-type
+    élargi (FACTEUR_SIGMA). Suivi, jamais en value : la loi normale n'est pas vérifiée (MODELES_FIABLES)."""
+    from statistics import NormalDist
     fr = [*TOTAUX[:3], _l("Betclic", 2, "TOTAL", "MOINS", 1.80, 213.5), _l("Unibet", 3, "TOTAL", "MOINS", 1.95, 214.5)]
     index = _index(J_TOTAUX, J_TOTAUX)
     index["Pinnacle"]["unibet|3"] = _ref(AUTRE)
     out = E.milieux(*_calcul(fr, index), T)
     assert out and out[0]["jambes"][1]["ligne"] == 214.5 and out[0]["estime"] is True
-    p = out[0]["jambes"][1]["proba_juste"]
-    assert 0.53 < p < 0.62                                   # entre P(Moins 213,5) = 53 % et un peu plus
+    m = out[0]
+    z1, z2 = NormalDist().inv_cdf(0.45), NormalDist().inv_cdf(0.53)          # P(Plus) = 55 % à 210,5 et 47 % à 213,5
+    sigma = 3 / (z2 - z1)
+    mu = 210.5 - sigma * z1
+    assert m["modele"] == "normale" and m["sigma"] == pytest.approx(1.8 * sigma, abs=0.01)
+    assert m["mu"] == pytest.approx(mu, abs=0.01)
+    assert m["jambes"][1]["proba_juste"] == pytest.approx(NormalDist(mu, 1.8 * sigma).cdf(214.5), abs=1e-4)
+    assert m["esperance_100"] > 0 and m["en_value"] is False
     seul = {k: v for k, v in J_TOTAUX.items() if k[2] == 210.5}                  # une seule ligne : pas d'estimation
     assert all(not m.get("estime") for m in E.milieux(*_calcul(fr, _index(seul, seul)), T))
+
+
+def test_echelle_de_lignes_alternatives_ecartee():
+    """Plus de 200,5 à 1,13 : avec Moins de 212,5 (12 résultats, une cote sous 1,25) écarté ; avec Moins de 210,5
+    (10 résultats) gardé."""
+    fr = [_l("Winamax", 1, "TOTAL", "PLUS", 1.13, 200.5), _l("Betclic", 2, "TOTAL", "MOINS", 1.85, 212.5),
+          _l("Unibet", 3, "TOTAL", "MOINS", 2.04, 210.5)]
+    j = {_cle("TOTAL", 200.5, "PLUS"): 0.90, _cle("TOTAL", 200.5, "MOINS"): 0.10,
+         _cle("TOTAL", 212.5, "PLUS"): 0.45, _cle("TOTAL", 212.5, "MOINS"): 0.55,
+         _cle("TOTAL", 210.5, "PLUS"): 0.50, _cle("TOTAL", 210.5, "MOINS"): 0.50}
+    index = {"Pinnacle": {f"{b}|{i}": _ref(j) for i, b in enumerate(("winamax", "betclic", "unibet"), 1)}}
+    out = E.milieux(*_calcul(fr, index), T)
+    assert [(m["de"], m["a"]) for m in out] == [(201, 210)] and out[0]["en_value"] is True
+
+
+def test_modele_des_anciens_milieux():
+    assert E.modele({"modele": "normale", "estime": False}) == "normale"
+    assert E.modele({"estime": False}) == E.modele({}) == "pinnacle"
+    assert E.modele({"estime": True, "sport": "football", "marche": "TOTAL"}) == "poisson"
+    assert E.modele({"estime": True, "sport": "basket", "marche": "HANDICAP"}) == "normale"
 
 
 def test_cote_loin_de_sa_cote_estimee_ecartee():
