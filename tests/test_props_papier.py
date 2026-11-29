@@ -1,6 +1,8 @@
 """Paris fictifs props : seuil, unicité, clôture, feuille ESPN, bilan. Aucun réseau."""
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from cotes import props_papier as P
 
 NOW = datetime(2026, 11, 9, 18, tzinfo=timezone.utc)
@@ -225,3 +227,29 @@ def test_absent_de_la_feuille_complete_annule_sauf_homonyme():
     # Feuille incomplète (une équipe manque) : rien n'est annulé.
     doc = {"paris": [pari("Nolan Traore", "traore|n|")]}
     assert P.regler(doc, matchs, {"401909972": autres[:8]}, t) == 0 and doc["paris"][0]["statut"] == "en_cours"
+
+
+def test_cycle_regle_les_milieux_euria_sur_un_joueur(tmp_path, monkeypatch):
+    """Milieu Euria « Plus de 26,5 points » et « Moins de 29,5 » de L. James : réglé avec la feuille ESPN des props
+    (28 points : les deux paris gagnent), euria.json réécrit ; props_papier.json reste sans ces paris."""
+    import json
+
+    from cotes import resultats
+    from cotes.joueurs import cle_joueur
+    from scripts import cycle
+    e = {"cle": "m", "id": "m", "premier": "2026-11-09T18:00:00+00:00", "sport": "basket", "ligue": "NBA",
+         "marche": "JOUEUR:Points", "periode": "MATCH", "debut": DEBUT, "domicile": "Los Angeles Lakers",
+         "exterieur": "Boston Celtics", "joueur": "L. James", "cle_joueur": cle_joueur("L. James"),
+         "issues": ["PLUS", "MOINS"], "lignes": [26.5, 29.5], "cotes": [2.0, 2.1], "mises_100": [51.22, 48.78],
+         "milieu_100": 104.88, "hors_100": 2.44}
+    (tmp_path / "euria.json").write_text(json.dumps({"episodes_milieux": [e]}))
+    veille = [{"source": "espn", "sport": "basket", "espn_id": "99", "domicile": "Los Angeles Lakers",
+               "exterieur": "Boston Celtics", "debut": DEBUT}]
+    monkeypatch.setattr(resultats, "lire_espn", lambda sport, depuis, fin: veille)
+    monkeypatch.setattr(resultats, "_espn_json", lambda chemin, params: _feuille())
+    r = cycle._regler_props(tmp_path, [], datetime(2026, 11, 11, 4, tzinfo=timezone.utc))
+    assert r == {"regles": 0, "feuilles": 1, "milieux_joueurs": 1}
+    (x,) = json.loads((tmp_path / "euria.json").read_text())["episodes_milieux"]
+    assert x["tombe"] is True and x["score"] == [28] and x["statuts"] == ["gagne", "gagne"]
+    assert x["resultat_100"] == pytest.approx(51.22 * 1.0 + 48.78 * 1.1, abs=0.01)
+    assert json.loads((tmp_path / "props_papier.json").read_text())["paris"] == []

@@ -36,6 +36,20 @@ refaits par `python etudes/milieux_euria.py --donnees CHEMIN` (`--tous` pour inc
    et écart-type de la loi normale (`mu`, `sigma`, déjà corrigé), nombre de lignes de la référence (`lignes_connues`).
    Colonne `modele` dans `euria-stats.json` (déduite pour les milieux d'avant).
 
+## Sources ajoutées (29/11, soir)
+
+1. **Autres références** : quand Pinnacle n'a pas une ligne, sa chance est prise chez Matchbook, Smarkets, Betfair ou
+   Polymarket (modèle `autre_reference`, en value), à condition qu'au moins une ligne soit commune et que les deux
+   références s'y accordent à 3 points de pourcentage près (`TOLERANCE_REFERENCES`), lue depuis moins de 10 min.
+   Volume non mesuré : les lignes des bourses ne sont pas archivées depuis le 14/11 (ce jour-là : Matchbook sur 703
+   marchés handicap ou total, Smarkets sur 491, Pinnacle sur 10 506).
+2. **Paris joueurs** (Winamax, Unibet ; référence Pinnacle) : même recherche, par joueur et statistique. Au 29/11,
+   Pinnacle n'a qu'une ligne par joueur et statistique dans 97 % des cas : les milieux joueurs en value (deux lignes
+   chez la référence) seront rares. Ligne absente estimée par Poisson pour les passes et rebonds du basket, les passes
+   et points du hockey (dispersion 0,9 à 1,1 sur les paris fictifs réglés ; 1,45 pour les points du basket, pas
+   estimés) : modèle `poisson_joueur`, suivi, pas en value. Règlement : feuille de match ESPN, comme les paris joueurs
+   fictifs (`props_papier.regler`).
+
 ## Suite
 
 - Juger un milieu par match : il en faut environ **450** pour voir un avantage de +3 % (écart-type de 32 € pour 100 €

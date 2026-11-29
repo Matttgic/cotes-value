@@ -45,8 +45,14 @@ def _regler_props(donnees: Path, enregistrements: list, maintenant: datetime) ->
     from cotes import props_papier
     from cotes.resultats import _espn_json, lire_espn
     doc = props_papier.lire(donnees)
+    # milieux de la page Euria sur un joueur : chaque pari réglé comme un prop fictif, avec les mêmes feuilles
+    doc_euria = lire_json(donnees / "euria.json", {})
+    doc_euria = doc_euria if isinstance(doc_euria, dict) else {}
+    milieux_joueurs = euria.paris_joueurs_a_regler(
+        [e for e in doc_euria.get("episodes_milieux") or [] if isinstance(e, dict)], maintenant)
+    jambes = [j for _, js in milieux_joueurs for j in js]
     ouverts = [p for p in doc.get("paris") or [] if p.get("statut") == "en_cours"
-               and (props_papier._heure(p.get("debut")) or maintenant) <= maintenant]
+               and (props_papier._heure(p.get("debut")) or maintenant) <= maintenant] + jambes
     if not ouverts:
         return {"regles": 0, "feuilles": 0}
     matchs = props_papier.matchs_espn(enregistrements)
@@ -58,12 +64,17 @@ def _regler_props(donnees: Path, enregistrements: list, maintenant: datetime) ->
         depuis = min((props_papier._heure(p.get("debut")) for p in orphelins if p.get("sport") == sport
                       and props_papier._heure(p.get("debut"))), default=maintenant)
         matchs += props_papier.matchs_espn(lire_espn(sport, depuis - timedelta(hours=12), maintenant))
-    ids = props_papier.feuilles_a_lire(doc, matchs, maintenant)
+    tous = {**doc, "paris": [*(doc.get("paris") or []), *jambes]}   # mêmes objets : doc est réglé en place
+    ids = props_papier.feuilles_a_lire(tous, matchs, maintenant)
     sport_de = {str(m.get("espn_id")): m.get("sport") for m in matchs}
     feuilles = props_papier.charger_feuilles([(i, sport_de.get(i)) for i in ids if sport_de.get(i)], _espn_json)
-    n = props_papier.regler(doc, matchs, feuilles, maintenant)
+    n = props_papier.regler(tous, matchs, feuilles, maintenant)
     props_papier.ecrire(donnees, doc)
-    return {"regles": n, "feuilles": len(feuilles)}
+    regles_milieux = sum(euria.regler_joueur(e, js) for e, js in milieux_joueurs)
+    if regles_milieux:
+        ecrire_json(donnees / "euria.json", doc_euria, compact=True)
+    n_jambes = sum(1 for j in jambes if j.get("statut") != "en_cours")
+    return {"regles": n - n_jambes, "feuilles": len(feuilles), "milieux_joueurs": regles_milieux}
 
 
 def regler_episode(e: dict, resultat: dict) -> bool:

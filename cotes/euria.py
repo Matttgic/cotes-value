@@ -19,7 +19,10 @@ la plus proche, loi normale ajustée sur au moins deux lignes connues ailleurs (
 Mises « équilibrées » (même retour hors du milieu), 100 € au total. Gardés : les deux cotes justes connues, une
 probabilité de milieu positive, une espérance d'au moins ``SEUIL_SUIVI``, pas une échelle de lignes alternatives
 (``LARGEUR_MAX``) ; tous, même plusieurs par match (paires de lignes différentes), classés par espérance. En value :
-espérance positive et chance d'un modèle vérifié (``MODELES_FIABLES`` : deux lignes chez la référence, ou Poisson).
+espérance positive et chance d'un modèle vérifié (``MODELES_FIABLES`` : deux lignes chez la référence, Poisson, ou ligne
+d'une autre référence d'accord avec le pivot, ``TOLERANCE_REFERENCES``). Les paris joueurs (« Plus de » 6,5 rebonds
+et « Moins de » 8,5 du même joueur) donnent aussi des milieux (``familles_joueurs``), réglés avec la feuille de match
+ESPN des paris joueurs fictifs (``paris_joueurs_a_regler``, ``regler_joueur``).
 
 Conversions de freebets. Pour chaque bookmaker B et chaque issue d'un marché complet (1N2, vainqueur, les deux
 équipes marquent, handicaps et totaux à demi-ligne ; 1N2 aussi contre la double chance des deux autres issues), le
@@ -41,6 +44,7 @@ from itertools import product
 from statistics import NormalDist, median
 
 from . import surebets as SB
+from .joueurs import cle_joueur
 
 TOTAL = 100.0
 MILIEUX_MAX = 300                 # milieux en value publiés (poids de la page) ; tous sont suivis pour les Stats
@@ -63,7 +67,7 @@ REGLES_PUBLIES = 60
 # découpages faits dans le navigateur). Colonnes dans l'ordre de STATS_COLONNES.
 STATS_COLONNES = ("debut", "match", "sport", "ligue", "marche", "periode", "largeur", "reference", "bookmakers", "cotes",
                   "esperance", "p_milieu", "estime", "milieu_100", "hors_100", "avance_h", "duree_min",
-                  "esperance_derniere", "resultat_100", "tombe", "en_value", "modele")
+                  "esperance_derniere", "resultat_100", "tombe", "en_value", "modele", "joueur")
 # Chance estimée quand Pinnacle n'a pas l'une des deux lignes : loi de Poisson ajustée sur la ligne connue la plus
 # proche (totaux de buts du football et du hockey), sinon loi normale ajustée sur au moins deux lignes connues du
 # match. Une ligne estimée doit rester proche des lignes connues, et sa cote proche de sa cote estimée.
@@ -80,7 +84,20 @@ FACTEUR_SIGMA = {("basket", "HANDICAP"): 1.6, ("basket", "TOTAL"): 1.8}
 # Modèles dont la chance du milieu s'est vérifiée sur les milieux réglés : les deux lignes chez la référence, Poisson
 # (totaux de buts du football : 54 milieux tombés pour 56 attendus). Un milieu estimé par la loi normale reste suivi
 # (réglé, archivé, onglet Stats) mais n'est jamais en value tant que la loi corrigée n'est pas vérifiée.
-MODELES_FIABLES = frozenset({"pinnacle", "poisson"})
+MODELES_FIABLES = frozenset({"pinnacle", "poisson", "autre_reference"})
+# Ligne absente chez la référence du match : sa chance est prise chez une autre référence (bourses Matchbook, Smarkets,
+# Betfair, Polymarket ; Pinnacle quand une autre référence sert de pivot), modèle « autre_reference », seulement si les
+# deux références ont au moins une ligne en commun et sont d'accord sur chacune à TOLERANCE_REFERENCES près.
+TOLERANCE_REFERENCES = 0.03
+# Paris joueurs (points, rebonds, passes… ; cotes/joueurs.py) : mêmes milieux, « Plus de » une ligne et « Moins de »
+# une ligne plus haute du même joueur. Ligne absente chez la référence : Poisson seulement pour les statistiques qui
+# en sont proches (paris joueurs fictifs réglés au 29/11 : dispersion autour de Poisson 0,9 à 1,1 pour les passes et
+# rebonds au basket, les passes et points au hockey ; 1,45 pour les points au basket, pas estimés). Modèle
+# « poisson_joueur », pas encore vérifié sur des milieux : suivi, jamais en value.
+POISSON_JOUEURS = {("basket", "JOUEUR:Assists"), ("basket", "JOUEUR:Rebounds"), ("hockey", "JOUEUR:Assists"),
+                   ("hockey", "JOUEUR:Points")}
+UNITES_JOUEUR = {"Points": "points", "Rebounds": "rebonds", "Assists": "passes", "ThreePoints": "paniers à 3 points",
+                 "PointsReboundsAssists": "points, rebonds et passes", "Goals": "buts", "ShotsOnGoal": "tirs cadrés"}
 # Échelles de lignes alternatives : un milieu de plus de LARGEUR_MAX résultats entiers avec une cote sous COTE_MIN_LARGE
 # est écarté (pas suivi). Au 29/11 : 60 % des milieux réglés, 68 % des pertes, 2 900 tombés pour 4 485 attendus.
 LARGEUR_MAX = 10
@@ -94,11 +111,18 @@ def _t(s) -> datetime | None:
 
 
 def unite(marche: str, sport: str | None) -> str:
+    if marche.startswith("JOUEUR:"):
+        return UNITES_JOUEUR.get(marche[7:], "")
     if marche.startswith("JEUX_"):
         return "jeux"
     if marche.startswith("SETS_"):
         return "sets"
     return UNITES.get(sport or "", "")
+
+
+def issues_ligne(marche: str) -> tuple[str, str] | None:
+    """(issue qui gagne quand le résultat est haut, quand il est bas) d'un marché à demi-ligne ; None sinon."""
+    return ("PLUS", "MOINS") if marche.startswith("JOUEUR:") else SB.DEMI_LIGNE.get(marche)
 
 
 def bornes(marche: str, ligne_haute: float, ligne_basse: float) -> tuple[float, float]:
@@ -142,14 +166,14 @@ def _survie(sport: str | None, marche: str, connus: dict[float, float]) -> tuple
     ``FACTEUR_SIGMA``). None si on ne peut pas estimer."""
     if not connus:
         return None
-    if (sport, marche) in POISSON:
+    if (sport, marche) in POISSON or (sport, marche) in POISSON_JOUEURS:
         def s_poisson(x):
             x0 = min(connus, key=lambda c: (abs(c - x), c))
             if abs(x0 - x) > ECART_POISSON_MAX:
                 return None
             lam = _lambda(x0, connus[x0])
             return _poisson_queue(lam, x) if lam else None
-        return s_poisson, {"modele": "poisson"}
+        return s_poisson, {"modele": "poisson_joueur" if marche.startswith("JOUEUR:") else "poisson"}
     if len(connus) < 2 or sport in ("football", "hockey"):
         return None                       # écart de buts : trop peu de valeurs pour une loi normale
     N = NormalDist()
@@ -178,7 +202,7 @@ def _survie(sport: str | None, marche: str, connus: dict[float, float]) -> tuple
 def _connus(lignes: dict, marche: str) -> dict[float, float]:
     """Points connus de la survie S(x) = P(X > x) : X = total (Plus à L gagne si X > L) ou écart domicile −
     extérieur (domicile à h gagne si X > −h)."""
-    haut_i, bas_i = SB.DEMI_LIGNE[marche]
+    haut_i, bas_i = issues_ligne(marche)
     out: dict[float, float] = {}
     for ligne, issues in lignes.items():
         x = -ligne if marche.endswith("HANDICAP") else ligne
@@ -189,18 +213,72 @@ def _connus(lignes: dict, marche: str) -> dict[float, float]:
     return out
 
 
-def milieux(familles: dict, matchs: dict, maintenant: datetime, total: float = TOTAL) -> list[dict]:
-    """Milieux en value du cycle, de la meilleure espérance à la moins bonne (``familles`` et ``matchs`` :
-    ``surebets.candidates``)."""
+def _ordre_reference(nom: str) -> tuple:
+    return (SB.ORDRE_REFERENCES.index(nom) if nom in SB.ORDRE_REFERENCES else len(SB.ORDRE_REFERENCES), nom)
+
+
+def autres_references(index: dict, maintenant: datetime) -> dict[tuple, dict[str, dict]]:
+    """Lignes des références qui ne servent pas de pivot au match, dans le sens du pivot : (pivot, rencontre, marché,
+    période[, joueur]) -> autre référence -> {ligne: {issue: [{"proba_juste": p}]}} (forme de ``_connus``). Lignes
+    fiables de l'association (``comparaison.indexer``, pas au prix prudent), lues depuis moins de ``SB.AGE_MAX``."""
+    out: dict[tuple, dict[str, dict]] = {}
+    for mid_fr, (nom, mid_ref, inverse) in SB.pivots(index).items():
+        for autre, par_match in (index or {}).items():
+            if autre == nom or not isinstance(par_match, dict):
+                continue
+            for r in (par_match.get(mid_fr) or {}).values():
+                if not isinstance(r, dict) or r.get("prix_prudent") or not 0 < (r.get("proba_juste") or 0) < 1:
+                    continue
+                lu = _t(r.get("collecte"))
+                if lu is None or abs(maintenant - lu) > SB.AGE_MAX:
+                    continue
+                x = {k: r.get(k) for k in ("marche", "periode", "ligne", "issue", "joueur", "domicile", "exterieur")}
+                if not x["marche"] or not x["issue"]:
+                    continue
+                if bool(r.get("inverse")) != bool(inverse):         # autre référence -> match français -> pivot
+                    x = SB.inverser(x)
+                marche, issues = str(x["marche"]), issues_ligne(str(x["marche"]))
+                if not issues or x["issue"] not in issues or not SB.demi_ligne(x["ligne"]):
+                    continue
+                g = (nom, mid_ref, marche, x["periode"],
+                     *((cle_joueur(x.get("joueur")),) if marche.startswith("JOUEUR:") else ()))
+                (out.setdefault(g, {}).setdefault(autre, {}).setdefault(round(float(x["ligne"]), 2), {})
+                 .setdefault(x["issue"], [{"proba_juste": r["proba_juste"]}]))
+    return out
+
+
+def _completer(connus: dict[float, float], par_reference: dict[str, dict], marche: str) -> dict[float, tuple]:
+    """Points {x: (P(X > x), référence)} des autres références aux lignes que le pivot n'a pas : seulement une
+    référence qui a au moins une ligne commune avec le pivot et s'accorde avec lui sur chacune
+    (``TOLERANCE_REFERENCES``)."""
+    out: dict[float, tuple] = {}
+    for autre in sorted(par_reference, key=_ordre_reference):
+        pts = _connus(par_reference[autre], marche)
+        communs = set(pts) & set(connus)
+        if not communs or max(abs(pts[x] - connus[x]) for x in communs) > TOLERANCE_REFERENCES:
+            continue
+        for x, p in pts.items():
+            if x not in connus:
+                out.setdefault(x, (p, autre))
+    return out
+
+
+def milieux(familles: dict, matchs: dict, maintenant: datetime, total: float = TOTAL,
+            autres: dict | None = None) -> list[dict]:
+    """Milieux du cycle, de la meilleure espérance à la moins bonne (``familles`` et ``matchs`` :
+    ``surebets.candidates`` et ``familles_joueurs`` ; ``autres`` : ``autres_references``)."""
     groupes: dict[tuple, dict] = {}
-    for (nom, mid, marche, periode, ligne), issues in familles.items():
-        if marche in SB.DEMI_LIGNE and SB.demi_ligne(ligne):
-            groupes.setdefault((nom, mid, marche, periode), {})[ligne] = issues
+    for fam, issues in familles.items():
+        nom, mid, marche, periode, ligne = fam[:5]
+        if issues_ligne(marche) and SB.demi_ligne(ligne):
+            groupes.setdefault((nom, mid, marche, periode, *fam[5:]), {})[ligne] = issues
     meilleurs: dict[tuple, dict] = {}
-    for (nom, mid, marche, periode), lignes in groupes.items():
-        haut_i, bas_i = SB.DEMI_LIGNE[marche]          # issue qui gagne quand X est haut (Plus, domicile), bas
+    for g, lignes in groupes.items():
+        nom, mid, marche, periode = g[:4]
+        haut_i, bas_i = issues_ligne(marche)            # issue qui gagne quand X est haut (Plus, domicile), bas
         match = matchs.get((nom, mid)) or {}
         connus = _connus(lignes, marche)
+        ailleurs = _completer(connus, (autres or {}).get(g) or {}, marche)
         survie, modele_estime = _survie(match.get("sport"), marche, connus) or (None, {})
         for l1, l2 in product(lignes, lignes):
             bas, haut = bornes(marche, l1, l2)
@@ -213,10 +291,14 @@ def milieux(familles: dict, matchs: dict, maintenant: datetime, total: float = T
             a, b = a[0], b[0]
             if math.floor(haut) - math.ceil(bas) + 1 > LARGEUR_MAX and min(a["cote"], b["cote"]) < COTE_MIN_LARGE:
                 continue                                 # échelle de lignes alternatives (LARGEUR_MAX)
-            # P(Plus de l1) = S(bas), P(Moins de l2) = 1 − S(haut) ; Pinnacle d'abord, sinon estimée
+            # P(Plus de l1) = S(bas), P(Moins de l2) = 1 − S(haut) : le pivot, sinon une autre référence, sinon estimée
             p1 = connus.get(bas)
             p2 = None if haut not in connus else 1 - connus[haut]
-            estime = []
+            estime, prises = [], {}
+            if p1 is None and bas in ailleurs:
+                p1, prises[0] = ailleurs[bas]
+            if p2 is None and haut in ailleurs:
+                p2, prises[1] = 1 - ailleurs[haut][0], ailleurs[haut][1]
             if p1 is None and survie:
                 s = survie(bas)
                 p1 = s if s is not None and 0 < s < 1 else None
@@ -229,7 +311,7 @@ def milieux(familles: dict, matchs: dict, maintenant: datetime, total: float = T
                 continue
             c1, c2 = a["cote"], b["cote"]
             if any(not (SB.ECART_JUSTE_BAS <= c * p - 1 <= SB.ECART_JAMBE_MAX)
-                   for i, (c, p) in enumerate(((c1, p1), (c2, p2))) if i in estime):
+                   for i, (c, p) in enumerate(((c1, p1), (c2, p2))) if i in estime or i in prises):
                 continue                                 # cote loin de sa cote estimée : mal lue ou modèle faux
             p_milieu = p1 + p2 - 1
             if p_milieu <= 0:
@@ -239,20 +321,27 @@ def milieux(familles: dict, matchs: dict, maintenant: datetime, total: float = T
             esperance = m1 * (c1 * p1 - 1) + m2 * (c2 * p2 - 1)
             if esperance <= SEUIL_SUIVI:
                 continue
-            modele_m = modele_estime if estime else {"modele": "pinnacle"}
-            cle_m = "|".join(str(x) for x in (nom, mid, marche, periode, l1, l2))
+            if estime:
+                modele_m = modele_estime
+            elif prises:
+                modele_m = {"modele": "autre_reference", "autre_reference": "/".join(sorted(set(prises.values())))}
+            else:
+                modele_m = {"modele": "pinnacle"}
+            cle_m = "|".join(str(x) for x in (*g, l1, l2))
             jambes = []
             for i, (j, ligne, p) in enumerate(((a, l1, p1), (b, l2, p2))):
                 j = {**j, "ligne": ligne}
-                if i in estime:
+                if i in estime or i in prises:
                     j.update(proba_juste=round(p, 5), cote_juste=round(1 / p, 3), ecart=round(j["cote"] * p - 1, 4),
-                             estimee=True)
+                             **({"estimee": True} if i in estime else {"reference": prises[i]}))
                 jambes.append(j)
+            joueur = {"joueur": a.get("joueur") or b.get("joueur"), "cle_joueur": g[4]} if len(g) > 4 else {}
             meilleurs[cle_m] = {
                 "id": hashlib.sha1(cle_m.encode()).hexdigest()[:16], "cle": cle_m,
                 "detecte": maintenant.isoformat(timespec="seconds"), **match,
                 "match": f'{match.get("domicile")} – {match.get("exterieur")}', "reference": nom, "marche": marche,
-                "periode": periode, "ecart": marche.endswith("HANDICAP"), "unite": unite(marche, match.get("sport")),
+                "periode": periode, **joueur, "ecart": marche.endswith("HANDICAP"),
+                "unite": unite(marche, match.get("sport")),
                 "bornes": [bas, haut], "de": math.ceil(bas), "a": math.floor(haut),
                 "jambes": jambes, "estime": bool(estime), **modele_m, "lignes_connues": len(connus),
                 "p_milieu": round(p_milieu, 4), "p_dessous": round(1 - p1, 4), "p_dessus": round(1 - p2, 4),
@@ -260,6 +349,38 @@ def milieux(familles: dict, matchs: dict, maintenant: datetime, total: float = T
                 "hors_100": round(m1 * c1 - total, 2), "esperance_100": round(esperance, 2),
                 "en_value": esperance > 0 and modele_m["modele"] in MODELES_FIABLES}
     return sorted(meilleurs.values(), key=lambda x: -x["esperance_100"])
+
+
+def familles_joueurs(francais: list[dict], index: dict, maintenant: datetime,
+                     controle: tuple[dict, dict] | None = None) -> tuple[dict, dict]:
+    """Familles des paris joueurs à demi-ligne (``surebets.candidates`` les laisse de côté) : (référence, rencontre,
+    marché, période, ligne, joueur) -> issue -> jambes ; mêmes garde-fous (``SB._raison``). Un pari joueur ne change
+    pas avec le sens du match : seuls les noms des équipes sont mis dans le sens de la référence."""
+    piv = SB.pivots(index)
+    familles: dict[tuple, dict] = {}
+    matchs: dict[tuple, dict] = {}
+    for l in francais:
+        marche = str(l.get("marche") or "")
+        if not marche.startswith("JOUEUR:") or str(l.get("periode") or "").endswith("?") or SB.hors_perimetre_anj(l):
+            continue
+        joueur = cle_joueur(l.get("joueur"))
+        p = piv.get(l.get("match_id"))
+        if not joueur or p is None or l.get("issue") not in ("PLUS", "MOINS") or not SB.demi_ligne(l.get("ligne")):
+            continue
+        nom, mid_ref, inverse = p
+        juste = (index.get(nom) or {}).get(l["match_id"], {}).get(SB.cle(l))
+        if SB._raison(l, juste, maintenant, controle):
+            continue
+        fam = (nom, mid_ref, marche, l["periode"], round(float(l["ligne"]), 2), joueur)
+        sens = "plus" if l["issue"] == "PLUS" else "moins"
+        nombre = f'{float(l["ligne"]):g}'.replace(".", ",")
+        pari = f'{l.get("joueur")} : {sens} de {nombre} {unite(marche, l.get("sport"))}'.rstrip()
+        familles.setdefault(fam, {}).setdefault(l["issue"], []).append(
+            {**SB._jambe(l, l["issue"], juste), "joueur": l.get("joueur"), "pari": pari})
+        dom, ext = (l.get("exterieur"), l.get("domicile")) if inverse else (l.get("domicile"), l.get("exterieur"))
+        matchs.setdefault((nom, mid_ref), {"sport": l.get("sport"), "ligue": l.get("ligue"), "domicile": dom,
+                                           "exterieur": ext, "debut": l.get("debut")})
+    return familles, matchs
 
 
 # --------------------------------------------------------------------------- conversions de freebets
@@ -349,7 +470,11 @@ def conversions(familles: dict, matchs: dict, maintenant: datetime, par_book: in
 def calculer(francais: list[dict], index: dict, maintenant: datetime,
              controle: tuple[dict, dict] | None = None) -> dict:
     familles, matchs, _ = SB.candidates(francais, index, maintenant, controle)
-    return {"milieux": milieux(familles, matchs, maintenant), "conversions": conversions(familles, matchs, maintenant)}
+    joueurs, matchs_joueurs = familles_joueurs(francais, index, maintenant, controle)
+    tous = {**familles, **joueurs}
+    return {"milieux": milieux(tous, {**matchs_joueurs, **matchs}, maintenant,
+                               autres=autres_references(index, maintenant)),
+            "conversions": conversions(familles, matchs, maintenant)}
 
 
 def _instantane(m: dict, t: str) -> dict:
@@ -358,7 +483,8 @@ def _instantane(m: dict, t: str) -> dict:
     en_value = m.get("en_value", m["esperance_100"] > 0)
     return {"esperance_initiale": m["esperance_100"], "p_milieu_initiale": m["p_milieu"], "estime": bool(m.get("estime")),
             # pour recaler le modèle pari par pari : chance de chaque côté, modèle, lignes de la référence
-            **{k: m[k] for k in ("p_dessous", "p_dessus", "modele", "mu", "sigma", "lignes_connues") if k in m},
+            **{k: m[k] for k in ("p_dessous", "p_dessus", "modele", "mu", "sigma", "lignes_connues", "autre_reference")
+               if k in m},
             "en_value": en_value, **({"value_depuis": t} if en_value else {}),
             "bookmakers": sorted({j["bookmaker"] for j in m["jambes"]}),
             "cotes": [j["cote"] for j in m["jambes"]], "lignes": [j["ligne"] for j in m["jambes"]],
@@ -388,7 +514,8 @@ def suivre(etat: dict | None, actuels: list[dict], maintenant: datetime, archive
             e = episodes[m["cle"]] = {
                 "cle": m["cle"], "id": m["id"], "premier": t, "cycles": 0,
                 **{k: m.get(k) for k in ("sport", "ligue", "match", "debut", "marche", "periode", "de", "a", "unite",
-                                         "reference")}, **_instantane(m, t)}
+                                         "reference")},
+                **{k: m[k] for k in ("joueur", "cle_joueur") if m.get(k)}, **_instantane(m, t)}
         elif value_m and not e.get("en_value", True) and "resultat_100" not in e:
             e.update(_instantane(m, t))                  # hors value devenu value : réglé aux cotes de la value
         e["dernier"], e["cycles"] = t, e["cycles"] + 1
@@ -464,12 +591,46 @@ def a_regler(episodes: list[dict], maintenant: datetime) -> list[dict]:
     for e in episodes:
         debut = _t(e.get("debut"))
         if "resultat_100" in e or not e.get("issues") or not e.get("domicile") or not e.get("exterieur") \
-                or debut is None or debut > maintenant:
-            continue
+                or debut is None or debut > maintenant or str(e.get("marche") or "").startswith("JOUEUR:"):
+            continue                                     # paris joueurs : feuilles de match (paris_joueurs_a_regler)
         out.append({"id": e["id"], "match_id": f"euria|{e['id']}", "sport": e.get("sport"), "ligue": e.get("ligue"),
                     "domicile": e["domicile"], "exterieur": e["exterieur"], "debut": e["debut"],
                     "marche": e.get("marche"), "periode": e.get("periode"), "statut": "en_cours"})
     return out
+
+
+STATUTS_JOUEUR = {"gagne": "gagne", "perdu": "perdu", "annule": "rembourse"}
+
+
+def paris_joueurs_a_regler(episodes: list[dict], maintenant: datetime) -> list[tuple[dict, list[dict]]]:
+    """Milieux sur un joueur commencés et pas réglés : (épisode, un pari fictif par jambe au format de
+    cotes/props_papier.py, que ``props_papier.regler`` règle avec la feuille de match ESPN)."""
+    out = []
+    for e in episodes:
+        marche, debut = str(e.get("marche") or ""), _t(e.get("debut"))
+        if not marche.startswith("JOUEUR:") or "resultat_100" in e or not e.get("cle_joueur") or not e.get("issues") \
+                or debut is None or debut > maintenant:
+            continue
+        out.append((e, [{"statut": "en_cours", "sport": e.get("sport"), "ligue": e.get("ligue"), "debut": e["debut"],
+                         "domicile": e.get("domicile"), "exterieur": e.get("exterieur"), "joueur": e.get("joueur"),
+                         "cle_joueur": e["cle_joueur"], "marche": marche, "stat": marche[7:],
+                         "periode": e.get("periode"), "ligne": ligne, "issue": issue, "cote": cote}
+                        for issue, ligne, cote in zip(e["issues"], e["lignes"], e["cotes"])]))
+    return out
+
+
+def regler_joueur(e: dict, jambes: list[dict]) -> bool:
+    """Règle un milieu sur un joueur quand ses deux paris fictifs le sont (gagné, perdu ; annulé si le joueur n'a pas
+    joué : remboursé), aux mises et cotes de la première lecture. ``score`` : la statistique du joueur."""
+    if not jambes or any(j.get("statut") not in STATUTS_JOUEUR for j in jambes):
+        return False
+    statuts = [STATUTS_JOUEUR[j["statut"]] for j in jambes]
+    gains = [m * (c - 1) if st == "gagne" else -m if st == "perdu" else 0.0
+             for st, m, c in zip(statuts, e["mises_100"], e["cotes"])]
+    valeur = next((j["stat_reelle"] for j in jambes if j.get("stat_reelle") is not None), None)
+    e.update(statuts=statuts, resultat_100=round(sum(gains), 2), tombe=all(st == "gagne" for st in statuts),
+             score=None if valeur is None else [valeur])
+    return True
 
 
 def bilan_regle(episodes: list[dict], maintenant: datetime, jours: int | None = None) -> dict:
@@ -554,7 +715,7 @@ def publie(doc: dict | None, surebets_publies: dict | None, boosts_publies: dict
             "conversions": {b: liste for b, liste in sorted(conv.items()) if liste},
             "bilan_milieux": {str(j): bilan(episodes, maintenant, j) for j in (7, 30)},
             "bilan_regle": {str(j or "tout"): bilan_regle(episodes, maintenant, j) for j in (7, 30, None)},
-            "regles": [{k: e.get(k) for k in ("id", "sport", "ligue", "match", "domicile", "exterieur", "debut",
+            "regles": [{k: e.get(k) for k in ("id", "sport", "ligue", "match", "joueur", "domicile", "exterieur", "debut",
                                                 "marche", "periode", "de", "a", "unite", "bookmakers", "esperance_initiale", "p_milieu_initiale", "estime",
                                                 "resultat_100", "tombe", "score")}
                        for e in sorted((e for e in episodes if "resultat_100" in e),

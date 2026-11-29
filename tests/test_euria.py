@@ -442,3 +442,84 @@ def test_plafond_hors_value_d_abord(monkeypatch):
     eps = [{"cle": "v", "premier": ISO, "dernier": ISO, "debut": a_venir, "en_value": True},
            {"cle": "h", "premier": ISO, "dernier": ISO, "debut": "2026-11-16T15:00:00+00:00", "en_value": False}]
     assert [x["cle"] for x in E.suivre({"episodes_milieux": eps}, [], T)] == ["v"]
+
+
+def _ref_lignes(probas: dict, inverse=False, mid=7, **champs):
+    """Lignes d'une référence comme l'index les garde : la ligne de la référence (son sens), sous la clé du match
+    français."""
+    return {k: {"marche": k[0], "periode": k[1], "ligne": k[2], "issue": k[3], "match_id": mid, "inverse": inverse,
+                "proba_juste": p, "collecte": ISO, "domicile": "Lakers", "exterieur": "Celtics", **champs}
+            for k, p in probas.items()}
+
+
+def test_ligne_prise_chez_une_autre_reference():
+    """Pinnacle n'a que 210,5 ; Matchbook a 210,5 (d'accord à 1 point près) et 213,5 : la chance de Moins de 213,5
+    vient de Matchbook, milieu en value. Désaccord de plus de 3 points sur la ligne commune : Matchbook écarté."""
+    pin = {k: v for k, v in J_TOTAUX.items() if k[2] == 210.5}
+    mb = {**J_TOTAUX, _cle("TOTAL", 210.5, "PLUS"): 0.56, _cle("TOTAL", 210.5, "MOINS"): 0.44}
+    index = {"Pinnacle": {"winamax|1": _ref(pin), "betclic|2": _ref(pin)},
+             "Matchbook": {"winamax|1": _ref_lignes(mb), "betclic|2": _ref_lignes(mb)}}
+    (m,) = E.calculer(TOTAUX, index, T)["milieux"]
+    assert (m["modele"], m["autre_reference"], m["en_value"], m["estime"]) == ("autre_reference", "Matchbook", True, False)
+    assert m["p_milieu"] == pytest.approx(0.55 + 0.53 - 1) and m["jambes"][1]["reference"] == "Matchbook"
+    assert m["jambes"][1]["proba_juste"] == pytest.approx(0.53)
+    loin = {**mb, _cle("TOTAL", 210.5, "PLUS"): 0.60, _cle("TOTAL", 210.5, "MOINS"): 0.40}
+    index["Matchbook"] = {"winamax|1": _ref_lignes(loin), "betclic|2": _ref_lignes(loin)}
+    assert E.calculer(TOTAUX, index, T)["milieux"] == []
+    vieux = {k: {**v, "collecte": (T - timedelta(minutes=11)).isoformat()} for k, v in _ref_lignes(mb).items()}
+    index["Matchbook"] = {"winamax|1": vieux, "betclic|2": vieux}                       # lue il y a plus de 10 min
+    assert E.calculer(TOTAUX, index, T)["milieux"] == []
+
+
+def test_autre_reference_ecrite_a_l_envers():
+    """Matchbook écrit « Celtics – Lakers » : Celtics −2,5 chez lui = Celtics (extérieur) à +2,5 dans le sens du pivot."""
+    index = {"Pinnacle": {"winamax|1": _ref({_cle("HANDICAP", -3.5, "DOM"): 0.5})},
+             "Matchbook": {"winamax|1": {_cle("HANDICAP", 2.5, "EXT"): {
+                 "marche": "HANDICAP", "periode": "MATCH", "ligne": -2.5, "issue": "DOM", "match_id": 7, "inverse": True,
+                 "proba_juste": 0.4, "collecte": ISO, "domicile": "Celtics", "exterieur": "Lakers"}}}}
+    assert E.autres_references(index, T) == {("Pinnacle", 88, "HANDICAP", "MATCH"): {
+        "Matchbook": {2.5: {"EXT": [{"proba_juste": 0.4}]}}}}
+
+
+def _lj(book, mid, issue, cote, ligne, joueur="I. Zubac", stat="Rebounds"):
+    return {**_l(book, mid, f"JOUEUR:{stat}", issue, cote, ligne), "joueur": joueur}
+
+
+def test_milieu_sur_un_joueur():
+    """Zubac : Plus de 6,5 rebonds (Winamax) et Moins de 8,5 (Unibet). Pinnacle n'a que 6,5 : 8,5 estimée par Poisson
+    (suivi, pas en value) ; Pinnacle a les deux lignes : en value."""
+    from cotes.joueurs import cle_joueur
+    cj = cle_joueur("I. Zubac")
+    def k(ligne, issue):
+        return ("JOUEUR:Rebounds", "MATCH", ligne, issue, cj)
+    fr = [_lj("Winamax", 1, "PLUS", 1.75, 6.5), _lj("Unibet", 3, "MOINS", 1.55, 8.5)]
+    une = {k(6.5, "PLUS"): 0.60, k(6.5, "MOINS"): 0.40}
+    index = {"Pinnacle": {"winamax|1": _ref(une), "unibet|3": _ref(une)}}
+    (m,) = E.calculer(fr, index, T)["milieux"]
+    p2 = 1 - E._poisson_queue(E._lambda(6.5, 0.60), 8.5)
+    assert (m["modele"], m["en_value"], m["joueur"], m["cle_joueur"], m["unite"]) == (
+        "poisson_joueur", False, "I. Zubac", cj, "rebonds")
+    assert (m["de"], m["a"]) == (7, 8) and m["p_milieu"] == pytest.approx(0.60 + p2 - 1, abs=1e-4)
+    assert [j["pari"] for j in m["jambes"]] == ["I. Zubac : plus de 6,5 rebonds", "I. Zubac : moins de 8,5 rebonds"]
+    deux = {**une, k(8.5, "PLUS"): 0.36, k(8.5, "MOINS"): 0.64}
+    index = {"Pinnacle": {"winamax|1": _ref(deux), "unibet|3": _ref(deux)}}
+    (m,) = E.calculer(fr, index, T)["milieux"]
+    assert (m["modele"], m["en_value"], m["p_milieu"]) == ("pinnacle", True, pytest.approx(0.24))
+    autre = [_lj("Unibet", 3, "MOINS", 1.55, 8.5, joueur="Kawhi Leonard")]            # autre joueur : pas de milieu
+    assert E.calculer([fr[0], *autre], index, T)["milieux"] == []
+    # suivi puis réglé par la feuille de match (paris fictifs de cotes/props_papier.py)
+    (e,) = E.suivre({}, [m], T)
+    assert (e["joueur"], e["cle_joueur"]) == ("I. Zubac", cj)
+    apres = T + timedelta(hours=6)
+    assert E.a_regler([e], apres) == []
+    ((x, jambes),) = E.paris_joueurs_a_regler([e], apres)
+    assert x is e and [(j["issue"], j["ligne"], j["stat"]) for j in jambes] == [("PLUS", 6.5, "Rebounds"),
+                                                                              ("MOINS", 8.5, "Rebounds")]
+    assert not E.regler_joueur(e, jambes) and "resultat_100" not in e
+    for j in jambes:
+        j.update(statut="gagne", stat_reelle=7)
+    assert E.regler_joueur(e, jambes) and e["tombe"] is True and e["score"] == [7]
+    assert e["resultat_100"] == pytest.approx(e["milieu_100"], abs=0.02)
+    assert E.paris_joueurs_a_regler([e], apres) == []
+    s = dict(zip(E.STATS_COLONNES, E.stats([e])["lignes"][0]))
+    assert s["joueur"] == "I. Zubac" and s["modele"] == "pinnacle"
