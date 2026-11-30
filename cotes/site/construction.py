@@ -25,7 +25,7 @@ from cotes.reglement import GAIN, taux_manuel  # noqa: E402
 from cotes.sources_resultats import ou_chercher  # noqa: E402
 from cotes.stockage import lire_archives, fusionner_paris  # noqa: E402
 from cotes.simulation import (COTE_MAX_PRISE, SOURCES_MAX, cle_selection_unique, dans_regle_sauf_bookmaker,  # noqa: E402
-                              motif_hors_regle, sources_par_selection)
+                              motif_hors_jeu, motif_hors_regle, sources_par_selection)
 from cotes import liens as liens_mod  # noqa: E402
 from cotes import winamax_suivi as winamax_suivi_mod  # noqa: E402
 from cotes.alertes import bankroll as bankroll_auto  # noqa: E402
@@ -703,7 +703,7 @@ def resume_hors_plafond(paris: list[dict]) -> dict:
     regles = [p for p in paris if p.get("statut") not in ("en_cours", "a_regler")]
     motifs: dict[str, int] = {}
     for p in paris:
-        m = motif_hors_regle(p) or "autre"
+        m = motif_hors_jeu(p) or "autre"
         motifs[m] = motifs.get(m, 0) + 1
     return {"plafond": COTE_MAX_PRISE, "paris": len(paris), "regles": len(regles),
             "gain": round(sum(p.get("gain") or 0 for p in regles), 2),
@@ -733,10 +733,13 @@ def charger_entrees(donnees: Path) -> dict:
     from cotes import pauses
     pauses.charger(donnees)           # stratégies en pause (pauses.json) : plus de nouveaux paris
     paris = fusionner_paris(_lire(donnees / "paris.json", []), lire_archives(donnees))
-    # Paris hors règle de prise (plafond de cote du 11/11/2026, règle du 19/11/2026 : simulation.motif_hors_regle) :
-    # retirés de tous les bilans du site, jamais supprimés des données ; listés dans site/hors_plafond.json (archive).
-    hors_plafond = [p for p in paris if motif_hors_regle(p)]
-    paris = [p for p in paris if not motif_hors_regle(p)]
+    # Paris hors règle de prise (plafond de cote du 11/11/2026, règle du 19/11/2026 : simulation.motif_hors_regle) et
+    # paris seulement observés (écart < 4 %, Betclic : choix du 30/11, simulation.motif_hors_jeu) : retirés de tous les
+    # bilans du site, jamais supprimés des données ; listés dans site/hors_plafond.json (archive). La règle figée du
+    # 14/11 reste jugée sur tous ses paris, observés compris (``paris_regle``).
+    hors_plafond = [p for p in paris if motif_hors_jeu(p)]
+    paris_regle = [p for p in paris if not motif_hors_regle(p)]
+    paris = [p for p in paris if not motif_hors_jeu(p)]
     journal_alertes = _lire(donnees / "notifications_diagnostic.json", {"cycles": []})
     demandes = {a["id"]: c.get("envoi_demande_le") for c in journal_alertes.get("cycles", [])
                 for a in c.get("alertes", []) if a.get("id")}
@@ -763,7 +766,8 @@ def charger_entrees(donnees: Path) -> dict:
                if (g.get("maj") or "") >= recent]
     controle = {"groupes": sorted(groupes, key=lambda g: (-(g["n"] or 0))), "matchs": ctl.get("matchs_suspects", [])}
     # page légère sur mobile : liste limitée aux fiches récentes ; le bilan est calculé sur tous les paris
-    return {"paris": paris, "hors_plafond": hors_plafond, "journal_alertes": journal_alertes, "etat": etat,
+    return {"paris": paris, "paris_regle": paris_regle, "hors_plafond": hors_plafond, "journal_alertes": journal_alertes,
+            "etat": etat,
             "actuelles": actuelles, "controle": controle,
             "surebets": _lire(donnees / "surebets.json", {}), "boosts": _lire(donnees / "boosts.json", {}),
             "boosts_resultats": _lire(donnees / "boosts_resultats.json", {}),
@@ -939,7 +943,8 @@ def calculer_blocs(entrees: dict, donnees: Path, echecs_strategies: dict | None 
     protocole_publie = calculer("protocole", lambda: suivi_protocole(paris, donnees, echecs_strategies, instant), dict)
     # Page Décision (cotes/decision.py, web/decision.js) : ROI et CLV Pinnacle par bookmaker et par référence.
     from cotes import decision
-    decision_publiee = calculer("décision", lambda: decision.construire(paris, _maintenant(instant)), dict)
+    decision_publiee = calculer("décision", lambda: decision.construire(paris, _maintenant(instant),
+                                                                       paris_regle=entrees.get("paris_regle")), dict)
     blocs_mises: dict[str, dict] = {}
     for mode in MODES_BILAN:
         if mode in MODES_INTEGRES:

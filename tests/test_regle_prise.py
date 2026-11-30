@@ -32,3 +32,18 @@ def test_placer_ne_prend_plus_les_paris_hors_regle():
     assert len(placer([{**o, "sport": "volley"}], [], maintenant)) == 1
     assert placer([{**o, "debut": "2026-11-21T12:00:00+00:00"}], [], maintenant) == []
     assert [p["bookmaker"] for p in placer([o], [], maintenant)] == ["PMU"]
+
+
+def test_jeu_du_30_11_ecart_4_et_sans_betclic_observes_seulement_apres_le_choix():
+    from cotes.simulation import JEU_DEPUIS, motif_hors_jeu, observe
+    apres = {**BASE, "detecte": "2026-12-01T10:00:00+00:00", "debut": "2026-12-01T18:00:00+00:00",
+             "ecart": 0.05, "bookmaker": "PMU"}
+    assert motif_hors_jeu(apres) is None and not observe(apres)
+    assert motif_hors_jeu({**apres, "ecart": 0.0399}) == "écart < 4 % (observé)"
+    assert motif_hors_jeu({**apres, "ecart": 0.04}) is None
+    assert motif_hors_jeu({**apres, "bookmaker": "Betclic"}) == "Betclic (observé)"
+    assert observe({**apres, "bookmaker": "Betclic"}) and not observe({**apres, "bookmaker": "Winamax"})
+    assert motif_hors_jeu({**apres, "bookmaker": "Winamax"}) == "Winamax"              # hors règle, pas observé
+    avant = {**apres, "detecte": "2026-11-29T10:00:00+00:00", "debut": "2026-11-29T18:00:00+00:00"}
+    assert motif_hors_jeu({**avant, "bookmaker": "Betclic", "ecart": 0.035}) is None    # le passé reste tel quel
+    assert JEU_DEPUIS.startswith("2026-11-30")

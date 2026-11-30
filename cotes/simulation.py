@@ -79,6 +79,40 @@ def motif_hors_regle(p: dict) -> str | None:
     return None
 
 
+# Paris joués (choix de l'utilisateur le 30/11/2026, docs/analyses-filtres/2026-11-30.md) : la règle de prise, plus
+# écart ≥ 4 % et hors Betclic. Sur tout le suivi : +669 € au lieu de +626 €, 14 paris par jour au lieu de 38, pire
+# semaine −134 € au lieu de −336 € (Kelly ⅛ × sources, 1 000 €). Les autres paris de la règle restent pris et réglés
+# (« observés ») : ils nourrissent l'analyse des filtres tous les 10 jours et le jugement de la règle figée du 14/11,
+# mais sortent des alertes et des bilans du site. Seulement pour les paris repérés depuis JEU_DEPUIS : ceux d'avant
+# ont été alertés et restent dans les bilans tels qu'ils ont été proposés.
+ECART_MIN_JEU = 0.04
+BOOKMAKERS_OBSERVES = ("Betclic",)
+JEU_DEPUIS = "2026-11-30T20:00:00+00:00"
+
+
+def motif_hors_jeu(p: dict) -> str | None:
+    """Pourquoi un pari n'est ni alerté ni compté dans les bilans, ou None s'il est joué : hors règle de prise
+    (``motif_hors_regle``), ou dans la règle mais seulement observé (écart < 4 %, Betclic ; repéré depuis
+    ``JEU_DEPUIS``)."""
+    motif = motif_hors_regle(p)
+    if motif:
+        return motif
+    t = _heure(p.get("detecte"))
+    if not t or not t.tzinfo or t < _heure(JEU_DEPUIS):
+        return None
+    ecart = p.get("ecart")
+    if _nombre_fini(ecart) and round(ecart, 6) < ECART_MIN_JEU:
+        return "écart < 4 % (observé)"
+    if p.get("bookmaker") in BOOKMAKERS_OBSERVES:
+        return f"{p['bookmaker']} (observé)"
+    return None
+
+
+def observe(p: dict) -> bool:
+    """Pari de la règle de prise seulement observé (écart < 4 %, Betclic, depuis ``JEU_DEPUIS``) : ni alerte ni bilan."""
+    return motif_hors_regle(p) is None and motif_hors_jeu(p) is not None
+
+
 def dans_regle_sauf_bookmaker(p: dict) -> bool:
     """La règle de prise sans l'exclusion des bookmakers : sert à afficher à part les values Winamax, jamais prises."""
     return motif_hors_regle({**p, "bookmaker": None}) is None
