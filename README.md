@@ -145,6 +145,14 @@ page Euria (dépôt Euria, même origine matttgic.github.io), et `euria-stats.js
 par milieu (onglet Stats d'Euria : résultat par sport, type de pari, largeur, espérance, chance, bookmakers…). Case **Milieux en value** dans « Alertes Pushover » :
 espérance d'au moins `MILIEU_SEUIL_ALERTE` (2 %) de la mise, une fois par milieu.
 
+### Défis et missions (page Défis)
+
+Onglet **Défis** : pour chaque défi de Winamax, Betclic, Unibet ou PMU (« combiné de 2 sélections à cote 3, 5 € de
+freebet si gagnant »), le pari qui le remplit au meilleur prix d'après la cote juste, et son espérance avec la
+récompense convertie (taux de conversion des freebets du cycle, page Euria). Défis Unibet lus toutes les 30 minutes ;
+Winamax et Betclic refusent la lecture (403), PMU charge ses défis après coup : on colle leur texte, la page remplit
+les champs. [Méthode et limites](docs/defis.md).
+
 ### ChatGPT v1
 
 **ChatGPT v1** suit une stratégie expérimentale indépendante à compter du
