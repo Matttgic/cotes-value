@@ -12,6 +12,8 @@ web (``/europe-affiche``, ``/challenge-man-of-mymatch``, ``/semaine-des-grilles`
 la page promotions de Winamax (adresses d'API qui parlent de promotion, défi, mission ou challenge), page d'opération
 Betclic citée par la recherche (``/promotions/mission-us-ch6988``), page promotions sport de PMU et fils X publics
 (syndication) de Betclic. Le CMS Prismic de PMU (public) ne porte que turf, poker et FAQ : écarté.
+Résultats (docs/defis.md) : pages d'opérations Winamax lisibles mais plan du site sans dates ; Betclic 403 ; X 429.
+Par défaut : opérations du plan du site Winamax ; ``--tout`` : aussi toutes les adresses de ``ADRESSES``.
 """
 from __future__ import annotations
 
