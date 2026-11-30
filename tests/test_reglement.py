@@ -175,7 +175,7 @@ def test_tranches_d_ecart_un_pari_une_fois():
          "issue": "PLUS", "pari": "x", "cote": 2.1, "cote_juste": 2.03, "ecart": 0.035}
     paris = []
     assert placer([{**o, "ecart": 0.025}], [], maintenant) == []                 # 2 à 3 % : hors règle depuis le 19/11
-    assert placer([{**o, "debut": "2026-10-18T12:00:00Z"}], [], maintenant) == []  # plus de 24 h avant le match
+    assert placer([{**o, "debut": "2026-10-19T00:00:00Z"}], [], maintenant) == []  # plus de 36 h avant le match
     assert [p["simulation"] for p in placer([o], paris, maintenant)] == ["B"]
     # plus tard l'écart passe à 6 % : même pari, pas repris dans D
     assert placer([{**o, "detecte": (maintenant+timedelta(minutes=1)).isoformat(), "cote": 2.2, "ecart": 0.06}],

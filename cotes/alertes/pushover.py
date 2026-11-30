@@ -46,7 +46,9 @@ def alertes_pushover(flux: dict, paris: list[dict], envoyes: dict, choisies: set
         # Une mise par stratégie cochée ou par source (référence) qui repère la cote, SOURCES_MAX au plus.
         a = {**a, "mises": facteur_sources(max(len(set(cles) & choisies), len(a.get("sources") or ())))}
         out.append(a)
-    return out
+    # Les alertes à jouer en premier (écart ≥ 10 % ou 2 sources et plus, audit du 30/11) partent d'abord.
+    from cotes.simulation import raison_priorite
+    return sorted(out, key=lambda a: raison_priorite(a.get("ecart"), len(a.get("sources") or ())) is None)
 
 
 BANKROLL_REFERENCE = 1000.0      # bankroll fictive de mise_kelly (cotes/simulation.py)

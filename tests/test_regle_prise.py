@@ -30,7 +30,11 @@ def test_placer_ne_prend_plus_les_paris_hors_regle():
          "cote_juste": 2.2 / 1.04}
     assert placer([{**o, "bookmaker": "Winamax"}], [], maintenant) == []
     assert len(placer([{**o, "sport": "volley"}], [], maintenant)) == 1
-    assert placer([{**o, "debut": "2026-11-21T12:00:00+00:00"}], [], maintenant) == []
+    # 24 à 36 h avant le match : pris pour être observé (30/11), jamais joué ; au-delà de 36 h : pas pris.
+    from cotes.simulation import motif_hors_jeu, observe
+    loin = placer([{**o, "debut": "2026-11-21T12:00:00+00:00"}], [], maintenant)
+    assert len(loin) == 1 and observe(loin[0]) and motif_hors_jeu(loin[0]) == "plus de 24 h avant le match"
+    assert placer([{**o, "debut": "2026-11-21T22:01:00+00:00"}], [], maintenant) == []
     assert [p["bookmaker"] for p in placer([o], [], maintenant)] == ["PMU"]
 
 

@@ -36,8 +36,8 @@ def noter(suivi: list[dict], opportunites: list[dict], decision: datetime | None
     """Ajoute à ``suivi`` les nouvelles values Winamax dans la règle (sans l'exclusion du bookmaker) ; les renvoie.
     ``decision`` : l'heure réelle par défaut, comme pour les paris."""
     winamax = [o for o in opportunites or [] if isinstance(o, dict) and o.get("bookmaker") == BOOKMAKER]
-    nouveaux = [_alleger(p) for p in simulation.placer(winamax, list(suivi), decision,
-                                                       sans_exclusion_bookmaker=True)]
+    nouveaux = [_alleger(p) for p in simulation.placer(winamax, list(suivi), decision, sans_exclusion_bookmaker=True,
+                                                       avance_max_h=simulation.AVANCE_MAX_PRISE_H)]
     suivi.extend(nouveaux)
     return nouveaux
 
