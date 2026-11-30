@@ -31,7 +31,7 @@ export function validAlert(a,now=Date.now()) {
 }
 // Page du match chez le bookmaker (champ « lien » de l'alerte, cotes/liens.py). Le téléphone l'ouvre tel quel au toucher :
 // seulement https, sans identifiants ni port, et seulement les sites suivis (ou la recherche Google de secours).
-const HOTES_BOOKMAKERS = /(^|\.)(winamax\.fr|betclic\.fr|pmu\.fr|unibet\.fr|olybet\.fr|netbet\.fr|google\.com)$/;
+const HOTES_BOOKMAKERS = /(^|\.)(winamax\.fr|betclic\.fr|pmu\.fr|unibet\.fr|olybet\.fr|vbet\.fr|netbet\.fr|google\.com)$/;
 export function lienSur(lien) {
   if(typeof lien!=='string' || lien.length>600) return null;
   try {

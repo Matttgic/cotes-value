@@ -289,8 +289,10 @@ def test_diagnostic_pinnacle_remonte_dans_cycle_sans_cle(monkeypatch):
     monkeypatch.setattr(cycle.betclic_direct,'collecter',lambda *a,**k:([], {'ok':True,'erreurs':[],'requetes':0,'matchs':0}))
     monkeypatch.setattr(cycle.olybet_direct,'collecter',lambda *a,**k:([], {'ok':True,'erreurs':[],'requetes':0,'matchs':0}))
     monkeypatch.setattr(cycle.netbet_direct,'collecter',lambda *a,**k:([], {'ok':True,'erreurs':[],'requetes':0,'matchs':0}))
+    monkeypatch.setattr(cycle.vbet_direct,'collecter',lambda *a,**k:([], {'ok':True,'erreurs':[],'requetes':0,'matchs':0}))
     monkeypatch.delenv('SOURCE_OLYBET', raising=False)
     monkeypatch.delenv('SOURCE_NETBET', raising=False)
+    monkeypatch.delenv('SOURCE_VBET', raising=False)
     monkeypatch.setenv('PINNACLE_API_KEY','secret-test-prive')
     journal={'etapes':{}}
     cycle.collecter_prematch('test',NOW,journal)

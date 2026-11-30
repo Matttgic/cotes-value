@@ -51,6 +51,11 @@ _HORS_ANJ = re.compile(
     re.IGNORECASE)
 
 
+# Bookmakers lus pour les surebets et les milieux d'Euria, jamais pour les paris (opportunités) : les stratégies figées
+# ne filtrent que les bookmakers connus quand elles l'ont été, un nouveau y entrerait sans mesure. Vbet : 30/11/2026.
+SANS_PARIS = frozenset({"Vbet"})
+
+
 def hors_perimetre_anj(l: dict) -> bool:
     """Corners, cartons et pair/impair : pas de comparaison avec les books français."""
     marche = str(l.get("marche") or "")
@@ -265,6 +270,8 @@ def comparer(francais: list[dict], references: dict[str, list[dict]], ecart_min:
         # Les props joueurs ont leur propre rapprochement (cotes/props.py). Les mettre ici
         # créerait des paris dans les stratégies figées, qui ne filtrent pas le type de marché.
         if str(l.get("marche") or "").startswith("JOUEUR:"):
+            continue
+        if l.get("source") in SANS_PARIS:
             continue
         if l["periode"].endswith("?") or not l.get("cote"):
             continue

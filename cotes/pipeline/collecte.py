@@ -24,6 +24,7 @@ from cotes.direct import matchbook as matchbook_direct
 from cotes.direct import netbet as netbet_direct
 from cotes.direct import olybet as olybet_direct
 from cotes.direct import unibet as unibet_direct
+from cotes.direct import vbet as vbet_direct
 from cotes.fraicheur import resume_lignes
 from cotes.marches import harmoniser_pinnacle
 from cotes.pipeline.contexte import Contexte
@@ -35,6 +36,9 @@ HORIZON_H = 36
 # Budgets durs : une source au-delà est sautée, le cycle de 5 min continue (cotes/sources/registre.py).
 BUDGETS = registre_sources.budgets()
 SMARKETS_FRAIS_MIN = 15
+# Bookmakers français à mode (SOURCE_OLYBET, SOURCE_NETBET, SOURCE_VBET) : lancés avec les autres s'ils sont en
+# direct ; leurs lignes rejoignent les autres après un contrôle de quelques 1N2 contre Pinnacle et le PMU.
+AVEC_CONTROLE = (("olybet", olybet_direct), ("netbet", netbet_direct), ("vbet", vbet_direct))
 _journal_lock = threading.Lock()
 
 
@@ -395,10 +399,9 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
             futurs[nom] = pool.submit(source_bornee, module, nom, journal, budget,
                                       fonction, *args, **kwargs)
 
-        source_oly = olybet_direct.mode_source()
-        journal["olybet_source"] = source_oly
-        source_net = netbet_direct.mode_source()
-        journal["netbet_source"] = source_net
+        modes_controle = {}
+        for nom, module in AVEC_CONTROLE:
+            modes_controle[nom] = journal[f"{nom}_source"] = module.mode_source()
         source_fd = fanduel_direct.mode()
         journal["fanduel_source"] = source_fd
         fd_lignes, fd_meta = [], {"ok": True, "erreurs": [], "requetes": 0, "props": 0, "mode": "off"}
@@ -523,14 +526,8 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
         onglets_bc = (metas.get("betclic_direct") or {}).get("onglets_vus")
         if isinstance(onglets_bc, dict):      # onglets proposés par sport : repérer un onglet renommé
             journal["betclic_onglets"] = onglets_bc
-        if source_oly == "direct":
-            oly_lignes, oly_meta = recevoir("olybet")
-        else:
-            oly_lignes, oly_meta = [], {"ok": False, "erreurs": [], "requetes": 0}
-        if source_net == "direct":
-            net_lignes, net_meta = recevoir("netbet")
-        else:
-            net_lignes, net_meta = [], {"ok": False, "erreurs": [], "requetes": 0}
+        lus_controle = {nom: recevoir(nom) if modes_controle[nom] == "direct"
+                        else ([], {"ok": False, "erreurs": [], "requetes": 0}) for nom, _ in AVEC_CONTROLE}
         if source_fd == "direct":
             recu = recevoir("fanduel")
             if isinstance(recu, tuple) and len(recu) == 2:
@@ -543,22 +540,17 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
                 dk_lignes, dk_meta = recu
             else:
                 dk_lignes, dk_meta = [], {"ok": False, "erreurs": ["lecture interrompue"], "requetes": 0}
-    if source_oly == "direct":
-        signaler(journal, "olybet", list(oly_meta.get("erreurs") or []))
-        lignes = list(lignes) + list(oly_lignes)
+    for nom, module in AVEC_CONTROLE:
+        if modes_controle[nom] != "direct":
+            continue
+        lues, meta = lus_controle[nom]
+        signaler(journal, nom, list(meta.get("erreurs") or []))
+        lignes = list(lignes) + list(lues)
         try:
             refs = list(pin) + [l for l in lignes if l.get("bookmaker") == "pmu"]
-            journal["olybet_controle"] = olybet_direct.controle_prix(oly_lignes, refs)
+            journal[f"{nom}_controle"] = module.controle_prix(lues, refs)
         except Exception as e:  # noqa: BLE001
-            journal["olybet_controle"] = {"ok": False, "erreur": type(e).__name__}
-    if source_net == "direct":
-        signaler(journal, "netbet", list(net_meta.get("erreurs") or []))
-        lignes = list(lignes) + list(net_lignes)
-        try:
-            refs = list(pin) + [l for l in lignes if l.get("bookmaker") == "pmu"]
-            journal["netbet_controle"] = netbet_direct.controle_prix(net_lignes, refs)
-        except Exception as e:  # noqa: BLE001
-            journal["netbet_controle"] = {"ok": False, "erreur": type(e).__name__}
+            journal[f"{nom}_controle"] = {"ok": False, "erreur": type(e).__name__}
     if source_fd == "direct":
         noter_lecture(journal, "fanduel", fd_meta if isinstance(fd_meta, dict) else {})
         journal["fanduel"] = {
@@ -595,20 +587,20 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
         journal["matchs_draftkings"] = {"ok": False, "erreur": type(e).__name__, "reference_seule": True}
     mesures_delta(pin, lignes)
     for nom, meta in (("pmu", metas["pmu_direct"]), ("unibet", metas["unibet_direct"]),
-                      ("betclic", metas["betclic_direct"]), ("netbet", net_meta)):
+                      ("betclic", metas["betclic_direct"]), ("netbet", lus_controle["netbet"][1])):
         bloc = meta.get("reserve") if isinstance(meta, dict) else None
         if isinstance(bloc, dict):
             horizon[nom] = bloc
     from cotes.joueurs import est_joueur
     horizon["props"] = {"lignes": [l for l in list(pin) + list(lignes) + list(fd_lignes)
                                     if est_joueur(l.get("marche"))]}
-    # Winamax et OlyBet n'ont pas de mémoire de lecture : leurs marchés hors props ne sont gardés que pour
+    # Winamax, OlyBet et Vbet n'ont pas de mémoire de lecture : leurs marchés hors props ne sont gardés que pour
     # l'historique (seuls les changements sont écrits au cycle suivant). Lecture vide (panne) : dernier état gardé.
-    for nom, source in (("winamax", "Winamax"), ("olybet", "OlyBet")):
+    for nom, source in (("winamax", "Winamax"), ("olybet", "OlyBet"), ("vbet", "Vbet")):
         a_garder = [l for l in lignes if l.get("source") == source and not est_joueur(l.get("marche"))]
         if a_garder:
             horizon[nom] = {"lignes": a_garder}
-    gardes = ("pmu", "unibet", "betclic", "netbet", "props", "winamax", "olybet")
+    gardes = ("pmu", "unibet", "betclic", "netbet", "props", "winamax", "olybet", "vbet")
     if donnees and any(k in horizon for k in gardes):
         horizon = {k: horizon[k] for k in gardes if k in horizon}
         memoire.ecrire(donnees, "horizon_direct", horizon)

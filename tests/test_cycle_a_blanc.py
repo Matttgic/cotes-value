@@ -47,7 +47,7 @@ def cycle_a_blanc(tmp_path, monkeypatch):
     donnees = tmp_path / "donnees"
     donnees.mkdir()
     for nom, valeur in {"SOURCE_MATCHBOOK": "off", "SOURCE_FANDUEL": "off", "SOURCE_DRAFTKINGS": "off",
-                        "SOURCE_OLYBET": "off", "SOURCE_NETBET": "off", "SOURCE_BETFAIR": "off",
+                        "SOURCE_OLYBET": "off", "SOURCE_VBET": "off", "SOURCE_NETBET": "off", "SOURCE_BETFAIR": "off",
                         "SMARKETS_COLLECTE": "non", "REPRISE_CHEMIN": "",
                         "MEMOIRE_CHEMIN": str(tmp_path / "memoire")}.items():
         monkeypatch.setenv(nom, valeur)

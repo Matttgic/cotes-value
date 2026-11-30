@@ -42,6 +42,7 @@ from cotes.direct import netbet as netbet_direct  # noqa: E402,F401
 from cotes.direct import olybet as olybet_direct  # noqa: E402,F401
 from cotes.direct import pmu as pmu_direct  # noqa: E402,F401
 from cotes.direct import unibet as unibet_direct  # noqa: E402,F401
+from cotes.direct import vbet as vbet_direct  # noqa: F401
 from cotes.direct import winamax as winamax_direct  # noqa: E402,F401
 from cotes.depot.json_io import lire_json, ecrire_json  # noqa: E402,F401
 from cotes.sources import registre as registre_sources  # noqa: E402,F401

@@ -60,14 +60,16 @@ LIGNES_FIGEES_MIN = 200
 # Plus longue durée sans aucun changement de cote, hors panne connue, du 30/10 au 14/11/2026 : Betclic 5 min,
 # NetBet 15 min, OlyBet moins de 5 min, Unibet moins de 30 min, Winamax 111 min (nuit). PMU : 45 min, sauf deux
 # épisodes de 75 min, dont celui du 10/11 de 08:15 à 09:30 UTC, en journée, pendant que Betclic et Winamax
-# bougeaient et sans incident au journal : c'est le cas à attraper, d'où 60 min.
-FIGEES_MIN = {"betclic": 45.0, "netbet": 45.0, "olybet": 45.0, "pmu": 60.0, "unibet-fr": 90.0, "winamax": 150.0}
+# bougeaient et sans incident au journal : c'est le cas à attraper, d'où 60 min. Vbet (lu depuis le 30/11/2026, pas
+# encore mesuré) : le seuil d'OlyBet, même plateforme BetConstruct.
+FIGEES_MIN = {"betclic": 45.0, "netbet": 45.0, "olybet": 45.0, "pmu": 60.0, "unibet-fr": 90.0, "vbet": 45.0,
+              "winamax": 150.0}
 # source (champ « bookmaker » des cotes) -> étape du journal de cycle
 ETAPES = {"pmu": "pmu_direct", "winamax": "winamax_direct", "betclic": "betclic_direct", "unibet-fr": "unibet_direct",
-          "olybet": "olybet", "netbet": "netbet", "pinnacle": "pinnacle", "polymarket": "polymarket",
+          "olybet": "olybet", "vbet": "vbet", "netbet": "netbet", "pinnacle": "pinnacle", "polymarket": "polymarket",
           "matchbook": "matchbook", "smarkets": "smarkets"}
 NOMS = {"pmu": "PMU", "winamax": "Winamax", "betclic": "Betclic", "unibet-fr": "Unibet", "olybet": "OlyBet",
-        "netbet": "NetBet", "pinnacle": "Pinnacle", "polymarket": "Polymarket", "matchbook": "Matchbook",
+        "vbet": "Vbet", "netbet": "NetBet", "pinnacle": "Pinnacle", "polymarket": "Polymarket", "matchbook": "Matchbook",
         "smarkets": "Smarkets"}
 _MASQUE = (1 << 64) - 1
 

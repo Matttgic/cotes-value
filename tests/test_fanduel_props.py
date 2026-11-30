@@ -178,7 +178,7 @@ def test_cycle_garde_fanduel_hors_des_paris(monkeypatch):
         return [], {"ok": True, "erreurs": [], "requetes": 0, "matchs": 0}
 
     for module in (cycle.pmu_direct, cycle.winamax_direct, cycle.unibet_direct,
-                   cycle.betclic_direct, cycle.olybet_direct, cycle.netbet_direct):
+                   cycle.betclic_direct, cycle.olybet_direct, cycle.netbet_direct, cycle.vbet_direct):
         monkeypatch.setattr(module, "collecter", vide)
     monkeypatch.setattr(cycle.polymarket, "collecter", lambda *a, **k: [])
     monkeypatch.setattr("cotes.pipeline.collecte.harmoniser_pinnacle", lambda x: x)

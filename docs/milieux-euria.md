@@ -50,6 +50,21 @@ refaits par `python etudes/milieux_euria.py --donnees CHEMIN` (`--tous` pour inc
    estimés) : modèle `poisson_joueur`, suivi, pas en value. Règlement : feuille de match ESPN, comme les paris joueurs
    fictifs (`props_papier.regler`).
 
+## Bookmakers à ajouter (sonde du 29-30/11, `scripts/sonde_bookmakers.py`, depuis GitHub Actions)
+
+| Site | Réponse | Suite |
+|---|---|---|
+| Vbet | page et WebSocket BetConstruct (`wss://swarm-2.vbet.fr`, site 277) : 18 matchs de basket, 289 marchés handicap ou total | **lu depuis le 30/11** (`cotes/direct/vbet.py`), pour les surebets et les milieux, pas pour les paris (`comparaison.SANS_PARIS`) |
+| bet365 | 200 le 29/11, 403 Cloudflare (anti-robot) le 30/11 | instable, application propre : pas de lecteur |
+| Parions Sport en ligne, ZEbet | redirigés vers unibet.fr | déjà lus (Unibet) |
+| Bwin | redirigé vers help.bwin.fr/closed | fermé |
+| Betsson, Genybet | 403 (IP non française) | non lus |
+| Feelingbet | connexion coupée | non lu |
+| PokerStars | redirigé vers foxsports.com | adresse à revoir |
+
+Basket et hockey de Vbet restent en période « MATCH? » (prolongations non vérifiées) : comparés seulement quand son
+règlement sera lu, comme OlyBet.
+
 ## Suite
 
 - Juger un milieu par match : il en faut environ **450** pour voir un avantage de +3 % (écart-type de 32 € pour 100 €

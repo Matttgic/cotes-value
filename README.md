@@ -1,6 +1,6 @@
 # Cotes Value
 
-Compare **toutes les cotes** des bookmakers français (Winamax, Betclic, Unibet, PMU, OlyBet) à la
+Compare **toutes les cotes** des bookmakers français (Winamax, Betclic, Unibet, PMU, OlyBet, NetBet, Vbet) à la
 **cote juste** de plusieurs références « sharp », et simule les paris qu'on prendrait à chaque erreur
 de cote : 10 € par pari, plusieurs seuils, pour savoir lesquels gagnent vraiment.
 
@@ -24,6 +24,7 @@ par lui) est arrêté depuis le 18/10/2026. `cotes/pulsescore.py` ne fait plus d
 | Unibet | Cotes à comparer | API LVS (`cotes/direct/unibet.py`) | Gratuit |
 | PMU | Cotes à comparer | Kambi (`cotes/direct/pmu.py`) | Gratuit |
 | OlyBet | Cotes à comparer | Swarm BetConstruct (`cotes/direct/olybet.py`) | Gratuit |
+| Vbet | Cotes à comparer | Swarm BetConstruct, même lecteur qu'OlyBet (`cotes/direct/vbet.py`) | Gratuit |
 | NetBet | Cotes à comparer | État Nuxt de netbet.fr (`cotes/direct/netbet.py`) | Gratuit |
 | FanDuel | Référence props NBA/NHL | API publique du site (`cotes/direct/fanduel.py`) | Gratuit |
 | DraftKings | Référence matchs NBA, NHL, NFL, MLB et props NBA/NHL | API publique du site (`cotes/direct/draftkings.py`) | Gratuit |
@@ -32,14 +33,17 @@ Les paris déjà pris contre Betfair ou Kalshi restent dans les bilans ; ces sou
 
 **Ajouter un bookmaker français** : un module dans `cotes/direct/` (`collecter(sports, heures, …)` qui rend
 `(lignes, meta)`) et une entrée dans `cotes/sources/registre.py` (budget, mémoire de réserve, options de lancement).
-Le cycle le lance, le borne et le note sans autre changement ; `tests/test_registre_sources.py` fige les budgets et
-les arguments de lancement des bookmakers existants.
+Le cycle le lance, le borne et le note ; un lecteur qu'une variable `SOURCE_…` peut couper (OlyBet, NetBet, Vbet)
+entre aussi dans `AVEC_CONTROLE` (`cotes/pipeline/collecte.py`), qui ajoute ses lignes et contrôle quelques 1N2.
+`tests/test_registre_sources.py` fige les budgets et les arguments de lancement des bookmakers existants.
 
 Pinnacle a un **secours** facultatif (pinnodds, clé gratuite) quand sa lecture directe échoue ou n'a que des
 cotes trop vieilles (cache de 15 min chez Pinnacle depuis le 19/10/2026) : voir
 [docs/pinnacle-secours.md](docs/pinnacle-secours.md).
 
-OlyBet et NetBet peuvent être coupés (`SOURCE_OLYBET` ou `SOURCE_NETBET` = `off`).
+OlyBet, Vbet et NetBet peuvent être coupés (`SOURCE_OLYBET`, `SOURCE_VBET` ou `SOURCE_NETBET` = `off`). Vbet
+(agréé ANJ, site_id 277) tourne sur la même plateforme qu'OlyBet : même lecture, même contrôle ; son lien ouvre la
+page d'accueil de vbet.fr (format des pages de match non relevé).
 FanDuel ne sert que de référence pour les props NBA/NHL (`SOURCE_FANDUEL` = `direct`
 dans la collecte, `off` sinon) : aucun pari, la stratégie Props FanDuel reste éteinte.
 DraftKings joue le même rôle (`SOURCE_DRAFTKINGS`), avec en plus les lignes de match NBA, NHL, NFL et MLB : sa

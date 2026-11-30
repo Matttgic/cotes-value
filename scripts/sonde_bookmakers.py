@@ -46,6 +46,63 @@ def resume(nom: str, url: str, r) -> str:
             f"\n    adresses citées : {', '.join(hotes[:15]) or '—'}")
 
 
+def vbet(s) -> None:
+    """Vbet (BetConstruct, comme OlyBet) : identifiant de site et WebSocket swarm cités par le site, puis une session
+    et le nombre de matchs de basket avec handicaps et totaux."""
+    import json
+    textes = []
+    for url in ("https://www.vbet.fr/", "https://www.vbet.fr/conf.json", "https://www.vbet.fr/fr/sports"):
+        try:
+            r = s.get(url, headers={"Accept-Language": "fr-FR,fr;q=0.9"}, timeout=25)
+            print(f"[Vbet {url}] HTTP {r.status_code} · {len(r.text or '')} car.", flush=True)
+            textes.append(r.text or "")
+        except Exception as e:  # noqa: BLE001
+            print(f"[Vbet {url}] échec {type(e).__name__}", flush=True)
+    texte = "\n".join(textes)
+    ids = sorted(set(re.findall(r'(?i)"?(?:site_?id|partner_?id|siteId|partnerId)"?\s*[:=]\s*"?(\d{2,10})', texte)))
+    swarms = sorted(set(re.findall(r'wss?://[a-z0-9.-]*swarm[a-z0-9./-]*', texte, re.IGNORECASE)))
+    scripts = sorted(set(re.findall(r'src="([^"]+\.js)"', texte)))[:12]
+    print(f"[Vbet] identifiants : {ids or '—'} · swarm : {swarms or '—'}\n    scripts : {scripts}", flush=True)
+    for js in scripts:                       # la configuration est souvent dans un script
+        url = js if js.startswith("http") else "https://www.vbet.fr" + ("" if js.startswith("/") else "/") + js
+        try:
+            t = s.get(url, timeout=25).text or ""
+        except Exception as e:  # noqa: BLE001
+            print(f"[Vbet {url[-60:]}] échec {type(e).__name__}", flush=True)
+            continue
+        i2 = sorted(set(re.findall(r'(?i)(?:site_?id|partner_?id)"?\s*[:=]\s*"?(\d{2,10})', t)))
+        w2 = sorted(set(re.findall(r'wss?://[a-z0-9.-]*swarm[a-z0-9./-]*', t, re.IGNORECASE)))
+        if i2 or w2:
+            print(f"[Vbet {url[-60:]}] identifiants : {i2} · swarm : {w2}", flush=True)
+            ids += [x for x in i2 if x not in ids]
+            swarms += [x for x in w2 if x not in swarms]
+    for ws_url in [*swarms, "wss://eu-swarm-springre.betconstruct.com/", "wss://eu-swarm-reverse.betconstruct.com/"][:5]:
+        for site in ids[:4]:
+            try:
+                ws = s.ws_connect(ws_url, headers={"Origin": "https://www.vbet.fr"}, timeout=20)
+                rep = {}
+                for rid, (cmd, params) in enumerate((
+                        ("request_session", {"site_id": int(site), "language": "fra", "source": 42}),
+                        ("get", {"source": "betting", "what": {"game": ["id", "team1_name", "team2_name"],
+                                                               "market": ["type", "base"]},
+                                 "where": {"sport": {"alias": "Basketball"},
+                                           "market": {"type": {"@in": ["MatchHandicap", "MatchTotal"]}}},
+                                 "subscribe": False})), 1):
+                    ws.send_str(json.dumps({"command": cmd, "params": params, "rid": str(rid)}))
+                    for _ in range(20):
+                        m = json.loads(ws.recv()[0])
+                        if str(m.get("rid")) == str(rid):
+                            rep[cmd] = m
+                            break
+                ws.close()
+                jeux = json.dumps(rep.get("get", {}))
+                print(f"[Vbet swarm {ws_url} site {site}] session code {rep.get('request_session', {}).get('code')} · "
+                      f"get code {rep.get('get', {}).get('code')} · matchs {jeux.count('team1_name')} · "
+                      f"marchés {jeux.count('MatchHandicap') + jeux.count('MatchTotal')} · {jeux[:200]}", flush=True)
+            except Exception as e:  # noqa: BLE001
+                print(f"[Vbet swarm {ws_url} site {site}] échec {type(e).__name__} {str(e)[:120]}", flush=True)
+
+
 def main() -> None:
     from curl_cffi.requests import Session
     s = Session(impersonate="chrome")
@@ -55,6 +112,7 @@ def main() -> None:
             print(resume(nom, url, s.get(url, headers=entetes, timeout=25, allow_redirects=True)), flush=True)
         except Exception as e:  # noqa: BLE001 — un site injoignable ne coupe pas les autres
             print(f"[{nom}] échec {type(e).__name__} {str(e)[:160]}", flush=True)
+    vbet(s)
 
 
 if __name__ == "__main__":

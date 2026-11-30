@@ -31,7 +31,7 @@ def _facteur_cadence() -> float:
 SEUIL_REFUS = round(3 * _facteur_cadence())      # cycles de suite avant qu'un refus 403/429 devienne un incident
 SEUIL_CYCLES = round(2 * _facteur_cadence())     # cycles de suite avant d'alerter
 RAPPEL = timedelta(hours=3)         # une panne qui dure est rappelée
-SURVEILLEES_DEGRADE = {"pinnacle", "winamax_direct", "betclic_direct", "unibet_direct", "pmu_direct", "olybet"}
+SURVEILLEES_DEGRADE = {"pinnacle", "winamax_direct", "betclic_direct", "unibet_direct", "pmu_direct", "olybet", "vbet"}
 DERIVE = "dérive : "               # préfixe posé par cotes/derive.py (même valeur que derive.PREFIXE)
 BENINS = ("budget", "HTTP 403", "HTTP 429")   # lecture partielle prévue, refus avec reprise ou quota : pas une alerte
 

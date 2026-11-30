@@ -2,15 +2,16 @@
 import pytest
 
 from cotes import pinnacle, polymarket, smarkets
-from cotes.direct import matchbook, netbet, olybet, winamax
+from cotes.direct import matchbook, netbet, olybet, vbet, winamax
 from cotes.sources import registre
 from scripts import cycle
 
 
-# Valeurs de scripts/cycle.py avant E2.2 (BUDGETS, MEMOIRES, exclusions de index_controle), recopiées ici
+# Valeurs de scripts/cycle.py avant E2.2 (BUDGETS, MEMOIRES, exclusions de index_controle), recopiées ici ;
+# Vbet (30/11/2026) : mêmes réglages qu'OlyBet, après NetBet.
 BUDGETS_15_11 = {"pinnacle": 45, "polymarket": 30, "pmu_direct": 75, "winamax_direct": 80, "unibet_direct": 80,
-                 "olybet": 40, "netbet": 55, "betclic_direct": 80, "smarkets": 60, "matchbook": 25, "betfair": 45,
-                 "draftkings": 20, "fanduel": 40}
+                 "olybet": 40, "netbet": 55, "vbet": 40, "betclic_direct": 80, "smarkets": 60, "matchbook": 25,
+                 "betfair": 45, "draftkings": 20, "fanduel": 40}
 MEMOIRES_15_11 = {"pmu_direct": "pmu", "unibet_direct": "unibet", "betclic_direct": "betclic", "netbet": "netbet"}
 
 
@@ -38,7 +39,7 @@ def test_noms_uniques_roles_connus():
     assert len(noms) == len(set(noms))
     assert {s.role for s in registre.SOURCES} <= set(registre.ROLES)
     assert [s.nom for s in registre.francais()] == ["pmu_direct", "winamax_direct", "unibet_direct", "olybet",
-                                                     "netbet", "betclic_direct"]
+                                                     "netbet", "vbet", "betclic_direct"]
     assert [s.nom for s in registre.SOURCES if s.attend_radar] == ["unibet_direct"]
 
 
@@ -49,14 +50,17 @@ def test_lire_suit_le_module_au_moment_de_l_appel(monkeypatch):
 
 
 def test_modes(monkeypatch):
-    for nom in ("SOURCE_OLYBET", "SOURCE_MATCHBOOK", "SMARKETS_COLLECTE"):
+    for nom in ("SOURCE_OLYBET", "SOURCE_VBET", "SOURCE_MATCHBOOK", "SMARKETS_COLLECTE"):
         monkeypatch.delenv(nom, raising=False)
     assert registre.source("pinnacle").mode() == "direct"
     assert registre.source("olybet").mode() == "direct"
+    assert registre.source("vbet").mode() == "direct"
     assert registre.source("smarkets").mode() == "off"
     monkeypatch.setenv("SOURCE_OLYBET", "off")
+    monkeypatch.setenv("SOURCE_VBET", "off")
     monkeypatch.setenv("SMARKETS_COLLECTE", "oui")
     assert registre.source("olybet").mode() == "off"
+    assert registre.source("vbet").mode() == "off"
     assert registre.source("smarkets").mode() == "direct"
 
 
@@ -80,7 +84,8 @@ def test_adaptateur_lignes_meta(monkeypatch, module, nom):
     module.ERREURS.clear()
 
 
-@pytest.mark.parametrize("module,variable", [(olybet, "SOURCE_OLYBET"), (netbet, "SOURCE_NETBET")])
+@pytest.mark.parametrize("module,variable", [(olybet, "SOURCE_OLYBET"), (netbet, "SOURCE_NETBET"),
+                                             (vbet, "SOURCE_VBET")])
 def test_mode_alias_de_mode_source(monkeypatch, module, variable):
     for valeur in ("", "off", "direct", "inconnu"):
         monkeypatch.setenv(variable, valeur)
@@ -93,6 +98,7 @@ ARGS_15_11 = {   # appels lancer(...) de collecter_prematch avant E2.4 : (sports
     "betclic_direct": ("tous", {"maintenant", "reserve"}),
     "olybet": ("football", set()),
     "netbet": ("football", {"reserve"}),
+    "vbet": ("football", set()),
 }
 
 
@@ -109,7 +115,7 @@ def test_lancement_des_bookmakers_identique(monkeypatch, mode, heures):
 
     for s in registre.francais():
         monkeypatch.setattr(s.module, "collecter", enregistreur(s.nom))
-    for variable in ("SOURCE_OLYBET", "SOURCE_NETBET"):
+    for variable in ("SOURCE_OLYBET", "SOURCE_NETBET", "SOURCE_VBET"):
         monkeypatch.setenv(variable, "direct")
     for variable in ("SOURCE_FANDUEL", "SOURCE_DRAFTKINGS"):
         monkeypatch.setenv(variable, "off")

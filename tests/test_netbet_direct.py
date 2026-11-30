@@ -198,7 +198,7 @@ def test_cycle_ajoute_netbet_par_defaut(monkeypatch):
     from scripts import cycle
     monkeypatch.delenv("SOURCE_NETBET", raising=False)
     monkeypatch.delenv("SOURCE_OLYBET", raising=False)
-    for nom in ("winamax_direct", "unibet_direct", "betclic_direct", "olybet_direct"):
+    for nom in ("winamax_direct", "unibet_direct", "betclic_direct", "olybet_direct", "vbet_direct"):
         monkeypatch.setattr(getattr(cycle, nom), "collecter",
                             lambda *a, **k: ([], {"ok": True, "erreurs": [], "requetes": 0, "matchs": 0}))
     monkeypatch.setattr(cycle.pinnacle, "collecter", lambda: [{
