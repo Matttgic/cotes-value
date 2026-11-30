@@ -1,7 +1,8 @@
 """Analyse des filtres de prise, à relancer tous les 10 jours : quels critères donneraient le meilleur équilibre entre
 CLV, ROI, gain et nombre de paris ?
 
-Usage : ``python scripts/analyse_filtres.py [--donnees DOSSIER] [--validation-jours 15] [--sortie rapport.md]``.
+Usage : ``python scripts/analyse_filtres.py [--donnees DOSSIER] [--validation-jours 15] [--sortie rapport.md]
+[--audit audit.md]`` (``--audit`` : audit complet en plus, voir plus bas).
 Sans ``--donnees``, ``paris.json`` et ``archives/`` sont lus sur la branche ``origin/donnees`` (``git fetch`` avant).
 
 Méthode, pour ne pas choisir la combinaison la plus chanceuse :
@@ -45,8 +46,10 @@ GRILLE = {
     "reference": ("toutes", "Pinnacle"),
     "sources_min": (1, 2),
 }
-ACTUELLE = {"ecart_min": 0.03, "ecart_max": math.inf, "cote_min": 1.0, "cote_max": 5.0, "delai_max_h": 24.0,
-            "bookmakers": "tous", "reference": "toutes", "sources_min": 1}
+# Règle jouée depuis le 30/11 (cotes/simulation.py, motif_hors_jeu) ; les paris écartés (écart 3–4 %, Betclic) restent
+# pris et réglés : la grille peut toujours les remettre.
+ACTUELLE = {"ecart_min": 0.04, "ecart_max": math.inf, "cote_min": 1.0, "cote_max": 5.0, "delai_max_h": 24.0,
+            "bookmakers": "sans Betclic", "reference": "toutes", "sources_min": 1}
 TRANCHES = (("≈ 2 à 5 par jour", 2, 5), ("≈ 5 à 10 par jour", 5, 10), ("≈ 10 à 20 par jour", 10, 20),
             ("plus de 20 par jour", 20, math.inf))
 
@@ -252,7 +255,7 @@ def analyser(paris: list[dict], validation_jours: int = 15, maintenant: datetime
            "",
            "| Règle | Choix : paris/jour | ROI | CLV | Gain/sem. | Validation : paris/jour | ROI | CLV | Gain/sem. |",
            "|---|---|---|---|---|---|---|---|---|",
-           ligne_table("**Règle actuelle** · " + texte_regle(ACTUELLE), act_a, act_b, sa, sb)]
+           ligne_table("**Règle jouée** · " + texte_regle(ACTUELLE), act_a, act_b, sa, sb)]
     for nom, lo, hi in TRANCHES:
         dans = [x for x in notes if lo <= x[2]["par_jour"] < hi][:3]
         for i, (_, r, a) in enumerate(dans):
@@ -268,16 +271,295 @@ def analyser(paris: list[dict], validation_jours: int = 15, maintenant: datetime
     return "\n".join(out)
 
 
+# ================================================================================================= audit complet
+# Base : l'option jouée depuis le 30/11 (règle de prise, écart ≥ 4 %, sans Betclic). Chaque critère est découpé en
+# tranches sur les deux périodes ; un retrait n'est conseillé que si la tranche perd (ROI) **et** ne bat pas la
+# clôture (CLV ≤ 0) sur les deux. Volets à part : élargir (écart 2–3 %, plus de 24 h, cote > 5, Winamax, OlyBet, sur
+# les paris d'avant le 19/11), Winamax en détail, et mises (rejeu de l'historique, simulation de 6 mois : risque de
+# perdre la moitié de la bankroll).
+from collections import defaultdict  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+PARIS = ZoneInfo("Europe/Paris")
+JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+SANS = ("Betclic", "Winamax", "OlyBet")
+ECART_MIN = 0.04
+
+
+def lignes_toutes(paris: list[dict]) -> list[dict]:
+    """Tous les paris uniques réglés (premier repéré par cote française), avec la mise des alertes et les champs
+    d'audit. ``socle`` : dans la règle actuelle (cote ≤ 5, écart ≥ 3 %, 0 < délai ≤ 24 h)."""
+    sources = simulation.sources_par_selection(paris)
+    premiers = simulation.premiers_par_selection(paris)
+    out = []
+    for p in paris:
+        if id(p) not in premiers or p.get("gain") is None or p.get("statut") not in stockage.STATUTS_REGLES:
+            continue
+        t, debut, cote, ecart = heure(p.get("detecte")), heure(p.get("debut")), p.get("cote"), p.get("ecart")
+        if not t or not debut or not isinstance(cote, (int, float)) or not isinstance(ecart, (int, float)) or cote <= 1:
+            continue
+        delai = (debut - t).total_seconds() / 3600
+        n_src = len(sources.get(simulation.cle_selection_unique(p), ()))
+        base = mises.mise_du_mode("kelly", p)
+        local = t.astimezone(PARIS)
+        out.append({
+            "t": t, "cote": cote, "ecart": ecart, "delai": delai, "bookmaker": p.get("bookmaker"),
+            "reference": p.get("reference"), "sport": p.get("sport"), "marche": p.get("marche"),
+            "periode": p.get("periode"), "match": p.get("match_id") or p.get("id"), "sources": n_src,
+            "mise_base": base, "mise": base * simulation.facteur_sources(n_src),
+            "rendement": p["gain"] / (p.get("mise") or simulation.MISE), "clv": clv_pinnacle(p),
+            "age_pinnacle": p.get("age_prix_pinnacle_s"), "age_cote": p.get("age_cote_prise_s"),
+            "limite": p.get("limite_pinnacle"), "marge": p.get("marge_pinnacle"),
+            "mouvement": p.get("mouvement_pinnacle"), "trj": p.get("trj_bookmaker"),
+            "heure": local.hour, "jour": local.weekday(),
+            "socle": cote <= 5.0 and round(ecart, 6) >= 0.03 and 0 < delai <= 24.0,
+        })
+    for x in out:
+        x["gain"] = x["rendement"] * x["mise"]
+    return out
+
+
+def option4(x: dict) -> bool:
+    return x["socle"] and x["ecart"] >= ECART_MIN - 1e-9 and x["bookmaker"] not in SANS
+
+
+def stats(L: list[dict]) -> dict:
+    mise, gain = sum(x["mise"] for x in L), sum(x["gain"] for x in L)
+    c = [(x["clv"], x["match"]) for x in L if x["clv"] is not None]
+    clv = bas = None
+    if len(c) >= 2:
+        clv = sum(v for v, _ in c) / len(c)
+        somme, compte = defaultdict(float), defaultdict(int)
+        for v, m in c:
+            somme[m] += v
+            compte[m] += 1
+        k = len(somme)
+        if k >= 2:
+            et = math.sqrt(sum((somme[m] - clv * compte[m]) ** 2 for m in somme) * k / (k - 1)) / len(c)
+            bas = clv - 1.96 * et
+    return {"n": len(L), "mise": mise, "gain": gain, "roi": gain / mise if mise else None, "clv": clv,
+            "clv_bas": bas, "clv_n": len(c)}
+
+
+DIMENSIONS = (
+    ("Écart annoncé", lambda x: tranche(100 * x["ecart"], (5, 6, 7, 10, 15), " %")),
+    ("Cote", lambda x: tranche(x["cote"], (1.5, 1.8, 2.2, 3, 4), "")),
+    ("Délai avant le match", lambda x: tranche(x["delai"], (0.5, 1, 3, 6, 12), " h")),
+    ("Âge du prix Pinnacle", lambda x: None if x["age_pinnacle"] is None else
+     tranche(x["age_pinnacle"] / 60, (0.5, 1, 2, 3, 5), " min")),
+    ("Âge de la cote française", lambda x: None if x["age_cote"] is None else
+     tranche(x["age_cote"] / 60, (1, 2, 5, 10), " min")),
+    ("Sport", lambda x: x["sport"]),
+    ("Marché", lambda x: x["marche"]),
+    ("Partie du match", lambda x: x["periode"]),
+    ("Référence", lambda x: x["reference"]),
+    ("Nombre de sources", lambda x: f"{min(x['sources'], 3)} source{'s' if x['sources'] > 1 else ''}"),
+    ("Bookmaker", lambda x: x["bookmaker"]),
+    ("Heure de détection (Paris)", lambda x: tranche(x["heure"], (6, 12, 15, 18, 21), " h")),
+    ("Jour de détection", lambda x: f"{x['jour']}. {JOURS[x['jour']]}"),
+    ("Liquidité Pinnacle (mise max)", lambda x: None if x["limite"] is None else
+     tranche(x["limite"], (100, 250, 500, 1000, 3000), " €")),
+    ("Marge Pinnacle", lambda x: None if x["marge"] is None else tranche(100 * x["marge"], (4, 5, 6, 8), " %")),
+    ("Mouvement Pinnacle avant détection", lambda x: None if x["mouvement"] is None else
+     ("1. baisse" if x["mouvement"] < -0.005 else "2. stable" if x["mouvement"] <= 0.005 else "3. hausse")),
+    ("TRJ du bookmaker", lambda x: None if x["trj"] is None else tranche(100 * x["trj"], (88, 90, 92, 94), " %")),
+)
+
+
+def nom_tranche(k) -> str:
+    s = str(k)
+    return s.split(". ", 1)[1] if ". " in s[:4] else s
+
+
+def table_dimension(L: list[dict], cle, debut_b, min_n: int = 25) -> tuple[list[str], list[tuple]]:
+    """Lignes d'un critère (choix | validation) et retraits conseillés : tranches qui perdent et ne battent pas la
+    clôture sur les deux périodes."""
+    groupes = defaultdict(list)
+    for x in L:
+        k = cle(x)
+        if k is not None:
+            groupes[k].append(x)
+    trie = sorted(groupes.items(), key=lambda kv: str(kv[0]) if ". " in str(kv[0])[:4] else -len(kv[1]))
+    lignes, retraits = [], []
+    for k, G in trie:
+        a, b = stats([x for x in G if x["t"] < debut_b]), stats([x for x in G if x["t"] >= debut_b])
+        if a["n"] + b["n"] < min_n:
+            continue
+        perd = all(s["n"] >= 15 and (s["roi"] or 0) < 0 and (s["clv"] is None or s["clv"] <= 0) for s in (a, b))
+        if perd:
+            retraits.append((nom_tranche(k), a, b))
+        lignes.append(f"| {nom_tranche(k)}{' ⛔' if perd else ''} | {a['n']} | {eu(a['gain'])} | {pc(a['roi'])} | "
+                      f"{pc(a['clv'])} | {b['n']} | {eu(b['gain'])} | {pc(b['roi'])} | {pc(b['clv'])} |")
+    return lignes, retraits
+
+
+def moities(L: list[dict]) -> tuple[list[dict], list[dict]]:
+    L = sorted(L, key=lambda x: x["t"])
+    return L[: len(L) // 2], L[len(L) // 2:]
+
+
+def ligne_moities(nom: str, L: list[dict]) -> str:
+    a, b = (stats(m) for m in moities(L))
+    return (f"| {nom} | {a['n']} | {pc(a['roi'])} | {pc(a['clv'])} | {b['n']} | {pc(b['roi'])} | {pc(b['clv'])} |")
+
+
+# ------------------------------------------------------------------------------------------------------------ mises
+MODES = (("Kelly 1/16", 1 / 16, True), ("**Kelly ⅛ (actuelle)**", 1 / 8, True), ("Kelly 1/6", 1 / 6, True),
+         ("Kelly ¼", 1 / 4, True), ("Kelly ½", 1 / 2, True), ("Kelly ⅛ sans × sources", 1 / 8, False),
+         ("Fixe 1 % de la bankroll", None, True))
+
+
+def part_misee(x: dict, fraction: float | None, avec_sources: bool) -> float:
+    """Part de la bankroll misée sur un pari : Kelly fractionné sur l'avantage corrigé, 5 % au plus, × sources."""
+    if fraction is None:
+        f = 0.01
+    else:
+        f = min(fraction * simulation.avantage_compte(x["ecart"]) / (x["cote"] - 1), simulation.KELLY_PLAFOND_CONSEIL)
+        f = f or 0.001                                            # repli d'1 € pour 1 000 €, comme les bilans
+    return f * (simulation.facteur_sources(x["sources"]) if avec_sources else 1)
+
+
+def rejouer(L: list[dict], fraction, avec_sources) -> dict:
+    """Historique rejoué dans l'ordre, mise recalculée sur la bankroll du moment (comme la bankroll automatique)."""
+    b, haut, pire = 1000.0, 1000.0, 0.0
+    for x in sorted(L, key=lambda x: x["t"]):
+        b += b * part_misee(x, fraction, avec_sources) * x["rendement"]
+        haut = max(haut, b)
+        pire = max(pire, 1 - b / haut)
+    return {"final": b, "baisse": pire}
+
+
+def simuler(L: list[dict], fraction, avec_sources, jours: int = 182, essais: int = 2000, part_avantage: float = 1.0,
+            graine: int = 1) -> dict:
+    """6 mois tirés au hasard parmi les paris de la règle, au même rythme. Probabilité réelle : celle de la cote de
+    clôture (avantage = CLV du pari, ou CLV moyenne s'il n'est pas mesuré), × ``part_avantage`` (1 : avantage réel,
+    0 : aucun avantage). Rend la bankroll médiane, le risque de perdre la moitié à un moment et de finir en perte."""
+    import numpy as np
+    rng = np.random.default_rng(graine)
+    duree = max((max(x["t"] for x in L) - min(x["t"] for x in L)).days, 1)
+    n = int(len(L) / duree * jours)
+    clvs = [x["clv"] for x in L if x["clv"] is not None]
+    moyenne = sum(clvs) / len(clvs) if clvs else 0.0
+    cote = np.array([x["cote"] for x in L])
+    avantage = np.array([(x["clv"] if x["clv"] is not None else moyenne) for x in L]) * part_avantage
+    proba = np.clip((1 + avantage) / cote, 0.001, 0.999)
+    part = np.array([part_misee(x, fraction, avec_sources) for x in L])
+    b, haut, moitie = np.full(essais, 1000.0), np.full(essais, 1000.0), np.zeros(essais, dtype=bool)
+    for _ in range(n):
+        i = rng.integers(0, len(L), essais)
+        gagne = rng.random(essais) < proba[i]
+        b += b * part[i] * np.where(gagne, cote[i] - 1, -1.0)
+        haut = np.maximum(haut, b)
+        moitie |= b <= haut / 2
+    return {"mediane": float(np.median(b)), "moitie": float(moitie.mean()), "perte": float((b < 1000).mean()),
+            "paris": n}
+
+
+# ----------------------------------------------------------------------------------------------------------- rapport
+def auditer(paris: list[dict], validation_jours: int = 15, winamax_suivi: list | None = None) -> str:
+    T = lignes_toutes(paris)
+    O = [x for x in T if option4(x)]
+    fin = max(x["t"] for x in T)
+    debut_b = fin - timedelta(days=validation_jours)
+    j = lambda t: t.astimezone(PARIS).strftime("%d/%m")  # noqa: E731
+    sa, sb = stats([x for x in O if x["t"] < debut_b]), stats([x for x in O if x["t"] >= debut_b])
+    out = [f"# Audit complet · paris réglés jusqu’au {j(fin)}", "",
+           f"Base : règle actuelle, écart ≥ 4 %, sans Betclic (option 4 du 30/11). Mise des alertes : Kelly ⅛ corrigé "
+           f"× sources, 1 000 €. **Choix** : jusqu’au {j(debut_b)} ({sa['n']} paris, {eu(sa['gain'])}, ROI "
+           f"{pc(sa['roi'])}, CLV {pc(sa['clv'])}). **Validation** : depuis le {j(debut_b)} ({sb['n']} paris, "
+           f"{eu(sb['gain'])}, ROI {pc(sb['roi'])}, CLV {pc(sb['clv'])}).", "",
+           "⛔ : la tranche perd **et** ne bat pas la clôture sur les deux périodes : à retirer. Sans ⛔, rien n'est "
+           "assez sûr pour changer la règle.", ""]
+    tous_retraits = []
+    out.append("## 1. Chaque critère, tranche par tranche")
+    for titre, cle in DIMENSIONS:
+        lignes, retraits = table_dimension(O, cle, debut_b)
+        tous_retraits += [(titre, *r) for r in retraits]
+        if lignes:
+            out += ["", f"### {titre}", "", "| Tranche | Choix : paris | Gain | ROI | CLV | Validation : paris | Gain | "
+                    "ROI | CLV |", "|---|---|---|---|---|---|---|---|---|", *lignes]
+    out += ["", "## 2. Retraits conseillés", ""]
+    if tous_retraits:
+        out += [f"- **{t} : {k}** — choix {a['n']} paris, {eu(a['gain'])}, CLV {pc(a['clv'])} ; validation {b['n']} "
+                f"paris, {eu(b['gain'])}, CLV {pc(b['clv'])}." for t, k, a, b in tous_retraits]
+    else:
+        out.append("Aucun : aucune tranche ne perd sur les deux périodes à la fois.")
+
+    avant = [x for x in T if x["t"] < heure("2026-11-19T08:00:00+00:00")]
+    base_avant = lambda x: x["bookmaker"] not in SANS and x["cote"] <= 5 and 0 < x["delai"] <= 24  # noqa: E731
+    out += ["", "## 3. Élargir ? (paris d'avant le 19/11, en deux moitiés)", "",
+            "| Ajout | 1re moitié : paris | ROI | CLV | 2e moitié : paris | ROI | CLV |", "|---|---|---|---|---|---|---|",
+            ligne_moities("Écart 2 à 3 %", [x for x in avant if base_avant(x) and 0.02 <= x["ecart"] < 0.03]),
+            ligne_moities("Écart 3 à 4 %", [x for x in avant if base_avant(x) and 0.03 <= x["ecart"] < 0.04]),
+            ligne_moities("Plus de 24 h avant", [x for x in avant if x["bookmaker"] not in SANS and x["cote"] <= 5
+                                                 and x["ecart"] >= ECART_MIN and x["delai"] > 24]),
+            ligne_moities("Cote de 5 à 10", [x for x in avant if x["bookmaker"] not in SANS and 5 < x["cote"] <= 10
+                                             and x["ecart"] >= ECART_MIN and 0 < x["delai"] <= 24]),
+            *[ligne_moities(b, [x for x in avant if x["bookmaker"] == b and x["cote"] <= 5 and x["ecart"] >= ECART_MIN
+                                and 0 < x["delai"] <= 24]) for b in ("Betclic", "Winamax", "OlyBet")]]
+
+    W = [x for x in T if x["bookmaker"] == "Winamax" and x["cote"] <= 5 and x["ecart"] >= 0.03 and 0 < x["delai"] <= 24]
+    out += ["", "## 4. Winamax : une tranche qui battrait la clôture ?", "",
+            f"{len(W)} paris Winamax (jusqu’au 18/11), en deux moitiés. ✅ : CLV positive sur les deux moitiés "
+            "(25 paris au moins chacune).", ""]
+    trouve = []
+    for titre, cle in DIMENSIONS:
+        groupes = defaultdict(list)
+        for x in W:
+            k = cle(x)
+            if k is not None:
+                groupes[k].append(x)
+        for k, G in groupes.items():
+            a, b = (stats(m) for m in moities(G))
+            if a["clv_n"] >= 25 and b["clv_n"] >= 25 and a["clv"] > 0 and b["clv"] > 0:
+                trouve.append(f"| {titre} : {nom_tranche(k)} ✅ | {a['n']} | {pc(a['roi'])} | {pc(a['clv'])} | "
+                              f"{b['n']} | {pc(b['roi'])} | {pc(b['clv'])} |")
+    out += ["| Winamax | 1re moitié : paris | ROI | CLV | 2e moitié : paris | ROI | CLV |", "|---|---|---|---|---|---|---|",
+            ligne_moities("Tout Winamax", W), *trouve]
+    if winamax_suivi is not None:
+        from cotes import winamax_suivi as ws
+        bw = ws.bilan(winamax_suivi)
+        ic = bw.get("ic95") or [None, None]
+        out += ["", f"Suivi sans pari depuis le {bw['depuis']} : {bw['n']} CLV mesurées ({bw['matchs']} matchs), "
+                    f"moyenne {pc(bw['moyenne'])} [{pc(ic[0])} ; {pc(ic[1])}]."]
+
+    out += ["", "## 5. Mises : laquelle ?", "",
+            "Rejeu : les paris de la base dans l'ordre, mise recalculée sur la bankroll du moment. Simulation : 6 mois "
+            "au même rythme, 2 000 essais ; « avantage réel » = la CLV mesurée, « moitié » = la moitié de la CLV, "
+            "« aucun » = pas d'avantage. Risque : perdre la moitié de la bankroll à un moment des 6 mois.", "",
+            "| Mise | Rejeu : bankroll finale | Pire baisse | 6 mois, avantage réel : médiane | Risque ½ | "
+            "Avantage moitié : médiane | Risque ½ | Aucun avantage : médiane | Risque ½ |",
+            "|---|---|---|---|---|---|---|---|---|"]
+    for nom, f, src in MODES:
+        r = rejouer(O, f, src)
+        s1, s2, s0 = (simuler(O, f, src, part_avantage=k) for k in (1.0, 0.5, 0.0))
+        out.append(f"| {nom} | {r['final']:.0f} € | {100 * r['baisse']:.0f} % | {s1['mediane']:.0f} € | "
+                   f"{100 * s1['moitie']:.1f} % | {s2['mediane']:.0f} € | {100 * s2['moitie']:.1f} % | "
+                   f"{s0['mediane']:.0f} € | {100 * s0['moitie']:.1f} % |")
+    return "\n".join(out)
+
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--donnees", type=Path, default=None)
     ap.add_argument("--validation-jours", type=int, default=15)
     ap.add_argument("--sortie", type=Path, default=None)
+    ap.add_argument("--audit", type=Path, default=None, help="écrit aussi l'audit complet dans ce fichier")
     args = ap.parse_args(argv)
-    rapport = analyser(lire_donnees(args.donnees), args.validation_jours)
+    paris = lire_donnees(args.donnees)
+    rapport = analyser(paris, args.validation_jours)
     if args.sortie:
         args.sortie.write_text(rapport + "\n", encoding="utf-8")
     print(rapport)
+    if args.audit:
+        try:
+            suivi = (json.loads((args.donnees / "winamax_suivi.json").read_text(encoding="utf-8")) if args.donnees else
+                     json.loads(subprocess.run(["git", "-C", str(RACINE), "show", "origin/donnees:winamax_suivi.json"],
+                                               check=True, capture_output=True).stdout))
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            suivi = None
+        args.audit.write_text(auditer(paris, args.validation_jours, suivi) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

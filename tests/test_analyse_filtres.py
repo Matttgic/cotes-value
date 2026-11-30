@@ -35,7 +35,7 @@ def test_socle_de_la_regle_et_exclus():
 def test_validation_jamais_utilisee_pour_choisir_et_regle_actuelle_en_tete():
     paris = [pari(i, i * 0.1, 0.03 + 0.01 * (i % 5), i % 3 != 0) for i in range(400)]
     rapport = af.analyser(paris, validation_jours=10)
-    assert "**Règle actuelle** · écart 3 % et plus · cote 1,00–5,00 · au plus 24 h avant" in rapport
+    assert "**Règle jouée** · écart 4 % et plus · cote 1,00–5,00 · au plus 24 h avant · sans Betclic" in rapport
     choix = sum(1 for p in paris if datetime.fromisoformat(p["detecte"]) < T0 + timedelta(days=39.9 - 10))
     assert f"({choix} paris)" in rapport and f"({400 - choix} paris, jamais regardés pour choisir)" in rapport
     assert "| Écart annoncé | Choix : paris | Gain | ROI | CLV |" in rapport
@@ -46,3 +46,17 @@ def test_note_prudente():
     assert abs(af.note(s, 1.0) - 700 * 0.04) < 1e-9           # min(CLV, ROI)
     assert af.note({**s, "clv_bas": -0.001}, 1.0) is None       # CLV pas sûrement positive : jamais proposée
     assert af.note({**s, "n": 20}, 1.0) is None
+
+
+def test_audit_complet_sections_et_mises():
+    paris = [pari(i, i * 0.1, 0.04 + 0.01 * (i % 8), i % 3 != 0) for i in range(400)]
+    rapport = af.auditer(paris, validation_jours=10)
+    for titre in ("## 1. Chaque critère", "## 2. Retraits conseillés", "## 3. Élargir ?", "## 4. Winamax",
+                  "## 5. Mises : laquelle ?", "| **Kelly ⅛ (actuelle)** |"):
+        assert titre in rapport
+    x = {"ecart": 0.10, "cote": 2.0, "sources": 3}
+    assert abs(af.part_misee(x, 1 / 8, True) - 3 * 0.0815 / 8) < 1e-9       # ⅛ de Kelly sur l'avantage corrigé × 3
+    assert af.part_misee({**x, "cote": 1.05}, 1 / 2, False) == 0.05         # garde-fou : 5 % au plus
+    L = af.lignes_toutes(paris)
+    sans, plein = af.simuler(L, 1 / 8, True, part_avantage=0.0), af.simuler(L, 1 / 2, True, part_avantage=0.0)
+    assert sans["moitie"] <= plein["moitie"]                                # sans avantage, miser plus = plus de risque
