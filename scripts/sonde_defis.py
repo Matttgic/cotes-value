@@ -84,18 +84,51 @@ def scripts_winamax(session) -> None:
             print(f"    {adresse} ({len(js)} car.) : {vus}")
 
 
+def _meta(page: str, nom: str) -> str:
+    m = re.search(rf'<meta[^>]+(?:property|name)="{nom}"[^>]+content="([^"]*)"', page)
+    return m.group(1)[:200] if m else ""
+
+
+def operations_winamax(session, dernieres: int = 70, lues: int = 25) -> None:
+    """Plan du site Winamax : forme (balises), dernières pages hors poker, et pour les plus récentes leur titre, leur
+    description et la première période citée (« du 7 au 13 avril »)."""
+    try:
+        plan = session.get("https://www.winamax.fr/sitemap.xml", timeout=30).text or ""
+    except Exception as e:  # noqa: BLE001
+        print(f"  plan : {type(e).__name__}")
+        return
+    locs = re.findall(r"<loc>([^<]+)</loc>", plan)
+    print(f"  plan : {len(locs)} pages ; lastmod : {plan.count('<lastmod>')} ; priority : {plan.count('<priority>')}")
+    pages = [u for u in locs if not re.search(r"/(?:poker|en|blog|news|jde|replayer|esport|turf)[/_-]|/poker", u)]
+    print(f"  hors poker : {len(pages)} ; les {dernieres} dernières :")
+    for u in pages[-dernieres:]:
+        print(f"    {u}")
+    for u in pages[-lues:]:
+        try:
+            r = session.get(u, headers={"Accept-Language": "fr-FR,fr;q=0.9"}, timeout=20)
+        except Exception as e:  # noqa: BLE001
+            print(f"  {u} : {type(e).__name__}")
+            continue
+        page = r.text or ""
+        titre = re.search(r"<title>([^<]*)</title>", page)
+        periode = re.search(r"(?:du|jusqu.au|à partir du)\s+\d{1,2}(?:er)?\s+(?:au\s+\d{1,2}(?:er)?\s+)?[a-zéû]+(?:\s+20\d\d)?", re.sub(r"&[a-z]+;", " ", page), re.I)
+        print(f"  {u} : HTTP {r.status_code} · {titre.group(1).strip()[:120] if titre else '?'} · "
+              f"{_meta(page, 'og:description')} · période : {periode.group(0) if periode else '?'}")
+
+
 def main() -> int:
     from curl_cffi.requests import Session
 
     from cotes import defis
     print(f"Sonde des défis, {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
     session = Session(impersonate="chrome")
-    for book, adresses in ADRESSES.items():
-        print(book)
-        for url in adresses:
-            sonder(session, url)
-    print("Winamax (code de la page promotions)")
-    scripts_winamax(session)
+    if "--tout" in sys.argv:                 # toutes les adresses connues (premier passage du 30/11)
+        for book, adresses in ADRESSES.items():
+            print(book)
+            for url in adresses:
+                sonder(session, url)
+    print("Winamax (plan du site, opérations récentes)")
+    operations_winamax(session)
     lus, erreurs = defis.lire_tous(datetime.now(timezone.utc))
     print(f"Défis Unibet lus : {len(lus)} ; erreurs : {erreurs}")
     for d in lus:
