@@ -116,6 +116,13 @@ def reglement_vbet(s) -> None:
     texte = h.unescape(re.sub(r"<[^>]+>", " ", r.text or ""))
     texte = re.sub(r"\s+", " ", texte)
     print(f"[règlement Vbet] HTTP {r.status_code} · {len(texte)} car. de texte", flush=True)
+    for titre in ("BASKETBALL", "BASKET-BALL", "BASKET"):          # section du basket, en entier (début)
+        i = texte.find(titre + " ")
+        if i >= 0:
+            print(f"  [section {titre}] {texte[i:i + 2500]}", flush=True)
+            break
+    if "--tout" not in __import__("sys").argv:
+        return
     phrases = re.split(r"(?<=[.;:])\s+", texte)
     motif = re.compile(r"prolongation|temps r[ée]glementaire|overtime|tirs au but", re.IGNORECASE)
     for i, ph in enumerate(phrases):
