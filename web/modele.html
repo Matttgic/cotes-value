@@ -84,6 +84,8 @@
       <div class="bu-courbe" id="bu-courbe"></div>
       <h3 class="bu-titre">Séances hebdomadaires <small>une bougie par semaine · verte si le gain monte</small></h3>
       <div class="bu-courbe" id="bu-bougies"></div>
+      <h3 class="bu-titre">Par semaine <small>du lundi au dimanche · la plus récente en premier</small></h3>
+      <div class="bu-table" id="bu-semaines"></div>
       <div class="cache"><h3 class="bu-titre">Par écart de value</h3><div class="bu-table" id="bu-ecart"></div></div>
       <h3 class="bu-titre">Par tranche de cote</h3><div class="bu-table" id="bu-cote"></div>
       <h3 class="bu-titre">Par mise <small id="bu-mise-mode"></small></h3><p class="aide" id="bu-mise-resume"></p>
@@ -1214,10 +1216,11 @@ const pctEntier = x => x==null ? "—" : Math.round(100*x)+" %";
 const facteurSources = p => Math.max(1, Math.min(D.sources_max || 3, Number(p.sources) || 1));
 const enSources = L => L.map(p => { const k = facteurSources(p);
   return k > 1 ? {...p, mise: (p.mise ?? 10) * k, gain: p.gain == null ? p.gain : Math.round(100 * p.gain * k) / 100} : p; });
-function tableBU(groupes) {
+// `marquer` : étiquette « Meilleur ROI » sur la ligne la plus rentable (50 paris ou plus).
+function tableBU(groupes, marquer=true) {
   const lignes = groupes.map(([nom,L]) => ({nom, ...statsBU(L)})).filter(r => r.n);
   if (!lignes.length) return '<p class="aide">Aucun pari réglé sur cette période.</p>';
-  const eligibles = lignes.filter(r => r.n >= 50);
+  const eligibles = marquer ? lignes.filter(r => r.n >= 50) : [];
   const meilleur = eligibles.length ? eligibles.reduce((a,b) => b.roi > a.roi ? b : a) : null;
   return `<div class="bu-ligne bu-entete"><span></span><span>Paris</span><span>Réuss.</span><span>Net</span><span>ROI</span></div>` +
     lignes.map(r => `<div class="bu-ligne"><span>${e(r.nom)}${r===meilleur ? ' <small class="avis-mini" title="Meilleur ROI, 50 paris ou plus">Meilleur ROI</small>' : ""}</span>
@@ -1272,6 +1275,9 @@ function rendreBilanUniques(maintenant=Date.now()) {
   if (zoneCourbe && typeof grandeCourbe === "function") zoneCourbe.innerHTML = grandeCourbe(pointsDepuisParis(L));
   const zoneBougies = document.getElementById("bu-bougies");    // chandeliers et carte de chaleur (bourse.js)
   if (zoneBougies && typeof bougiesHebdo === "function") zoneBougies.innerHTML = bougiesHebdo(pointsDepuisParis(L));
+  const zoneSemaines = document.getElementById("bu-semaines");  // gain net de chaque semaine, mêmes semaines que les bougies
+  if (zoneSemaines && typeof semainesParis === "function")
+    zoneSemaines.innerHTML = tableBU(semainesParis(L).slice(0, 16).map(s => [s.nom, s.liste]), false);
   if (typeof carteChaleur === "function") carteChaleur(L);
   document.getElementById("bu-ecart").innerHTML = tableBU(Object.entries(NOMS_ECART).map(([k,nom]) => [nom, L.filter(p => p.simulation===k)]));
   document.getElementById("bu-cote").innerHTML = tableBU((D.tranches || []).map(t => [t, L.filter(p => p.tranche===t)]));
