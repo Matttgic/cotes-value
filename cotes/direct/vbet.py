@@ -13,9 +13,8 @@ Paramètres mesurés le 30/11/2026 depuis GitHub Actions (là où tourne la coll
   mêmes champs qu'OlyBet (``team1_name``, ``team2_name``, ``market{type, base}``).
 
 Pas de chemin de page de match : le format des pages de vbet.fr n'est pas relevé, le lien ouvre la page d'accueil
-(cotes/liens.py). ``SOURCE_VBET`` vaut ``direct`` (défaut) ou ``off``. Comme chez OlyBet, hockey et basket « match
-entier » sans mention de prolongation restent en période ``MATCH?`` tant que le règlement n'est pas vérifié
-(cotes/pulsescore.py) : la comparaison les ignore.
+(cotes/liens.py). ``SOURCE_VBET`` vaut ``direct`` (défaut) ou ``off``. Règlement lu le 30/11/2026 (docs/reglements.md) :
+basket prolongations incluses, hockey temps réglementaire, sauf mention dans l'intitulé (cotes/pulsescore.py).
 """
 from __future__ import annotations
 

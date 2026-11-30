@@ -141,6 +141,10 @@ REGLE_PAR_DEFAUT = {
     # PMU : basket « temps réglementaire ... ainsi que des prolongations le cas échéant » (règlement) ;
     # hockey : « Prol. et t.a.b. inc. » écrit quand la prolongation compte, sinon temps réglementaire (appli)
     ("pmu", "hockey"): "TEMPS_REG", ("pmu", "basket"): "MATCH",
+    # Vbet (règlement lu le 30/11/2026, scripts/sonde_bookmakers.py) : basket « Sauf indication contraire, les
+    # prolongations sont prises en compte » ; hockey « sur la base du temps réglementaire […] mais excluant les
+    # prolongations ou la séance de tirs aux buts »
+    ("vbet", "hockey"): "TEMPS_REG", ("vbet", "basket"): "MATCH",
 }
 # Football américain et baseball : prolongation (manches supplémentaires) incluse chez tous les bookmakers
 # (vérifié dans les applis ; NetBet : « résultat final prolongations incluses ») ; le 1N2 reste sur le temps
