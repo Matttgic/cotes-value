@@ -22,6 +22,7 @@
     <button data-o="accueil"><span>Accueil</span></button>
     <button data-o="decision"><span>Décision</span></button>
     <button data-o="bilan"><span>Bilan</span></button>
+    <button data-o="defis"><span>Défis</span></button>
     <button data-o="notifications"><span>Notifs</span></button>
   </nav>
 </header>
@@ -317,6 +318,39 @@
       <p>Couvertures : mêmes cotes et mêmes garde-fous que les surebets (lues depuis moins de 10 minutes, proches de leur cote juste, intitulés contrôlés). « Vérifié » : le boost et chaque couverture ont une cote juste chez la référence et couvrent bien tous les résultats. Mise maximale inconnue : 10 € sur le boost.</p>
       <p>Garanti sur le papier seulement : la couverture peut bouger avant d’être jouée. Mise d’abord le boost (il peut disparaître), puis la couverture tout de suite.</p></details>
   </section>
+  <section class="onglet" id="o-defis" aria-label="Défis">
+    <div class="page-tete"><div><p class="surtitre">Freebets à gratter</p><h2>Défis et missions</h2>
+      <p class="sous-texte">Pour chaque défi de Winamax, Betclic, Unibet ou PMU : le pari qui le remplit au meilleur prix d’après la cote juste, et ce qu’il rapporte en moyenne avec la récompense convertie.</p></div></div>
+    <h3 class="bu-titre">Défis Unibet en cours <small id="df-maj"></small></h3>
+    <div id="df-lus"></div>
+    <h3 class="bu-titre">Ajouter un défi</h3>
+    <p class="aide">Winamax, Betclic et PMU refusent la lecture automatique, et les missions personnelles demandent ton compte : colle le texte du défi, vérifie les champs, ajoute. Gardé dans ce navigateur seulement.</p>
+    <form id="df-form" class="df-form">
+      <label class="df-large">Texte du défi<textarea id="df-texte" rows="3" placeholder="Ex. : Fais un combiné d’au moins 2 sélections coté à 3 : si tu gagnes, 5 € de freebet."></textarea></label>
+      <p class="df-large"><button type="button" class="btn" id="df-lire">Lire le texte</button> <span class="aide" id="df-lu" role="status"></span></p>
+      <label>Bookmaker<select id="df-book"><option>Winamax</option><option>Betclic</option><option>Unibet</option><option>PMU</option></select></label>
+      <label>Nom<input id="df-titre" type="text" maxlength="80" placeholder="Défi du week-end"></label>
+      <label>Pari<select id="df-type"><option value="simple">Simple</option><option value="combine">Combiné</option></select></label>
+      <label>Sélections minimum<input id="df-n" type="number" inputmode="numeric" min="1" max="12" step="1" value="2"></label>
+      <label>Cote min. par sélection<input id="df-cote" type="number" inputmode="decimal" min="1" max="1000" step="0.01"></label>
+      <label>Cote totale min.<input id="df-totale" type="number" inputmode="decimal" min="1" max="10000" step="0.01"></label>
+      <label>Mise (€)<input id="df-mise" type="number" inputmode="decimal" min="0.1" max="10000" step="0.1" value="10"></label>
+      <label>Récompense (€)<input id="df-rec" type="number" inputmode="decimal" min="0" max="10000" step="0.5"></label>
+      <label>Nature<select id="df-nature"><option value="FREEBET">Freebet</option><option value="CASH">Argent réel</option></select></label>
+      <label>Récompense si…<select id="df-cond"><option value="gagnant">le pari gagne</option><option value="place">le pari est placé</option><option value="perdant">le pari perd (remboursé)</option></select></label>
+      <label>Sport<select id="df-sport"><option value="">Tous les sports</option><option value="football">Football</option><option value="basket">Basket</option><option value="tennis">Tennis</option><option value="hockey">Hockey</option><option value="rugby">Rugby</option><option value="handball">Handball</option><option value="volley">Volley</option><option value="baseball">Baseball</option><option value="football_americain">Football américain</option></select></label>
+      <label>Compétition<input id="df-ligue" type="text" maxlength="60" placeholder="Ligue 1, NBA…"></label>
+      <label>Marché imposé<input id="df-marche" type="text" maxlength="60" placeholder="vide = tous"></label>
+      <label>Fin du défi<input id="df-fin" type="datetime-local"></label>
+      <p class="df-large"><button type="submit" class="btn">Trouver les paris</button></p>
+    </form>
+    <h3 class="bu-titre">Mes défis saisis</h3>
+    <div id="df-perso"></div>
+    <details class="mode-emploi"><summary>Comment c’est calculé</summary>
+      <p>Les paris viennent du dernier relevé : cotes du bookmaker lues depuis moins de 10 minutes, avec la cote juste de la référence (Pinnacle d’abord), matchs des 36 prochaines heures pas commencés. Un combiné prend des matchs différents ; sa cote et sa chance sont les produits de celles des sélections.</p>
+      <p>Espérance = mise × (cote × chance − 1) + récompense × taux de conversion × chance d’avoir la récompense (chance de gagner, 1 si le pari placé suffit, chance de perdre pour un pari remboursé). Le taux de conversion est celui des meilleurs freebets à convertir du relevé (page Euria) : <span id="df-taux"></span>. Une récompense en argent compte pour sa valeur.</p>
+      <p>Le pari conseillé est celui de plus grande espérance qui remplit les conditions. Une cote minimale sans précision est exigée de chaque sélection : le pari reste valable. Marchés joueurs, score exact et live : pas de cote juste, pas de conseil. Les cotes bougent : vérifie-les avant de miser, et lis le règlement du défi (cotes boostées, cashout et paris en freebet souvent exclus).</p></details>
+  </section>
   <section class="onglet" id="o-analyses" aria-label="Analyses">
     <div class="page-tete"><div><p class="surtitre">Données et tendances</p><h2>Analyses</h2><p class="sous-texte">Résultats, volume et qualité des cotes.</p></div><span class="periode-badge" id="analyse-periode-badge">Suivi prospectif</span></div>
     <div class="analyse-filtres">
@@ -550,6 +584,7 @@ function ouvrir(o) {
   if (page === "accueil") rendreAccueil();
   if (page === "decision") rendreDecision();
   if (page === "boosts") rendreBoosts();
+  if (page === "defis") rendreDefis();
 }
 document.querySelectorAll("[data-bilan]").forEach(b => b.onclick = () => basculer(() => {
   const hash = b.dataset.bilan === "uniques" ? "bilan" : b.dataset.bilan === "boosts" ? "bilan-boosts" : b.dataset.bilan;
@@ -2081,10 +2116,11 @@ __JOURNAL_JS__
 __PUSHOVER_JS__
 __VOYANT_JS__
 __BOOSTS_JS__
+__DEFIS_JS__
 { const nb = (D.surebets?.actuels || []).filter(s => !s.suspect).length + (D.boosts?.actuels || []).filter(b => b.value > 0).length;
   const z = document.getElementById("nb-boosts"); if (z) z.textContent = nb || ""; }
-const ONGLETS = ["accueil","decision","jouer","bilan","strategies","mes","segments","paris","boosts","bilan-boosts","notifications","regler","controle","analyses"];
-// Menu à quatre entrées (Accueil, Décision, Bilan, Notifs) : un ancien onglet mémorisé (Paris, Boosts…) rouvre l'accueil ou le
+const ONGLETS = ["accueil","decision","jouer","bilan","strategies","mes","segments","paris","boosts","bilan-boosts","defis","notifications","regler","controle","analyses"];
+// Menu à cinq entrées (Accueil, Décision, Bilan, Défis, Notifs) : un ancien onglet mémorisé (Paris, Boosts…) rouvre l'accueil ou le
 // bilan des boosts ; une adresse explicite (« #paris ») reste servie.
 const DEPART_MENU = {jouer: "accueil", paris: "accueil", segments: "bilan", analyses: "bilan", boosts: "bilan-boosts"};
 const departMenu = ancreDepart.page ? depart : (DEPART_MENU[depart] || depart);

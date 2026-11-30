@@ -90,6 +90,10 @@ def analyser(ctx: Contexte) -> None:
         journal["boosts"] = boosts_du_cycle(donnees, francais, index, journal, controle=(etat_controle, suspects))
     # Page Euria : milieux en value et meilleures conversions de freebets (cotes/euria.py).
     journal["euria"] = euria_du_cycle(donnees, francais, index, (etat_controle, suspects), journal)
+    # Défis des bookmakers (page Défis) : défis relus au plus toutes les 30 min (cycle complet), réserve de paris à
+    # chaque cycle (cotes/defis.py).
+    journal["defis"] = defis_du_cycle(donnees, francais, index, (etat_controle, suspects), journal,
+                                      relire=ctx.mode == "complet")
     ctx.index, ctx.etat_controle, ctx.opportunites = index, etat_controle, opportunites
 
 
@@ -138,6 +142,29 @@ def euria_du_cycle(donnees: Path, francais: list[dict], index: dict, controle_du
                 "conversions": sum(len(x) for x in calcul["conversions"].values()), "archives": archives}
     except Exception as e:  # noqa: BLE001 - la page Euria ne doit jamais arrêter le cycle
         return {"erreur": echecs.noter(journal, "euria", e, maintenant)}
+
+
+def defis_du_cycle(donnees: Path, francais: list[dict], index: dict, controle_du_cycle: tuple[dict, dict] | None,
+                   journal: dict, relire: bool = True, lire=None, maintenant: datetime | None = None) -> dict:
+    """Défis lus (Unibet), réserve de paris avec cote juste et taux de conversion des freebets, écrits dans
+    ``defis.json`` (page Défis). Jamais bloquant. ``lire`` remplace la lecture réseau (tests)."""
+    try:
+        from cotes import defis
+        maintenant = maintenant or datetime.now(timezone.utc)
+        precedent = lire_json(donnees / "defis.json", {})
+        precedent = precedent if isinstance(precedent, dict) else {}
+        lus, erreurs, lu_le = precedent.get("defis") or [], precedent.get("erreurs") or {}, precedent.get("defis_lus")
+        if relire and defis.a_relire(precedent, maintenant):
+            lus, erreurs = (lire or (lambda: defis.lire_tous(maintenant)))()
+            if not lus and erreurs:         # lecture en échec : les défis d'avant restent affichés
+                lus = precedent.get("defis") or []
+            lu_le = maintenant.isoformat(timespec="seconds")
+        pool = defis.reserve(francais, index, maintenant, controle_du_cycle)
+        taux = defis.taux_conversion(lire_json(donnees / "euria.json", {}))
+        ecrire_json(donnees / "defis.json", defis.publier(lus, lu_le, erreurs, pool, taux, maintenant), compact=True)
+        return {"defis": len(lus), "erreurs": erreurs, "paris": {b: len(r["paris"]) for b, r in pool.items()}}
+    except Exception as e:  # noqa: BLE001 - un défi ne doit jamais arrêter le cycle
+        return {"erreur": echecs.noter(journal, "defis", e, maintenant)}
 
 
 def boosts_du_cycle(donnees: Path, francais: list[dict], index: dict, journal: dict,

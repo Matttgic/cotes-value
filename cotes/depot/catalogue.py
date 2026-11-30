@@ -53,6 +53,9 @@ FICHIERS: dict[str, Fichier] = {
     "euria.json": Fichier("chaud", _COMPACT, [_CYCLE], [_SITE, _ALERTES, _CYCLE],
                           "page Euria : milieux et conversions de freebets du cycle (300 publiés, tous suivis) ; "
                           "milieux pas encore réglés (60 jours, 10 000 au plus)"),
+    "defis.json": Fichier("chaud", _COMPACT, [_CYCLE], [_SITE, _CYCLE],
+                          "page Défis : défis lus (Unibet, relus toutes les 30 min), réserve de paris avec cote juste "
+                          "et taux de conversion des freebets du cycle"),
     "props_papier.json": Fichier("chaud", _COMPACT, ["cotes/props_papier.py"], [_CYCLE, _SITE]),
     "persistance_qwen.json": Fichier("chaud", _JSON, [_CYCLE], [_CYCLE]),
     "winamax_suivi.json": Fichier("chaud", _JSON, [_CYCLE], [_CYCLE, _SITE],

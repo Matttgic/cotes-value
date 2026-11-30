@@ -768,7 +768,8 @@ def charger_entrees(donnees: Path) -> dict:
             "surebets": _lire(donnees / "surebets.json", {}), "boosts": _lire(donnees / "boosts.json", {}),
             "boosts_resultats": _lire(donnees / "boosts_resultats.json", {}),
             "winamax_suivi": _lire(donnees / "winamax_suivi.json", []),
-            "euria": _lire(donnees / "euria.json", {}), "euria_regles": _regles_euria(donnees)}
+            "euria": _lire(donnees / "euria.json", {}), "euria_regles": _regles_euria(donnees),
+            "defis": _lire(donnees / "defis.json", {})}
 
 
 def _regles_euria(donnees: Path) -> list[dict]:
@@ -1043,8 +1044,11 @@ def calculer_blocs(entrees: dict, donnees: Path, echecs_strategies: dict | None 
     archive_euria = entrees.get("euria_regles") if isinstance(entrees.get("euria_regles"), list) else []
     euria = euria_mod.publie(doc_euria, data["surebets"], data["boosts"], _maintenant(instant), archive_euria)
     euria_stats = euria_mod.stats(euria_mod.regles_connus(doc_euria, archive_euria))
+    # Page Défis : fichier à part (defis.json), lu quand la page s'ouvre (cotes/defis.py, web/defis.js).
+    from cotes import defis as defis_mod
+    defis = defis_mod.publie(entrees.get("defis"), _maintenant(instant))
     return {"data": data, "actuelles": actuelles, "paris": paris, "retenus": retenus, "hors_plafond": hors_plafond,
-            "blocs_mises": blocs_mises, "euria": euria, "euria_stats": euria_stats}
+            "blocs_mises": blocs_mises, "euria": euria, "euria_stats": euria_stats, "defis": defis}
 
 
 def rendre_pages(blocs: dict, instant: datetime | None = None) -> dict:
@@ -1084,6 +1088,7 @@ def rendre_pages(blocs: dict, instant: datetime | None = None) -> dict:
     html = html.replace("__VOYANT_JS__", (web / "voyant.js").read_text(encoding="utf-8"))
     html = html.replace("__ACTUALISATION_JS__", (web / "actualisation.js").read_text(encoding="utf-8"))
     html = html.replace("__BOOSTS_JS__", (web / "boosts.js").read_text(encoding="utf-8"))
+    html = html.replace("__DEFIS_JS__", (web / "defis.js").read_text(encoding="utf-8"))
     # Empreinte du contenu complet : une mise à jour du code déclenche aussi le renouvellement.
     version = hashlib.sha256((html.replace("__DONNEES__", donnees_json, 1) + differes_json + catalogue_json)
                              .encode("utf-8")).hexdigest()
@@ -1102,7 +1107,8 @@ def rendre_pages(blocs: dict, instant: datetime | None = None) -> dict:
             "sw.js": (web / "sw.js").read_text(encoding="utf-8"),
             "notifications.json": alertes_json, "ordres.json": ordres_json, ".nojekyll": "",
             "euria.json": json.dumps(blocs.get("euria") or {}, ensure_ascii=False, separators=(",", ":")),
-            "euria-stats.json": json.dumps(blocs.get("euria_stats") or {}, ensure_ascii=False, separators=(",", ":"))}
+            "euria-stats.json": json.dumps(blocs.get("euria_stats") or {}, ensure_ascii=False, separators=(",", ":")),
+            "defis.json": json.dumps(blocs.get("defis") or {}, ensure_ascii=False, separators=(",", ":"))}
 
 
 DERNIER_SITE: Path | None = None        # dossier du dernier site écrit (tests : tests/outils_site.py)
@@ -1136,6 +1142,8 @@ def ecrire_site(sortie: Path, pages: dict) -> Path:
         (sortie / "euria.json").write_text(pages["euria.json"], encoding="utf-8")
     if "euria-stats.json" in pages:                           # onglet Stats de la page Euria (cotes/euria.py)
         (sortie / "euria-stats.json").write_text(pages["euria-stats.json"], encoding="utf-8")
+    if "defis.json" in pages:                                 # page Défis (cotes/defis.py, web/defis.js)
+        (sortie / "defis.json").write_text(pages["defis.json"], encoding="utf-8")
     return sortie / "index.html"
 
 
