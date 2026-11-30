@@ -64,6 +64,7 @@ VARIABLES: dict[str, Variable] = {
     "SOURCE_FANDUEL": Variable("off", str, "FanDuel (référence props) : direct, shadow ou off"),
     "SOURCE_DRAFTKINGS": Variable("off", str, "DraftKings (référence) : direct, shadow ou off"),
     "SOURCE_OLYBET": Variable("direct", str, "OlyBet : direct ou off"),
+    "SOURCE_VBET": Variable("direct", str, "Vbet : direct ou off"),
     "SOURCE_NETBET": Variable("direct", str, "NetBet : direct ou off"),
     "SOURCE_BOOSTS": Variable("direct", str, "Cotes boostées Winamax (cotes/boosts.py) : direct ou off"),
     "SUREBET_SEUIL_ALERTE": Variable("0.01", float, "Rendement minimal d'un surebet envoyé sur Pushover"),

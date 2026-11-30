@@ -9,12 +9,17 @@ ramener props, corners ni pair/impair.
 d'OlyBet : il n'y a pas de mode shadow. Hockey et basket « match entier » sans
 mention explicite de prolongation restent en période ``MATCH?`` tant que le
 règlement n'est pas vérifié, et la comparaison les ignore.
+
+Vbet tourne sur la même plateforme : ``Site`` porte ce qui change d'un site à
+l'autre (adresse, origine, site_id, nom du bookmaker) et ``collecter_site`` lit
+n'importe lequel (cotes/direct/vbet.py).
 """
 from __future__ import annotations
 
 import json
 import os
 import re
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
@@ -27,6 +32,22 @@ from cotes.direct.ws import fin_lecture, recevoir
 SWARM = "wss://eu-swarm-reverse.betconstruct.com/"
 ORIGINE = "https://sports.olybet.fr"
 SITE_ID = 18769041
+
+
+@dataclass(frozen=True)
+class Site:
+    """Un site BetConstruct lu par le swarm : même protocole et mêmes marchés, autre adresse et autre site_id.
+
+    ``bookmaker`` : clé de ``pulsescore.traduire`` (préfixe du match_id, nom affiché) et des marchés non reconnus.
+    ``chemins`` : le chemin de la page du match suit le format d'olybet.fr (``chemin_match``) ; faux, pas de chemin."""
+    bookmaker: str
+    adresse: str
+    origine: str
+    site_id: int
+    chemins: bool = True
+
+
+OLYBET = Site("olybet", SWARM, ORIGINE, SITE_ID)
 # alias BetConstruct -> sport interne. Biathlon et NASCAR sont proposés et exclus.
 SPORTS = {
     "Soccer": "football", "Tennis": "tennis", "Basketball": "basket",
@@ -200,13 +221,13 @@ def _canonique(type_marche: str, nom: str, sport: str) -> str | None:
     return None
 
 
-def marche_depuis(offre: dict, sport: str) -> dict | None:
+def marche_depuis(offre: dict, sport: str, bookmaker: str = "olybet") -> dict | None:
     if not isinstance(offre, dict) or offre.get("is_blocked"):
         return None
     nom = str(offre.get("name") or "")
     canon = _canonique(str(offre.get("type") or ""), nom, sport)
     if not canon:
-        inconnus.noter("olybet", nom)
+        inconnus.noter(bookmaker, nom)
         return None
     selections = []
     for issue in (offre.get("event") or {}).values():
@@ -247,10 +268,10 @@ def _a_venir(jeu: dict, maintenant: datetime, heures: float) -> bool:
 class Swarm:
     """Une session, des messages ``rid``. Le corps d'erreur n'est pas conservé."""
 
-    def __init__(self, timeout: int = 40):
+    def __init__(self, timeout: int = 40, adresse: str = SWARM, origine: str = ORIGINE):
         from curl_cffi.requests import Session
         self._s = Session(impersonate="chrome")
-        self.ws = self._s.ws_connect(SWARM, headers={"Origin": ORIGINE}, timeout=timeout)
+        self.ws = self._s.ws_connect(adresse, headers={"Origin": origine}, timeout=timeout)
         self._rid = 0
         self.requetes = 0
         self.erreurs: list[str] = []
@@ -302,20 +323,26 @@ def _lots(ids: list, taille: int):
 def collecter(sports: set[str] | None = None, heures: float = 36, client=None,
               maintenant: datetime | None = None, echeance=None) -> tuple[list[dict], dict]:
     """Lignes déjà passées par ``pulsescore.traduire`` (bookmaker ``olybet``)."""
+    return collecter_site(OLYBET, sports, heures, client=client, maintenant=maintenant,
+                          echeance=_echeance if echeance is None else echeance)
+
+
+def collecter_site(site: Site, sports: set[str] | None = None, heures: float = 36, client=None,
+                   maintenant: datetime | None = None, echeance=None) -> tuple[list[dict], dict]:
+    """Lecture d'un site BetConstruct ; lignes au nom de ``site.bookmaker``. ``echeance`` : celle du lecteur appelant
+    (chaque module garde la sienne, ``_echeance``, posée par le cycle)."""
     maintenant = maintenant or datetime.now(timezone.utc)
-    if echeance is None:
-        echeance = _echeance
     moment = maintenant.isoformat(timespec="seconds")
     demandes = sports_demandes(sports)
     if not demandes:
         return [], {"ok": True, "erreurs": [], "requetes": 0, "matchs": 0}
     propre = client is None
     delai = 40 if echeance is None else max(5, int(min(20, echeance.reste() or 5)))
-    swarm = client or Swarm(timeout=delai)
+    swarm = client or Swarm(timeout=delai, adresse=site.adresse, origine=site.origine)
     if hasattr(swarm, "echeance"):
         swarm.echeance = echeance
     try:
-        if not swarm.appel("request_session", {"site_id": SITE_ID, "language": "fra", "source": 42}):
+        if not swarm.appel("request_session", {"site_id": site.site_id, "language": "fra", "source": 42}):
             return [], {"ok": False, "erreurs": list(getattr(swarm, "erreurs", [])) or ["session"],
                         "requetes": getattr(swarm, "requetes", 0), "matchs": 0}
         lignes: list[dict] = []
@@ -356,7 +383,7 @@ def collecter(sports: set[str] | None = None, heures: float = 36, client=None,
                     ligue = str(jeu.get("league") or "").strip()
                     marches = []
                     for offre in par_id.get(jeu.get("id"), []):
-                        marche = marche_depuis(offre, sport)
+                        marche = marche_depuis(offre, sport, site.bookmaker)
                         if marche:
                             marches.append(marche)
                     if not marches or debut is None or not domicile or not exterieur:
@@ -368,9 +395,9 @@ def collecter(sports: set[str] | None = None, heures: float = 36, client=None,
                         "league": ligue or None,
                         "startTime": debut.isoformat().replace("+00:00", "Z"),
                         "markets": marches,
-                        "slug": jeu.get("chemin"),
+                        "slug": jeu.get("chemin") if site.chemins else None,
                     }
-                    lignes += traduire(evenement, "olybet", sport, moment)
+                    lignes += traduire(evenement, site.bookmaker, sport, moment)
         erreurs = list(getattr(swarm, "erreurs", []))
         return lignes, {"ok": not erreurs or bool(lignes), "erreurs": erreurs,
                         "requetes": getattr(swarm, "requetes", 0), "matchs": matchs}
@@ -400,14 +427,16 @@ def _nom_reference(ligne: dict) -> str | None:
     return None
 
 
-def controle_prix(olybet: list[dict], references: list[dict], plafond: int = ECHANTILLON) -> dict:
+def controle_prix(lignes: list[dict], references: list[dict], plafond: int = ECHANTILLON,
+                  champ: str = "cote_olybet") -> dict:
     """Quelques 1N2 football comparés à PMU et Pinnacle. Un écart relatif > 15 % est signalé.
 
-    Les cotes restent dans la comparaison : le contrôle ne retire rien, il signale.
+    Les cotes restent dans la comparaison : le contrôle ne retire rien, il signale. ``champ`` : nom de la cote du
+    bookmaker contrôlé dans chaque comparaison (``cote_vbet`` pour Vbet).
     """
     cibles = []
     vus = set()
-    for ligne in olybet:
+    for ligne in lignes:
         if not (ligne.get("sport") == "football" and ligne.get("marche") == "RESULTAT_1N2"
                 and ligne.get("issue") == "DOM" and ligne.get("periode") == "MATCH"):
             continue
@@ -435,7 +464,7 @@ def controle_prix(olybet: list[dict], references: list[dict], plafond: int = ECH
             comparaisons.append({
                 "match": f"{ligne.get('domicile')} – {ligne.get('exterieur')}",
                 "source": nom,
-                "cote_olybet": round(co, 3),
+                champ: round(co, 3),
                 "cote_reference": round(cr, 3),
                 "ecart_relatif": round(ecart, 4),
                 "aberrant": ecart > ECART_RELATIF + 1e-9,

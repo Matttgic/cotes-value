@@ -25,7 +25,7 @@ async function forget(id) {
   await new Promise(r=>{tx.oncomplete=r;tx.onerror=r;});db.close();
 }
 // Page du match chez le bookmaker, envoyée par le serveur Web Push : revérifiée ici avant de l'ouvrir.
-const HOTES_BOOKMAKERS=/(^|\.)(winamax\.fr|betclic\.fr|pmu\.fr|unibet\.fr|olybet\.fr|netbet\.fr|google\.com)$/;
+const HOTES_BOOKMAKERS=/(^|\.)(winamax\.fr|betclic\.fr|pmu\.fr|unibet\.fr|olybet\.fr|vbet\.fr|netbet\.fr|google\.com)$/;
 function lienSur(lien) {
   if(typeof lien!=='string' || lien.length>600) return null;
   try {

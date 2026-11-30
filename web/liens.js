@@ -1,7 +1,7 @@
 // Bouton « Parier chez … » : ouvre la page du match chez le bookmaker, en un toucher (l'application du
 // bookmaker s'ouvre à la place du navigateur quand le téléphone l'associe au site). Seulement pour un pari
 // en cours, et seulement vers le site d'un des bookmakers suivis (même liste que la notification Chrome).
-const HOTES_PARIS=/(^|\.)(winamax\.fr|betclic\.fr|pmu\.fr|unibet\.fr|olybet\.fr|netbet\.fr)$/;
+const HOTES_PARIS=/(^|\.)(winamax\.fr|betclic\.fr|pmu\.fr|unibet\.fr|olybet\.fr|vbet\.fr|netbet\.fr)$/;
 function lienPari(p) {
   if(!p || p.statut!=='en_cours' || typeof p.lien!=='string' || p.lien.length>600) return null;
   try {

@@ -24,7 +24,7 @@ from itertools import combinations
 from .. import correspondance as C
 from . import lecture as L
 
-FRANCAIS = ("PMU", "Betclic", "Unibet", "Winamax", "NetBet", "OlyBet")
+FRANCAIS = ("PMU", "Betclic", "Unibet", "Winamax", "NetBet", "OlyBet", "Vbet")
 MARCHES = ("RESULTAT_1N2", "VAINQUEUR", "TOTAL", "HANDICAP", "BOTH_TEAMS_TO_SCORE")
 SEUIL_PROBA = 0.01
 FENETRE = timedelta(minutes=30)

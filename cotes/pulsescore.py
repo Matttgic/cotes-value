@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from math import isfinite
 
 NOMS = {"winamax": "Winamax", "betclic": "Betclic", "unibet-fr": "Unibet", "pmu": "PMU",
-        "olybet": "OlyBet", "netbet": "NetBet", "orbitxch": "Betfair"}
+        "olybet": "OlyBet", "vbet": "Vbet", "netbet": "NetBet", "orbitxch": "Betfair"}
 
 
 # --------------------------------------------------------------------------- traduction

@@ -32,8 +32,11 @@ def _sans_reseau(monkeypatch, direct=None):
                         lambda *a, **k: ([], {"ok": True, "erreurs": [], "requetes": 0, "matchs": 0}))
     monkeypatch.setattr(cycle.netbet_direct, "collecter",
                         lambda *a, **k: ([], {"ok": True, "erreurs": [], "requetes": 0, "matchs": 0}))
+    monkeypatch.setattr(cycle.vbet_direct, "collecter",
+                        lambda *a, **k: ([], {"ok": True, "erreurs": [], "requetes": 0, "matchs": 0}))
     monkeypatch.delenv("SOURCE_OLYBET", raising=False)
     monkeypatch.delenv("SOURCE_NETBET", raising=False)
+    monkeypatch.delenv("SOURCE_VBET", raising=False)
 
 
 def test_echec_reference_isole_ne_plante_pas(monkeypatch):

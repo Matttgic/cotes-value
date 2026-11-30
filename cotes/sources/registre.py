@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from types import ModuleType
 
 from cotes import pinnacle, polymarket, smarkets
-from cotes.direct import betclic, betfair, draftkings, fanduel, matchbook, netbet, olybet, pmu, unibet, winamax
+from cotes.direct import betclic, betfair, draftkings, fanduel, matchbook, netbet, olybet, pmu, unibet, vbet, winamax
 
 ROLES = ("reference", "francais", "bourse", "reference_props", "scores")
 
@@ -78,6 +78,8 @@ SOURCES: tuple[Source, ...] = (
     # attend déjà Winamax (~60 s) et Unibet (~75 s après le départ) : 55 s ne rallongent pas la collecte
     _source("netbet", "francais", 55, netbet, mode=_appel(netbet, "mode"), memoire="netbet",
             sports_test=frozenset({"football"})),
+    # même plateforme swarm qu'OlyBet (cotes/direct/vbet.py) : mêmes réglages, lancé après NetBet
+    _source("vbet", "francais", 40, vbet, mode=_appel(vbet, "mode"), sports_test=frozenset({"football"})),
     _source("betclic_direct", "francais", 80, betclic, memoire="betclic", avec_maintenant=True),
     # bourses : leur table de paris, hors du contrôle des intitulés
     _source("smarkets", "bourse", 60, smarkets,
@@ -112,7 +114,7 @@ def francais() -> list[Source]:
 
 def ordre_de_lancement() -> list[Source]:
     """Bookmakers français lancés dès le départ, dans l'ordre historique du cycle : PMU, Winamax, Betclic, puis les
-    lecteurs qui ont un mode (OlyBet, NetBet). Unibet (radar) part plus tard."""
+    lecteurs qui ont un mode (OlyBet, NetBet, Vbet). Unibet (radar) part plus tard."""
     sans_mode = [s for s in francais() if not s.attend_radar and s.mode is _toujours_direct]
     avec_mode = [s for s in francais() if not s.attend_radar and s.mode is not _toujours_direct]
     return sans_mode + avec_mode

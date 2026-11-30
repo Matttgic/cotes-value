@@ -8,7 +8,8 @@ Formats vérifiés le 25/10/2026 sur de vrais matchs, depuis la France (titre de
 - Unibet ``/paris-<sport>/<pays>/<compétition>/<id>/<équipes>`` et OlyBet
   ``/sportsbook/pre-match/match/<sport>/<région>/<compétition>/<id>`` : sport, pays (région) et
   compétition doivent être exacts (sinon page introuvable, ou page de la compétition chez OlyBet). Seule la
-  collecte les connaît : elle les met dans ``lien`` (champ ``slug`` de l'événement).
+  collecte les connaît : elle les met dans ``lien`` (champ ``slug`` de l'événement) ;
+- Vbet : format des pages de match non relevé, la collecte ne donne pas de chemin : toujours la page d'accueil.
 
 Sans ces données (vieux pari, collecte incomplète), le lien de **repli** ouvre la page du sport chez le
 bookmaker ; ``lien_repli`` le signale. Aucune recherche Google.
@@ -26,6 +27,7 @@ BOOKMAKERS = {
     "pmu": ("pmu", "https://www.pmu.fr", "https://www.pmu.fr/sport/event/{id}"),
     "unibet": ("unibet-fr", "https://www.unibet.fr", None),
     "olybet": ("olybet", "https://www.olybet.fr", None),
+    "vbet": ("vbet", "https://www.vbet.fr", None),
     "netbet": ("netbet", "https://www.netbet.fr", "https://www.netbet.fr/evenement/{id}"),
 }
 # sport interne -> rubrique du site, pour Betclic (décor du chemin) et pour les liens de repli.

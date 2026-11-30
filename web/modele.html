@@ -1464,8 +1464,8 @@ rendreDiffere("controle", rendreControle);
 
 // --- Santé : état des automatismes et des sources, en mots simples
 const SOURCES_COTES = [["pinnacle","Pinnacle"],["polymarket","Polymarket"],["netbet","NetBet"],["winamax_direct","Winamax"],
-  ["betclic_direct","Betclic"],["unibet_direct","Unibet"],["pmu_direct","PMU"],["olybet","OlyBet"],["smarkets","Smarkets"],
-  ["matchbook","Matchbook"],["betfair","Betfair"],["draftkings","DraftKings"],["fanduel","FanDuel"]];
+  ["betclic_direct","Betclic"],["unibet_direct","Unibet"],["pmu_direct","PMU"],["olybet","OlyBet"],["vbet","Vbet"],
+  ["smarkets","Smarkets"],["matchbook","Matchbook"],["betfair","Betfair"],["draftkings","DraftKings"],["fanduel","FanDuel"]];
 const SOURCES_RESULTATS = [["espn","ESPN"],["flashscore","Flashscore"],["livescore","LiveScore"],["nhl","NHL officiel"],
   ["thesportsdb","TheSportsDB"],["theodds","The Odds API"],["propline","Propline"]];
 const MOTS_SANTE = {ok:"✓ OK", alerte:"! Alerte", panne:"✗ En panne"};
@@ -1607,7 +1607,7 @@ function rendreSante(maintenant=Date.now()) {
     <p class="aide">L'un des deux scores est faux. Pour corriger : le bon statut (gagne, perdu, rembourse…) sous l'identifiant du pari dans resultats_manuels.json.</p>` : "";
   // Marchés qu'aucun traducteur ne reconnaît (cotes/inconnus.py) : un libellé « nouveau » est souvent un libellé changé.
   const mi = D.marches_inconnus || {}, zoneMi = document.getElementById("sante-inconnus");
-  const nomsBooks = {"unibet-fr": "Unibet", pmu: "PMU", winamax: "Winamax", betclic: "Betclic", netbet: "NetBet", olybet: "OlyBet"};
+  const nomsBooks = {"unibet-fr": "Unibet", pmu: "PMU", winamax: "Winamax", betclic: "Betclic", netbet: "NetBet", olybet: "OlyBet", vbet: "Vbet"};
   if (zoneMi) zoneMi.innerHTML = Object.keys(mi).length ? `<h3 class="bu-titre">Marchés non reconnus <small>24 dernières heures</small></h3>
     <div class="bu-table">${Object.entries(mi).map(([b, x]) => ligneSante(nomsBooks[b] || b,
       `${x.distincts} libellé${x.distincts > 1 ? "s" : ""}` + (x.n_nouveaux ? ` · nouveaux : ${x.nouveaux.join(" ; ")}` : "") +

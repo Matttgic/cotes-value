@@ -3,6 +3,9 @@
 Seul `time.sleep` des modules de lecture est neutralisé (chacun reçoit un `time` de remplacement) ;
 l'horloge globale, elle, n'est pas touchée : les tests de budgets et de fils gardent leur vrai temps.
 Un test qui veut observer les pauses remplace `module.time.sleep` lui-même, comme avant.
+
+Aucun test n'ouvre le WebSocket swarm (OlyBet, Vbet) : `Swarm` lève une erreur. Un test de cycle qui ne remplace pas
+`collecter` d'un de ces lecteurs ne joint donc pas le site depuis l'intégration continue (curl_cffi y est installé).
 """
 import hashlib
 import time
@@ -26,6 +29,17 @@ class _TempsSansPause:
     @staticmethod
     def sleep(_secondes):
         return None
+
+
+class _SwarmInterdit:
+    def __init__(self, *args, **kwargs):
+        raise ConnectionError("swarm : pas de réseau dans les tests")
+
+
+@pytest.fixture(autouse=True)
+def _sans_swarm_reel(monkeypatch):
+    from cotes.direct import olybet
+    monkeypatch.setattr(olybet, "Swarm", _SwarmInterdit)
 
 
 @pytest.fixture(autouse=True)
