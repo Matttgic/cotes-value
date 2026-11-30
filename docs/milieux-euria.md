@@ -62,8 +62,8 @@ refaits par `python etudes/milieux_euria.py --donnees CHEMIN` (`--tous` pour inc
 | Feelingbet | connexion coupée | non lu |
 | PokerStars | redirigé vers foxsports.com | adresse à revoir |
 
-Basket et hockey de Vbet restent en période « MATCH? » (prolongations non vérifiées) : comparés seulement quand son
-règlement sera lu, comme OlyBet.
+Règlement de Vbet lu le 30/11 (docs/reglements.md) : basket prolongations incluses, hockey temps réglementaire ;
+ses marchés de basket et de hockey sont comparés depuis.
 
 ## Suite
 

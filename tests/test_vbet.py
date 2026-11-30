@@ -137,8 +137,9 @@ def test_basket_plusieurs_lignes_par_match_sans_chemin():
     assert sorted({l["ligne"] for l in lignes if l["marche"] == "TOTAL"}) == [160.5, 164.5]
     assert next(l["cote"] for l in lignes if l["marche"] == "TOTAL" and l["ligne"] == 164.5
                 and l["issue"] == "PLUS") == 2.05
-    # règlement des prolongations de Vbet non vérifié : comme OlyBet, hors comparaison
-    assert {l["periode"] for l in lignes} == {"MATCH?"}
+    # règlement de Vbet (lu le 30/11) : au basket, la prolongation compte sauf mention ; OlyBet reste hors comparaison
+    assert {l["periode"] for l in lignes} == {"MATCH"}
+    assert pulsescore.REGLE_PAR_DEFAUT[("vbet", "hockey")] == "TEMPS_REG"
     # format des pages de match vbet.fr non relevé : pas de chemin, alors qu'OlyBet en a un
     assert {l["lien"] for l in lignes} == {None}
     oly, _ = olybet.collecter({"basket"}, heures=36, client=Faux([BASKET, BASKET_MARCHES]), maintenant=NOW)

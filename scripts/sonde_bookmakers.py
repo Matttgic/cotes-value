@@ -103,6 +103,34 @@ def vbet(s) -> None:
                 print(f"[Vbet swarm {ws_url} site {site}] échec {type(e).__name__} {str(e)[:120]}", flush=True)
 
 
+def reglement_vbet(s) -> None:
+    """Règlement de Vbet : phrases sur les prolongations (basket, hockey, football américain), pour la période par
+    défaut de ses marchés « match entier » (cotes/pulsescore.py › REGLE_PAR_DEFAUT)."""
+    import html as h
+    url = "https://www.vbet.fr/reglement-general-des-paris-sportifs-proposes"
+    try:
+        r = s.get(url, headers={"Accept-Language": "fr-FR,fr;q=0.9"}, timeout=25)
+    except Exception as e:  # noqa: BLE001
+        print(f"[règlement Vbet] échec {type(e).__name__}", flush=True)
+        return
+    texte = h.unescape(re.sub(r"<[^>]+>", " ", r.text or ""))
+    texte = re.sub(r"\s+", " ", texte)
+    print(f"[règlement Vbet] HTTP {r.status_code} · {len(texte)} car. de texte", flush=True)
+    for titre in ("BASKETBALL", "BASKET-BALL", "BASKET"):          # section du basket, en entier (début)
+        i = texte.find(titre + " ")
+        if i >= 0:
+            print(f"  [section {titre}] {texte[i:i + 2500]}", flush=True)
+            break
+    if "--tout" not in __import__("sys").argv:
+        return
+    phrases = re.split(r"(?<=[.;:])\s+", texte)
+    motif = re.compile(r"prolongation|temps r[ée]glementaire|overtime|tirs au but", re.IGNORECASE)
+    for i, ph in enumerate(phrases):
+        if motif.search(ph):
+            contexte = " ".join(phrases[max(0, i - 1):i + 2])
+            print(f"  · {contexte[:600]}", flush=True)
+
+
 def main() -> None:
     from curl_cffi.requests import Session
     s = Session(impersonate="chrome")
@@ -113,6 +141,7 @@ def main() -> None:
         except Exception as e:  # noqa: BLE001 — un site injoignable ne coupe pas les autres
             print(f"[{nom}] échec {type(e).__name__} {str(e)[:160]}", flush=True)
     vbet(s)
+    reglement_vbet(s)
 
 
 if __name__ == "__main__":
