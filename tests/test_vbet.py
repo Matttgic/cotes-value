@@ -269,3 +269,24 @@ def test_cycle_sans_vbet_si_off(monkeypatch):
     assert journal["vbet_source"] == "off"
     assert "vbet" not in journal["etapes"] and "vbet_controle" not in journal
     assert not any(l.get("bookmaker") == "vbet" for l in lignes)
+
+
+def test_vbet_sans_paris_mais_dans_les_milieux():
+    """Vbet sert aux surebets et aux milieux d'Euria, pas aux paris : les stratégies figées n'ont pas été mesurées
+    avec lui (cotes/comparaison.py › SANS_PARIS)."""
+    from cotes import comparaison, euria
+    from cotes import surebets as SB
+    maintenant = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)
+    iso = maintenant.isoformat(timespec="seconds")
+    base = {"sport": "football", "ligue": "Ligue 1", "domicile": "Lyon", "exterieur": "Lille", "match_id": "vbet|1",
+            "debut": "2026-11-30T20:00:00+00:00", "collecte": iso, "marche": "TOTAL", "periode": "MATCH",
+            "libelle": "Total", "lien": None}
+    vb = [{**base, "source": "Vbet", "bookmaker": "vbet", "ligne": 2.5, "issue": "PLUS", "cote": 1.95}]
+    ref = {"Pinnacle": {"vbet|1": {("TOTAL", "MATCH", 2.5, "PLUS"): {"match_id": 9, "inverse": False,
+                                                                     "proba_juste": 0.55, "collecte": iso}}}}
+    assert comparaison.comparer(vb, {"Pinnacle": []}, index=ref) == []
+    autre = [{**vb[0], "source": "Betclic", "bookmaker": "betclic"}]
+    assert len(comparaison.comparer(autre, {"Pinnacle": []}, index=ref)) == 1     # même cote ailleurs : un pari
+    familles, _, _ = SB.candidates(vb, ref, maintenant)
+    assert [j["bookmaker"] for js in familles.values() for j in js.get("PLUS", [])] == ["Vbet"]
+    assert "Vbet" in comparaison.SANS_PARIS and euria is not None

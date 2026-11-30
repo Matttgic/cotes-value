@@ -67,7 +67,8 @@ def vbet(s) -> None:
         url = js if js.startswith("http") else "https://www.vbet.fr" + ("" if js.startswith("/") else "/") + js
         try:
             t = s.get(url, timeout=25).text or ""
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            print(f"[Vbet {url[-60:]}] échec {type(e).__name__}", flush=True)
             continue
         i2 = sorted(set(re.findall(r'(?i)(?:site_?id|partner_?id)"?\s*[:=]\s*"?(\d{2,10})', t)))
         w2 = sorted(set(re.findall(r'wss?://[a-z0-9.-]*swarm[a-z0-9./-]*', t, re.IGNORECASE)))
