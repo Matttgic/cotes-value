@@ -6,7 +6,25 @@ l'étiquette « Retirée ». La liste est dans `cotes/pauses.py` (`RETIREES`).
 
 Pourquoi garder cette page : ne pas refaire une stratégie déjà essayée et perdante.
 
-## 27/11/2026 à 18 h UTC : quatre stratégies sous la règle, Claude Défi 4 réactivée
+## 30/11/2026 à 17 h 30 UTC : Claude Défi 4 · Gros écart hors Winamax
+
+Demande de l'utilisateur : retirer les perdantes de plus de 100 paris réglés. Selon la mise, ce ne sont pas les
+mêmes. Relevé du 30/11 à 17 h UTC.
+
+| Stratégie | Réglés (matchs) | Kelly ⅛ corrigé | 10 € fixes | CLV |
+|---|---|---|---|---|
+| **Claude Défi 4 · Gros écart hors Winamax** (retirée) | 114 (65) | −95 € (−12,3 %) | −98 € (−8,6 %) | +9,9 % [+6,2 ; +14,0] |
+| M3 (rejeu) | 336 (150) | −51 € (−4,5 %) | +141 € (+4,2 %) | +2,7 % |
+| Claude Opus · Valeur solide | 325 (193) | −47 € (−3,4 %) | +101 € (+3,1 %) | +2,4 % |
+| M3 · Max 3/match | 147 (130) | −46 € (−9,5 %) | +21 € (+1,4 %) | +0,9 % |
+| Claude Opus · Hors football | 242 (141) | −36 € (−3,4 %) | +94 € (+3,9 %) | +2,2 % |
+| Claude Défi 3 · Books lents 2–12 h | 156 (91) | −1 € (−0,1 %) | +80 € (+5,1 %) | +7,1 % |
+| Claude Signal · Prix frais | 298 (193) | +14 € (+1,9 %) | −54 € (−1,8 %) | +1,1 % |
+
+Choix de l'utilisateur : ne retirer que celle qui perd **dans les deux modes**. Les six autres restent : elles
+gagnent dans au moins un mode. Claude Défi 4 confirme la leçon ci-dessous : une CLV très élevée sur de gros écarts
+ne rapporte pas d'argent. ROI par match à 10 € fixes −8,6 %, au mieux +17,6 %.
+
 
 Jugées sur la **CLV** et non plus sur le ROI ([audit du 26/11](audit-26-11-strategie.md) : aucun ROI ne tient après
 correction pour tests multiples, la CLV si). Critère : au moins 50 CLV mesurées et borne haute à 95 % de la CLV
