@@ -16,6 +16,20 @@ Code : `cotes/defis.py` (lecture, réserve de paris, publication), `web/defis.js
 `Actions › Sonde défis` (`scripts/sonde_defis.py`) note ce que ces adresses renvoient depuis GitHub, pour écrire les
 lecteurs qui manquent. Les missions personnelles (liées au compte) ne sont jamais publiques : saisie à la main.
 
+Autres sources essayées le 30/11/2026 (sonde lancée depuis GitHub, recherche web) :
+
+| Piste | Résultat |
+|---|---|
+| Pages d'opérations Winamax (`/europe-affiche`, `/challenge-man-of-mymatch`, `/semaine-des-grilles`) | 200 depuis GitHub, titre et conditions lisibles ; « l'Europe à l'affiche » : freebets sur les buteurs (jusqu'à 50 € par soir), marché sans cote juste |
+| Plan du site Winamax (`sitemap.xml`) | 23 765 pages, ni datées ni rangées par date ; 1 861 pages d'opérations par mots-clés, surtout anciennes ou poker : rien ne dit lesquelles sont en cours |
+| Page promotions Winamax (`/paris-sportifs/promotions`) | 200, application vide côté serveur ; aucune adresse d'API de promotions dans ses scripts |
+| Betclic (`/promotions`, `/missions`, `/promotions/mission-us-ch6988`) | 403 partout, depuis GitHub aussi |
+| Fil X de Betclic (« chaque jour un nouveau défi ») | widget public : 429 (trop de demandes), ici et depuis GitHub |
+| PMU : CMS Prismic public (`pmu-pump.cdn.prismic.io`) | lisible, mais seulement turf, poker et FAQ |
+| PMU : `/sport/bonus-promotions/`, `parisportif.pmu.fr/promotions` | application vide ; redirection vers une page 404 |
+| PMU : offres « untargeted-offers » | API du compte client (connect.awl.pmu.fr) : non sondée |
+| Sites spécialisés (goal.com, comparateurs) | offres de bienvenue seulement, rien de daté sur les défis des clients |
+
 ## Le conseil
 
 Réserve : à chaque cycle, par bookmaker (Winamax, Betclic, Unibet, PMU), les cotes qui ont une cote juste (mêmes
