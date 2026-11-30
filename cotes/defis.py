@@ -109,7 +109,8 @@ def defis_unibet(etat: dict, maintenant: datetime) -> list[dict]:
             type_ = str(t.get("type") or "").lower()
             out.append({**commun, "id": f"unibet|{c.get('id')}|{i}", "objectif": _texte(t.get("title"), 200),
                         "mise_min": _nombre(t.get("minimalStake")), "cote_min": _nombre(t.get("minimalOdd")),
-                        "type": "combine" if t.get("betType") == "C" or "combin" in type_ else
+                        "type": "les_deux" if "combin" in type_ and "simple" in type_ else
+                                "combine" if t.get("betType") == "C" or "combin" in type_ else
                                 "simple" if t.get("betType") == "S" or "simple" in type_ else None,
                         "etapes": int(t.get("totalStepNumber") or 1), "mode": _texte(t.get("mode"), 80),
                         "support": _texte(t.get("support"), 200), "marche": _texte(t.get("market"), 200),

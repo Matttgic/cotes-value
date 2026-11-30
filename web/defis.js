@@ -43,7 +43,8 @@ function dfLireTexte(texte) {
   const s = ' ' + String(texte || '').replace(/\s+/g, ' ') + ' ', x = {};
   const NB = '(\\d+(?:[.,]\\d+)?)';
   const n = (...motifs) => { for (const re of motifs) { const m = s.match(re); if (m) return dfNombre(m[1]); } return null; };
-  if (/combin[ée]/i.test(s)) x.type = 'combine'; else if (/\bsimples?\b/i.test(s)) x.type = 'simple';
+  const combine = /combin[ée]/i.test(s), simple = /\bsimples?\b/i.test(s);
+  x.type = combine && simple ? 'les_deux' : combine ? 'combine' : simple ? 'simple' : undefined;
   x.n_min = n(/nombre (?:minimum|min\.?) de s[ée]lections?\s*:?\s*(\d+)/i, /(?:au moins|minimum|min\.?)\s*(\d+)\s*s[ée]lections?/i,
     /(\d+)\s*s[ée]lections?\s*(?:minimum|min\b|ou plus|et plus|au moins)/i, /combin[ée]s? (?:de|à)\s*(\d+)\s*(?:s[ée]lections?|matchs?)/i);
   x.cote_min = n(new RegExp(`c[oô]te (?:minimum|min\\.?|minimale) par s[ée]lection\\s*:?\\s*${NB}`, 'i'),
@@ -52,7 +53,8 @@ function dfLireTexte(texte) {
   x.cote_totale_min = n(new RegExp(`c[oô]tes?\\s*(?:totale|globale|combin[ée]e|du combin[ée]|finale)\\s*(?:minimum|min\\.?|minimale|d'au moins|au moins|de|à|:|≥|>=|\\s)*${NB}`, 'i'));
   if (x.cote_min == null && x.cote_totale_min == null) {          // « coté à 3 », « cote minimum de 1,80 »
     const g = n(new RegExp(`c[oô]t[ée]e?s?\\s*(?:minimum|min\\.?|minimale|d'au moins|au moins|à|de|:|≥|>=|\\s)+${NB}`, 'i'));
-    if (g != null) { if (x.type === 'combine') x.cote_totale_min = g; else x.cote_min = g; }
+    // combiné ou « simple ou combiné » : la cote du pari entier ; simple : la même chose
+    if (g != null) { if (x.type === 'combine' || x.type === 'les_deux') x.cote_totale_min = g; else x.cote_min = g; }
   }
   x.mise_min = n(new RegExp(`mise\\s*(?:minimum|min\\.?|minimale)?\\s*(?:de|:|≥|>=)?\\s*${NB}\\s*(?:€|euros?)`, 'i'),
     new RegExp(`(?:miser|parier|jouer)\\s*(?:au moins|minimum)\\s*${NB}\\s*(?:€|euros?)`, 'i'));
@@ -99,6 +101,7 @@ function dfCriteres(d) {
   const rec = d.recompense && typeof d.recompense === 'object' ? d.recompense : null;
   const totale = d.cote_totale_min ?? lu.cote_totale_min ?? null;
   const mise = d.mise || d.mise_min || lu.mise_min;
+  // n_min : sélections d'un combiné (« simple ou combiné » : le simple est essayé aussi)
   return {bookmaker: d.bookmaker, type, n_min: type === 'simple' ? 1 : Math.max(2, d.n_min || lu.n_min || 2),
     // cote minimale lue sans précision (Unibet « minimalOdd ») : exigée de chaque sélection, ce qui suffit toujours
     cote_min: d.cote_min ?? lu.cote_min ?? null, cote_totale_min: totale,
@@ -137,9 +140,15 @@ function dfCandidats(cr, reserve, maintenant) {
 
 function dfBinome(n, k) { let r = 1; for (let i = 0; i < k; i++) r = r * (n - i) / (i + 1); return r; }
 
-// Les ``combien`` meilleurs paris (simples, ou combinés de n sélections sur des matchs différents) pour le défi.
-function dfMeilleurs(cr, cands, taux, combien = 3) {
-  const n = cr.n_min, tot = cr.cote_totale_min || 0, garde = [];
+// Les ``combien`` meilleurs paris (simples, ou combinés de n sélections sur des matchs différents) pour le défi ;
+// « simple ou combiné » : les deux sont cherchés et classés ensemble.
+function dfMeilleurs(cr, cands, taux, combien = 3, n = null) {
+  if (n == null && cr.type === 'les_deux') {
+    return [...dfMeilleurs(cr, cands, taux, combien, 1), ...dfMeilleurs(cr, cands, taux, combien, cr.n_min)]
+      .sort((a, b) => b.ev - a.ev).slice(0, combien);
+  }
+  n = n ?? cr.n_min;
+  const tot = cr.cote_totale_min || 0, garde = [];
   const noter = jambes => {
     const C = jambes.reduce((a, j) => a * j.cote, 1), P = jambes.reduce((a, j) => a * j.p, 1);
     if (C < tot - 1e-9) return;
@@ -191,7 +200,7 @@ function dfConseil(d, doc, maintenant = Date.now()) {
   const cands = dfCandidats(cr, doc?.reserve, maintenant);
   if (!cands.length) return {criteres: cr, taux, raison: `aucun pari ${cr.bookmaker} avec cote juste ne remplit les conditions dans le relevé (matchs des 36 prochaines heures)`};
   const matchs = new Set(cands.map(j => j.m)).size;
-  if (matchs < cr.n_min) return {criteres: cr, taux, raison: `${matchs} match${matchs > 1 ? 's remplissent' : ' remplit'} les conditions, il en faut ${cr.n_min} différents`};
+  if (matchs < (cr.type === 'les_deux' ? 1 : cr.n_min)) return {criteres: cr, taux, raison: `${matchs} match${matchs > 1 ? 's remplissent' : ' remplit'} les conditions, il en faut ${cr.n_min} différents`};
   const options = dfMeilleurs(cr, cands, taux);
   if (!options.length) return {criteres: cr, taux, raison: 'aucune combinaison n’atteint la cote totale demandée'};
   return {criteres: cr, taux, options, candidats: cands.length};
@@ -201,9 +210,10 @@ function dfConseil(d, doc, maintenant = Date.now()) {
 
 function dfResume(cr) {
   const nat = cr.nature === 'CASH' ? 'en argent' : 'en freebet';
-  return [cr.type === 'combine' ? `combiné de ${cr.n_min} sélections ou plus` : 'pari simple',
-    cr.cote_min > 1 ? `cote ≥ ${dfCote(cr.cote_min)}${cr.type === 'combine' ? ' par sélection' : ''}` : '',
-    cr.cote_totale_min ? `cote totale ≥ ${dfCote(cr.cote_totale_min)}` : '',
+  return [cr.type === 'combine' ? `combiné de ${cr.n_min} sélections ou plus`
+      : cr.type === 'les_deux' ? `simple ou combiné (${cr.n_min} sélections ou plus)` : 'pari simple',
+    cr.cote_min > 1 ? `cote ≥ ${dfCote(cr.cote_min)}${cr.type === 'simple' ? '' : ' par sélection'}` : '',
+    cr.cote_totale_min ? `cote ${cr.type === 'les_deux' ? 'du pari' : 'totale'} ≥ ${dfCote(cr.cote_totale_min)}` : '',
     `mise ${cr.mise_connue ? '≥ ' : ''}${dfMontant(cr.mise)}${cr.mise_connue ? '' : ' (mise minimale inconnue)'}`,
     cr.sport ? nomSportDf(cr.sport) : '',
     cr.recompense ? `${dfMontant(cr.recompense)} ${nat} ${cr.condition === 'place' ? 'dès le pari placé' : cr.condition === 'perdant' ? 'si le pari perd' : 'si le pari gagne'}` : 'récompense non chiffrée',
