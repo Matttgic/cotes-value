@@ -84,34 +84,54 @@ function carteChaleur(L) {
 <p class="aide">Couleur : ROI, plus foncé jusqu'à ±20 %. Grisé : moins de 20 paris, trop peu pour juger. Chiffre du bas : nombre de paris.</p>`;
 }
 
+// Semaine du lundi au dimanche, heure de Paris : clé = lundi 0 h (ms), commune aux chandeliers et au tableau.
+const lundiParis=ms=>{const d=new Date(new Date(ms).toLocaleString('en-US',{timeZone:'Europe/Paris'}));d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime();};
+const jourSemaine=k=>new Date(k).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+// Paris réglés rangés par semaine de règlement, la plus récente en premier : [{k, nom, enCours, liste}].
+function semainesParis(liste, maintenant=Date.now()) {
+  const m=new Map(),courante=lundiParis(maintenant);
+  for(const p of liste || []){
+    const t=Date.parse(p.regle_le);
+    if(!Number.isFinite(p.gain) || !Number.isFinite(t)) continue;
+    const k=lundiParis(t);m.set(k,[...(m.get(k) || []),p]);
+  }
+  return [...m].sort((a,b)=>b[0]-a[0]).map(([k,l])=>({k,enCours:k===courante,nom:`Sem. du ${jourSemaine(k)}${k===courante?' (en cours)':''}`,liste:l}));
+}
+
 // Séances hebdomadaires : un chandelier par semaine (lundi–dimanche, heure de Paris) sur le gain cumulé.
 // Ouverture = gain cumulé à la fin de la semaine précédente, clôture = fin de semaine, mèches = plus haut et plus bas.
-function bougiesHebdo(points, largeur=0) {
+// Le gain de la semaine (clôture − ouverture) est écrit au-dessus (hausse) ou au-dessous (baisse) de chaque bougie
+// quand la place le permet ; dessous, le total des semaines montrées et la moyenne des semaines terminées.
+function bougiesHebdo(points, largeur=0, maintenant=Date.now()) {
   const pts=(points || []).filter(p=>Number.isFinite(p[0]) && Number.isFinite(p[1]));
   if(pts.length<2) return '<span class="courbe-absente">Chandeliers disponibles après deux règlements</span>';
-  const lundi=t=>{const d=new Date(new Date(t*1000).toLocaleString('en-US',{timeZone:'Europe/Paris'}));d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime();};
   const semaines=[];let precedent=0;
   for(const [t,v] of pts){
-    const k=lundi(t);let s=semaines.at(-1);
+    const k=lundiParis(t*1000);let s=semaines.at(-1);
     if(!s || s.k!==k){s={k,o:precedent,h:precedent,l:precedent,c:precedent};semaines.push(s);}
     s.c=v;s.h=Math.max(s.h,v);s.l=Math.min(s.l,v);precedent=v;
   }
   const S=semaines.slice(-16),lo=Math.min(0,...S.map(s=>s.l)),hi=Math.max(0,...S.map(s=>s.h));
-  const euros=v=>{v=visuelBankroll(v);return (v>0?'+':'')+Math.round(v)+' €';};
-  const {W,H}=dimensionsCourbe(largeur),g=Math.max(48,Math.ceil(8+6.6*Math.max(euros(hi).length,euros(lo).length))),d=8,h=12,b=24;
-  const pas=(W-g-d)/S.length,larg=Math.max(3,Math.min(14,pas*.6));
+  const euros=v=>{v=visuelBankroll(v);return (v>0?'+':'')+Math.round(v)+' €';},court=v=>{v=Math.round(visuelBankroll(v));return (v>0?'+':'')+v;};
+  const {W,H}=dimensionsCourbe(largeur),g=Math.max(48,Math.ceil(8+6.6*Math.max(euros(hi).length,euros(lo).length))),d=8;
+  const pas=(W-g-d)/S.length,larg=Math.max(3,Math.min(14,pas*.6)),montants=pas>=30,h=montants?20:12,b=montants?32:24;
   const y=v=>H-b-(v-lo)/(hi-lo || 1)*(H-b-h);
-  const jour=k=>new Date(k).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
   const corps=S.map((s,i)=>{
     const x=g+pas*(i+.5),c=s.c>=s.o?'pos':'neg',top=y(Math.max(s.o,s.c)),haut=Math.max(1,Math.abs(y(s.o)-y(s.c)));
-    return `<g class="cv-bougie ${c}"><title>Semaine du ${jour(s.k)} : ${euros(s.c-s.o)} (ouverture ${euros(s.o)}, clôture ${euros(s.c)})</title>`
+    const montant=montants?`<text class="cv-montant" x="${x.toFixed(1)}" y="${(c==='pos'?y(s.h)-5:y(s.l)+12).toFixed(1)}" text-anchor="middle">${court(s.c-s.o)}</text>`:'';
+    return `<g class="cv-bougie ${c}"><title>Semaine du ${jourSemaine(s.k)} : ${euros(s.c-s.o)} (ouverture ${euros(s.o)}, clôture ${euros(s.c)})</title>`
       +`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${y(s.h).toFixed(1)}" y2="${y(s.l).toFixed(1)}"/>`
-      +`<rect x="${(x-larg/2).toFixed(1)}" y="${top.toFixed(1)}" width="${larg.toFixed(1)}" height="${haut.toFixed(1)}"/></g>`;
+      +`<rect x="${(x-larg/2).toFixed(1)}" y="${top.toFixed(1)}" width="${larg.toFixed(1)}" height="${haut.toFixed(1)}"/>${montant}</g>`;
   }).join('');
-  const hausse=S.filter(s=>s.c>=s.o).length;
-  return `<svg class="grande-courbe cv-bougies" viewBox="0 0 ${W} ${H}" style="max-width:${W}px" role="img" aria-label="${S.length} semaines : ${hausse} en hausse, ${S.length-hausse} en baisse">
+  const hausse=S.filter(s=>s.c>=s.o).length,total=S.at(-1).c-S[0].o;
+  const finies=S.filter(s=>s.k!==lundiParis(maintenant)),moyenne=finies.length?finies.reduce((a,s)=>a+s.c-s.o,0)/finies.length:null;
+  const ecarts=S.map(s=>s.c-s.o),meilleure=Math.max(...ecarts),pire=Math.min(...ecarts),cl=v=>v>0?'pos':v<0?'neg':'';
+  return `<svg class="grande-courbe cv-bougies" viewBox="0 0 ${W} ${H}" style="max-width:${W}px" role="img" aria-label="${S.length} semaines : ${hausse} en hausse, ${S.length-hausse} en baisse, total ${euros(total)}">
     <line x1="${g}" x2="${W-d}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ligne)" stroke-dasharray="3 3"/>
     <text x="${g-4}" y="${y(hi)+3}" text-anchor="end">${euros(hi)}</text>${Math.abs(y(lo)-y(hi))>=12 && lo!==hi?`<text x="${g-4}" y="${y(lo)+3}" text-anchor="end">${euros(lo)}</text>`:''}
-    ${corps}<text x="${g}" y="${H-6}">${jour(S[0].k)}</text><text x="${W-d}" y="${H-6}" text-anchor="end">${jour(S.at(-1).k)}</text></svg>
-<p class="temoin"><span><b class="pos">${hausse}</b> semaine${hausse>1?'s':''} en hausse</span><span><b class="neg">${S.length-hausse}</b> en baisse</span></p>`;
+    ${corps}<text x="${g}" y="${H-6}">${jourSemaine(S[0].k)}</text><text x="${W-d}" y="${H-6}" text-anchor="end">${jourSemaine(S.at(-1).k)}</text></svg>
+<p class="temoin"><span>Total <b class="${cl(total)}">${euros(total)}</b> <small>sur ${S.length} semaine${S.length>1?'s':''}</small></span>${
+  moyenne==null?'':`<span>Moyenne <b class="${cl(moyenne)}">${euros(moyenne)}</b> <small>par semaine terminée</small></span>`}
+<span>Meilleure <b class="${cl(meilleure)}">${euros(meilleure)}</b></span><span>Pire <b class="${cl(pire)}">${euros(pire)}</b></span>
+<span><b class="pos">${hausse}</b> en hausse · <b class="neg">${S.length-hausse}</b> en baisse</span></p>`;
 }
