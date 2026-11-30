@@ -99,11 +99,14 @@ def operations_winamax(session, dernieres: int = 70, lues: int = 25) -> None:
         return
     locs = re.findall(r"<loc>([^<]+)</loc>", plan)
     print(f"  plan : {len(locs)} pages ; lastmod : {plan.count('<lastmod>')} ; priority : {plan.count('<priority>')}")
-    pages = [u for u in locs if not re.search(r"/(?:poker|en|blog|news|jde|replayer|esport|turf)[/_-]|/poker", u)]
-    print(f"  hors poker : {len(pages)} ; les {dernieres} dernières :")
-    for u in pages[-dernieres:]:
+    # pages d'opérations paris sportifs (le plan n'est ni daté ni rangé par date) : mots-clés, hors poker
+    pages = [u for u in locs if re.search(r"challenge|defi|freebet|mission|promo|semaine|affiche|cagnotte|offre", u, re.I)
+             and not re.search(r"poker|wpt|wsop|expresso|tournoi|cash-game|twister|spin|/en/|blog", u, re.I)]
+    print(f"  opérations paris (mots-clés) : {len(pages)}")
+    for u in pages[:dernieres * 4]:
         print(f"    {u}")
-    for u in pages[-lues:]:
+    recentes = [u for u in pages if re.search(r"202[56]", u)] + ["https://www.winamax.fr/europe-affiche"]
+    for u in (recentes + pages[-lues:])[:lues * 2]:
         try:
             r = session.get(u, headers={"Accept-Language": "fr-FR,fr;q=0.9"}, timeout=20)
         except Exception as e:  # noqa: BLE001
