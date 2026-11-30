@@ -419,18 +419,30 @@ def part_misee(x: dict, fraction: float | None, avec_sources: bool) -> float:
     return f * (simulation.facteur_sources(x["sources"]) if avec_sources else 1)
 
 
-def rejouer(L: list[dict], fraction, avec_sources) -> dict:
-    """Historique rejoué dans l'ordre, mise recalculée sur la bankroll du moment (comme la bankroll automatique)."""
-    b, haut, pire = 1000.0, 1000.0, 0.0
+def base_de_mise(b, base):
+    """Bankroll de mise des alertes (cotes/alertes/bankroll.py) : baisse tout de suite quand la bankroll passe 10 %
+    sous elle, monte par paliers de +20 % quand la bankroll atteint le palier suivant. Marche aussi sur des tableaux."""
+    import numpy as np
+    from cotes.alertes.bankroll import BAISSE, PALIER
+    b, base = np.asarray(b, dtype=float), np.asarray(base, dtype=float)
+    sauts = np.floor(np.log(np.maximum(b / base, 1e-12)) / np.log(PALIER))
+    return np.where(b < base * BAISSE, b, np.where(sauts >= 1, base * PALIER ** sauts, base))
+
+
+def rejouer(L: list[dict], fraction, avec_sources, paliers: bool = True) -> dict:
+    """Historique rejoué dans l'ordre. Mise sur la bankroll de mise des alertes (paliers de +20 %, baisse sous 90 %),
+    ou sur la bankroll du moment à chaque pari (``paliers=False``)."""
+    b, base, haut, pire = 1000.0, 1000.0, 1000.0, 0.0
     for x in sorted(L, key=lambda x: x["t"]):
-        b += b * part_misee(x, fraction, avec_sources) * x["rendement"]
+        b += (base if paliers else b) * part_misee(x, fraction, avec_sources) * x["rendement"]
+        base = float(base_de_mise(b, base))
         haut = max(haut, b)
         pire = max(pire, 1 - b / haut)
     return {"final": b, "baisse": pire}
 
 
 def simuler(L: list[dict], fraction, avec_sources, jours: int = 182, essais: int = 2000, part_avantage: float = 1.0,
-            graine: int = 1) -> dict:
+            graine: int = 1, paliers: bool = True) -> dict:
     """6 mois tirés au hasard parmi les paris de la règle, au même rythme. Probabilité réelle : celle de la cote de
     clôture (avantage = CLV du pari, ou CLV moyenne s'il n'est pas mesuré), × ``part_avantage`` (1 : avantage réel,
     0 : aucun avantage). Rend la bankroll médiane, le risque de perdre la moitié à un moment et de finir en perte."""
@@ -445,14 +457,17 @@ def simuler(L: list[dict], fraction, avec_sources, jours: int = 182, essais: int
     proba = np.clip((1 + avantage) / cote, 0.001, 0.999)
     part = np.array([part_misee(x, fraction, avec_sources) for x in L])
     b, haut, moitie = np.full(essais, 1000.0), np.full(essais, 1000.0), np.zeros(essais, dtype=bool)
+    base = np.full(essais, 1000.0)
     for _ in range(n):
         i = rng.integers(0, len(L), essais)
         gagne = rng.random(essais) < proba[i]
-        b += b * part[i] * np.where(gagne, cote[i] - 1, -1.0)
+        b += (base if paliers else b) * part[i] * np.where(gagne, cote[i] - 1, -1.0)
+        base = base_de_mise(b, base)
         haut = np.maximum(haut, b)
         moitie |= b <= haut / 2
-    return {"mediane": float(np.median(b)), "moitie": float(moitie.mean()), "perte": float((b < 1000).mean()),
-            "paris": n}
+    p10, p90 = np.percentile(b, [10, 90])
+    return {"mediane": float(np.median(b)), "p10": float(p10), "p90": float(p90), "moitie": float(moitie.mean()),
+            "perte": float((b < 1000).mean()), "paris": n}
 
 
 # ----------------------------------------------------------------------------------------------------------- rapport
@@ -487,12 +502,13 @@ def auditer(paris: list[dict], validation_jours: int = 15, winamax_suivi: list |
 
     avant = [x for x in T if x["t"] < heure("2026-11-19T08:00:00+00:00")]
     base_avant = lambda x: x["bookmaker"] not in SANS and x["cote"] <= 5 and 0 < x["delai"] <= 24  # noqa: E731
-    out += ["", "## 3. Élargir ? (paris d'avant le 19/11, en deux moitiés)", "",
+    out += ["", "## 3. Élargir ? (en deux moitiés : paris d'avant le 19/11, plus les observés depuis le 30/11)", "",
             "| Ajout | 1re moitié : paris | ROI | CLV | 2e moitié : paris | ROI | CLV |", "|---|---|---|---|---|---|---|",
             ligne_moities("Écart 2 à 3 %", [x for x in avant if base_avant(x) and 0.02 <= x["ecart"] < 0.03]),
             ligne_moities("Écart 3 à 4 %", [x for x in avant if base_avant(x) and 0.03 <= x["ecart"] < 0.04]),
-            ligne_moities("Plus de 24 h avant", [x for x in avant if x["bookmaker"] not in SANS and x["cote"] <= 5
-                                                 and x["ecart"] >= ECART_MIN and x["delai"] > 24]),
+            ligne_moities("Plus de 24 h avant (observés depuis le 30/11)",
+                          [x for x in T if x["bookmaker"] not in SANS and x["cote"] <= 5 and x["ecart"] >= ECART_MIN
+                           and x["delai"] > 24]),
             ligne_moities("Cote de 5 à 10", [x for x in avant if x["bookmaker"] not in SANS and 5 < x["cote"] <= 10
                                              and x["ecart"] >= ECART_MIN and 0 < x["delai"] <= 24]),
             *[ligne_moities(b, [x for x in avant if x["bookmaker"] == b and x["cote"] <= 5 and x["ecart"] >= ECART_MIN
@@ -524,15 +540,18 @@ def auditer(paris: list[dict], validation_jours: int = 15, winamax_suivi: list |
                     f"moyenne {pc(bw['moyenne'])} [{pc(ic[0])} ; {pc(ic[1])}]."]
 
     out += ["", "## 5. Mises : laquelle ?", "",
-            "Rejeu : les paris de la base dans l'ordre, mise recalculée sur la bankroll du moment. Simulation : 6 mois "
+            "Mise sur la bankroll de mise des alertes : elle monte par paliers de +20 % (1 000 → 1 200 → 1 440 €…) et "
+            "baisse dès que la bankroll passe 10 % sous elle. Rejeu : les paris de la base dans l'ordre. Simulation : 6 mois "
             "au même rythme, 2 000 essais ; « avantage réel » = la CLV mesurée, « moitié » = la moitié de la CLV, "
             "« aucun » = pas d'avantage. Risque : perdre la moitié de la bankroll à un moment des 6 mois.", "",
             "| Mise | Rejeu : bankroll finale | Pire baisse | 6 mois, avantage réel : médiane | Risque ½ | "
             "Avantage moitié : médiane | Risque ½ | Aucun avantage : médiane | Risque ½ |",
             "|---|---|---|---|---|---|---|---|---|"]
-    for nom, f, src in MODES:
-        r = rejouer(O, f, src)
-        s1, s2, s0 = (simuler(O, f, src, part_avantage=k) for k in (1.0, 0.5, 0.0))
+    modes = (*MODES, ("Kelly ⅛, mise recalculée à chaque pari (sans paliers)", 1 / 8, True, False))
+    for nom, f, src, *opt in modes:
+        pal = opt[0] if opt else True
+        r = rejouer(O, f, src, paliers=pal)
+        s1, s2, s0 = (simuler(O, f, src, part_avantage=k, paliers=pal) for k in (1.0, 0.5, 0.0))
         out.append(f"| {nom} | {r['final']:.0f} € | {100 * r['baisse']:.0f} % | {s1['mediane']:.0f} € | "
                    f"{100 * s1['moitie']:.1f} % | {s2['mediane']:.0f} € | {100 * s2['moitie']:.1f} % | "
                    f"{s0['mediane']:.0f} € | {100 * s0['moitie']:.1f} % |")

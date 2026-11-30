@@ -1,9 +1,11 @@
 // Accueil, façon Une de journal : la date, un titre (combien de paris à jouer), un exemple concret, les chiffres,
 // les paris à jouer (règle de la page Décision), les recommandées, le gain cumulé et les derniers résultats.
 // Lecture seule des données déjà chargées : aucune sélection, aucun règlement n'est modifié.
+// À jouer en premier (audit du 30/11, cotes/simulation.py › raison_priorite) : écart de 10 % et plus ou 2 sources et plus.
+function prioritaire(p) {return (Number(p.ecart)>=0.1-1e-9) || (Number(p.sources)>=2);}
 function ligneAccueilPari(p) {
   const ref=(typeof REF_COURTE!=='undefined' && REF_COURTE[p.reference]!==undefined ? REF_COURTE[p.reference] : (p.reference || '')+' ');
-  return `<article class="acc-pari"><div class="acc-pari-texte"><span class="acc-meta">${e(nomSport(p.sport))}${p.ligue ? ' · '+e(p.ligue) : ''}</span>
+  return `<article class="acc-pari${prioritaire(p) ? ' acc-prioritaire' : ''}"><div class="acc-pari-texte"><span class="acc-meta">${prioritaire(p) ? '<b class="acc-premier">⭐ À jouer en premier</b> · ' : ''}${e(nomSport(p.sport))}${p.ligue ? ' · '+e(p.ligue) : ''}</span>
 <b>${e(p.domicile)} – ${e(p.exterieur)}</b><span>${e(p.pari)}</span><span class="pari-debut">Match ${horairePari(p)}</span></div>
 <div class="acc-pari-prix"><span class="acc-book">${e(p.bookmaker)}${heureEnvoi(p) ? ' · '+heureEnvoi(p) : ''}</span>
 <b class="acc-cote">${cote(p.cote)}</b><small class="acc-ref">${e(ref)}${cote(p.cote_juste)}</small><i class="acc-ecart">${pct(p.ecart)}</i>${sourcesAccueil(p)}${boutonBookmaker(p,true)}</div></article>`;
@@ -124,7 +126,9 @@ function rendreAccueil() {
     ['En cours',String(enCours.length),'','pas encore réglés',variation('encours',v=>(v>0?'+':'')+v)]
   ].map(([t,v,c,d,x])=>`<div class="acc-kpi"><p>${e(t)}</p><strong class="${c}">${e(v)}</strong><span>${e(d)}</span>${x}</div>`).join('');
   // À jouer : la règle de la page Décision (bookmaker ET référence qui battent la clôture Pinnacle).
-  const jouer=typeof decisionParis==='function' ? decisionParis(fiches, D.decision, D.protocole).jouer : [];
+  // Les paris à jouer en premier d'abord (tri stable : l'ordre de la page Décision est gardé à l'intérieur).
+  const jouer=(typeof decisionParis==='function' ? decisionParis(fiches, D.decision, D.protocole).jouer : [])
+    .map((x,i)=>[x,i]).sort((a,b)=>(prioritaire(b[0].p)-prioritaire(a[0].p)) || a[1]-b[1]).map(x=>x[0]);
   document.getElementById('acc-titre').textContent=jouer.length ? `${jouer.length} pari${jouer.length>1?'s':''} à jouer` : 'Rien à jouer pour l\'instant';
   document.getElementById('une-chapo').innerHTML=chapoAccueil(jouer, enCours.length);
   document.getElementById('acc-values-n').textContent=jouer.length ? `${jouer.length} sur ${enCours.length} en cours` : '';

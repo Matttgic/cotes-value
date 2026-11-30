@@ -43,6 +43,10 @@ BOOKMAKERS_EXCLUS = ("Winamax", "OlyBet")
 SPORTS_EXCLUS: tuple[str, ...] = ()
 MARCHES_EXCLUS_PAR_SPORT: dict[str, tuple[str, ...]] = {}
 AVANCE_MAX_PRISE_H = 24.0
+# Observation des paris pris de 24 à 36 h avant le match (horizon de la collecte), décidée le 30/11/2026 : audit du
+# 30/11, +10 % puis +25 % de ROI sur 274 paris d'avant le 19/11 (écart ≥ 4 %, sans Betclic). Pris et réglés, jamais
+# alertés ni comptés dans les bilans (hors règle à 24 h), pour juger sur des paris neufs.
+AVANCE_MAX_OBSERVATION_H = 36.0
 INF = float("inf")
 # Âge maximal de chaque lecture (cote française et références) à la décision. 15 min jusqu'au 20/11/2026 ; audit du
 # 20/11 : un prix Pinnacle de plus de 5 min fabrique de fausses values (CLV −1,82 % au-delà, +3,09 % en deçà, sur les
@@ -58,9 +62,10 @@ SIMULATIONS = {     # écart dans [ecart, ecart_max[, cote dans [cote_min, cote_
 }
 
 
-def motif_hors_regle(p: dict) -> str | None:
+def motif_hors_regle(p: dict, avance_max_h: float = AVANCE_MAX_PRISE_H) -> str | None:
     """Pourquoi un pari (ou une opportunité) sort de la règle de prise, ou None s'il y entre. Une valeur absente ne
-    l'exclut pas (``placer`` exige déjà une cote et un écart valides)."""
+    l'exclut pas (``placer`` exige déjà une cote et un écart valides). ``avance_max_h`` : 24 h pour la règle, 36 h à la
+    prise (``AVANCE_MAX_OBSERVATION_H`` : paris de 24 à 36 h pris pour être observés)."""
     cote, ecart = p.get("cote"), p.get("ecart")
     if _nombre_fini(cote) and cote > COTE_MAX_PRISE:
         return f"cote > {COTE_MAX_PRISE:g}"
@@ -74,8 +79,8 @@ def motif_hors_regle(p: dict) -> str | None:
     if p.get("marche") in MARCHES_EXCLUS_PAR_SPORT.get(sport, ()):
         return f"{sport} · {p['marche'].lower()}"
     t, debut = _heure(p.get("detecte")), _heure(p.get("debut"))
-    if t and debut and t.tzinfo and debut.tzinfo and (debut - t).total_seconds() > AVANCE_MAX_PRISE_H * 3600:
-        return "plus de 24 h avant le match"
+    if t and debut and t.tzinfo and debut.tzinfo and (debut - t).total_seconds() > avance_max_h * 3600:
+        return f"plus de {avance_max_h:g} h avant le match"
     return None
 
 
@@ -109,8 +114,9 @@ def motif_hors_jeu(p: dict) -> str | None:
 
 
 def observe(p: dict) -> bool:
-    """Pari de la règle de prise seulement observé (écart < 4 %, Betclic, depuis ``JEU_DEPUIS``) : ni alerte ni bilan."""
-    return motif_hors_regle(p) is None and motif_hors_jeu(p) is not None
+    """Pari pris seulement pour être observé : ni alerte ni bilan. Écart < 4 % ou Betclic (depuis ``JEU_DEPUIS``), ou
+    pris de 24 à 36 h avant le match (``AVANCE_MAX_OBSERVATION_H``)."""
+    return motif_hors_regle(p, AVANCE_MAX_OBSERVATION_H) is None and motif_hors_jeu(p) is not None
 
 
 def dans_regle_sauf_bookmaker(p: dict) -> bool:
@@ -134,13 +140,15 @@ def _id(*parts) -> str:
 
 
 def placer(opportunites: list[dict], paris: list[dict], maintenant: datetime | None = None,
-           exclus: set[str] | frozenset[str] = frozenset(), sans_exclusion_bookmaker: bool = False) -> list[dict]:
+           exclus: set[str] | frozenset[str] = frozenset(), sans_exclusion_bookmaker: bool = False,
+           avance_max_h: float = AVANCE_MAX_OBSERVATION_H) -> list[dict]:
     """Ajoute les nouveaux paris (modifie `paris`) et renvoie ceux qui viennent d'être pris. Un pari par
     référence, bookmaker et sélection, à la première détection, rangé dans la tranche de son écart. Un même
     pari vu chez plusieurs bookmakers = paris distincts (on sait ainsi lequel se trompe le plus souvent).
     ``exclus`` : identifiants à ne jamais reprendre (paris « supprime » de resultats_manuels.json).
     ``sans_exclusion_bookmaker`` : la règle sans ``BOOKMAKERS_EXCLUS``, pour le suivi de Winamax
-    (cotes/winamax_suivi.py), jamais pour les paris."""
+    (cotes/winamax_suivi.py), jamais pour les paris. ``avance_max_h`` : 36 h par défaut (paris de 24 à 36 h pris pour
+    être observés, ``observe``)."""
     deja = {p["id"] for p in paris} | set(exclus)
     nouveaux = []
     lot = maintenant or datetime.now(timezone.utc)
@@ -156,7 +164,7 @@ def placer(opportunites: list[dict], paris: list[dict], maintenant: datetime | N
         if not _lectures_fraiches(o, decision, debut):
             continue
         if motif_hors_regle({**o, "detecte": decision.isoformat(),
-                             **({"bookmaker": None} if sans_exclusion_bookmaker else {})}):
+                             **({"bookmaker": None} if sans_exclusion_bookmaker else {})}, avance_max_h):
             continue
         code = simulation_de(o["ecart"], o["cote"])
         if code is None:
@@ -521,6 +529,21 @@ def sources_par_selection(paris: list[dict]) -> dict[tuple, set[str]]:
         if k is not None and p.get("reference"):
             out.setdefault(k, set()).add(p["reference"])
     return out
+
+
+# Alertes à jouer en premier (audit du 30/11/2026, docs/analyses-filtres/2026-11-30-audit.md) : écart de 10 % et plus
+# (CLV +12 à +16 % sur les deux périodes) ou cote repérée par 2 sources ou plus (CLV +7 à +14 %), contre environ +4 %
+# pour les autres paris joués. Affichage et ordre seulement : la mise n'en dépend pas.
+ECART_PRIORITAIRE = 0.10
+
+
+def raison_priorite(ecart, n_sources) -> str | None:
+    """Pourquoi jouer ce pari en premier, ou None."""
+    if isinstance(ecart, (int, float)) and not isinstance(ecart, bool) and round(ecart, 6) >= ECART_PRIORITAIRE:
+        return f"écart de {100 * ecart:.0f} %".replace(".", ",")
+    if isinstance(n_sources, int) and n_sources >= 2:
+        return f"repéré par {n_sources} sources"
+    return None
 
 
 def facteur_sources(n: int) -> int:

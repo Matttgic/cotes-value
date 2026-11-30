@@ -94,6 +94,10 @@ def message_ntfy(a: dict, mises: int = 1, defaut: float = 10.0) -> tuple[str, st
     match = f"{dom} – {ext}" if dom and ext else str(a.get("match") or "")
     pari = str(a.get("selection") or a.get("pari") or "").split("\n")[0]
     lignes = [match, f'{pari} @ {_fr(a.get("cote"), 2)} (min {_min_affichee(a.get("cote_min"))})', heure]
+    from cotes.simulation import raison_priorite
+    priorite = raison_priorite(a.get("ecart"), len([x for x in a.get("sources") or [] if x]))
+    if priorite:                             # audit du 30/11 : les meilleurs paris, à jouer d'abord
+        lignes.insert(0, f"⭐ À jouer en premier : {priorite}")
     age = a.get("age_prix_secondes")
     if isinstance(age, (int, float)) and age > 300:          # match lointain, lu à son rythme : on le dit
         lignes.append(f"Prix relevé il y a {round(age / 60)} min")
@@ -105,7 +109,8 @@ def message_ntfy(a: dict, mises: int = 1, defaut: float = 10.0) -> tuple[str, st
     if len(sources) > 1:                     # plusieurs références : la mise est multipliée (pushover.alertes_pushover)
         lignes.append(f"Repéré par {len(sources)} sources : {', '.join(sources)}")
     lignes += _lignes_mise(a.get("mise_kelly"), mises, defaut)
-    return f'{a.get("bookmaker") or "—"} – {_sport(a.get("sport"))}', "\n".join(lignes)
+    titre = f'{a.get("bookmaker") or "—"} – {_sport(a.get("sport"))}'
+    return (f"⭐ {titre}" if priorite else titre), "\n".join(lignes)
 
 
 def _lignes_mise(kelly, mises: int, defaut: float) -> list[str]:

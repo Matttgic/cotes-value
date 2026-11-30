@@ -25,7 +25,7 @@ def preparer(donnees: Path, maintenant: datetime | None = None, retenues: list |
     from cotes import pauses
     pauses.charger(donnees)           # stratégies en pause (pauses.json) : plus de nouveaux paris
     from cotes.simulation import observe
-    # Paris seulement observés (écart < 4 %, Betclic, depuis le 30/11 : simulation.motif_hors_jeu) : jamais alertés.
+    # Paris seulement observés (écart < 4 %, Betclic, 24 à 36 h avant le match : simulation.observe) : jamais alertés.
     paris = [p for p in stockage.fusionner_paris(lire_paris(donnees) if paris_bruts is None else paris_bruts,
                                                  stockage.lire_archives(donnees)) if not observe(p)]
     actuelles = json.loads((donnees / "opportunites_actuelles.json").read_text())
