@@ -54,7 +54,7 @@ refaits par `python etudes/milieux_euria.py --donnees CHEMIN` (`--tous` pour inc
 
 | Site | Réponse | Suite |
 |---|---|---|
-| Vbet | page et WebSocket BetConstruct (`wss://swarm-2.vbet.fr`, site 277) : 18 matchs de basket, 289 marchés handicap ou total | **lu depuis le 30/11** (`cotes/direct/vbet.py`), pour les surebets et les milieux, pas pour les paris (`comparaison.SANS_PARIS`) |
+| Vbet | page et WebSocket BetConstruct (`wss://swarm-2.vbet.fr`, site 277) : 18 matchs de basket, 289 marchés handicap ou total | **lu depuis le 30/11** (`cotes/direct/vbet.py`) pour les données seulement : pas de compte, ses milieux sont suivis (Stats) mais jamais en value (`NON_JOUES`), ni dans les surebets, les conversions de freebets ou les paris (`comparaison.SANS_PARIS`) |
 | bet365 | 200 le 29/11, 403 Cloudflare (anti-robot) le 30/11 | instable, application propre : pas de lecteur |
 | Parions Sport en ligne, ZEbet | redirigés vers unibet.fr | déjà lus (Unibet) |
 | Bwin | redirigé vers help.bwin.fr/closed | fermé |

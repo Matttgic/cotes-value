@@ -523,3 +523,16 @@ def test_milieu_sur_un_joueur():
     assert E.paris_joueurs_a_regler([e], apres) == []
     s = dict(zip(E.STATS_COLONNES, E.stats([e])["lignes"][0]))
     assert s["joueur"] == "I. Zubac" and s["modele"] == "pinnacle"
+
+
+def test_milieu_avec_un_pari_vbet_suivi_jamais_en_value():
+    """Vbet est lu pour les données seulement (NON_JOUES) : le milieu est suivi mais jamais affiché ni alerté."""
+    fr = [TOTAUX[0], _l("Vbet", 2, "TOTAL", "MOINS", 2.00, 213.5)]
+    index = _index(J_TOTAUX, J_TOTAUX)
+    index["Pinnacle"]["vbet|2"] = _ref(J_TOTAUX)
+    (m,) = E.milieux(*_calcul(fr, index), T)
+    assert m["esperance_100"] > 0 and (m["jouable"], m["en_value"]) == (False, False)
+    (e,) = E.suivre({}, [m], T)
+    assert e["jouable"] is False and e["en_value"] is False
+    (m,) = E.milieux(*_calcul(TOTAUX, _index(J_TOTAUX, J_TOTAUX)), T)
+    assert (m["jouable"], m["en_value"]) == (True, True)
