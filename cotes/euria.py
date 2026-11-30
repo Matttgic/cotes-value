@@ -89,6 +89,9 @@ MODELES_FIABLES = frozenset({"pinnacle", "poisson", "autre_reference"})
 # Betfair, Polymarket ; Pinnacle quand une autre référence sert de pivot), modèle « autre_reference », seulement si les
 # deux références ont au moins une ligne en commun et sont d'accord sur chacune à TOLERANCE_REFERENCES près.
 TOLERANCE_REFERENCES = 0.03
+# Bookmakers lus seulement pour les données (suivi, archive, onglet Stats) : pas de compte chez eux, leurs milieux ne
+# sont jamais en value (ni affichés, ni alertés, ni comptés dans le bilan), ni dans les conversions de freebets.
+NON_JOUES = SB.NON_JOUES
 # Paris joueurs (points, rebonds, passes… ; cotes/joueurs.py) : mêmes milieux, « Plus de » une ligne et « Moins de »
 # une ligne plus haute du même joueur. Ligne absente chez la référence : Poisson seulement pour les statistiques qui
 # en sont proches (paris joueurs fictifs réglés au 29/11 : dispersion autour de Poisson 0,9 à 1,1 pour les passes et
@@ -336,6 +339,7 @@ def milieux(familles: dict, matchs: dict, maintenant: datetime, total: float = T
                              **({"estimee": True} if i in estime else {"reference": prises[i]}))
                 jambes.append(j)
             joueur = {"joueur": a.get("joueur") or b.get("joueur"), "cle_joueur": g[4]} if len(g) > 4 else {}
+            jouable = not ({a["bookmaker"], b["bookmaker"]} & NON_JOUES)
             meilleurs[cle_m] = {
                 "id": hashlib.sha1(cle_m.encode()).hexdigest()[:16], "cle": cle_m,
                 "detecte": maintenant.isoformat(timespec="seconds"), **match,
@@ -346,8 +350,8 @@ def milieux(familles: dict, matchs: dict, maintenant: datetime, total: float = T
                 "jambes": jambes, "estime": bool(estime), **modele_m, "lignes_connues": len(connus),
                 "p_milieu": round(p_milieu, 4), "p_dessous": round(1 - p1, 4), "p_dessus": round(1 - p2, 4),
                 "mises_100": [round(m1, 2), round(m2, 2)], "milieu_100": round(m1 * c1 + m2 * c2 - total, 2),
-                "hors_100": round(m1 * c1 - total, 2), "esperance_100": round(esperance, 2),
-                "en_value": esperance > 0 and modele_m["modele"] in MODELES_FIABLES}
+                "hors_100": round(m1 * c1 - total, 2), "esperance_100": round(esperance, 2), "jouable": jouable,
+                "en_value": esperance > 0 and modele_m["modele"] in MODELES_FIABLES and jouable}
     return sorted(meilleurs.values(), key=lambda x: -x["esperance_100"])
 
 
@@ -474,7 +478,7 @@ def calculer(francais: list[dict], index: dict, maintenant: datetime,
     tous = {**familles, **joueurs}
     return {"milieux": milieux(tous, {**matchs_joueurs, **matchs}, maintenant,
                                autres=autres_references(index, maintenant)),
-            "conversions": conversions(familles, matchs, maintenant)}
+            "conversions": conversions(SB.sans_non_joues(familles), matchs, maintenant)}
 
 
 def _instantane(m: dict, t: str) -> dict:
@@ -483,7 +487,8 @@ def _instantane(m: dict, t: str) -> dict:
     en_value = m.get("en_value", m["esperance_100"] > 0)
     return {"esperance_initiale": m["esperance_100"], "p_milieu_initiale": m["p_milieu"], "estime": bool(m.get("estime")),
             # pour recaler le modèle pari par pari : chance de chaque côté, modèle, lignes de la référence
-            **{k: m[k] for k in ("p_dessous", "p_dessus", "modele", "mu", "sigma", "lignes_connues", "autre_reference")
+            **{k: m[k] for k in ("p_dessous", "p_dessus", "modele", "mu", "sigma", "lignes_connues", "autre_reference",
+                         "jouable")
                if k in m},
             "en_value": en_value, **({"value_depuis": t} if en_value else {}),
             "bookmakers": sorted({j["bookmaker"] for j in m["jambes"]}),

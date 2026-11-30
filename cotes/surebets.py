@@ -223,6 +223,17 @@ def candidates(francais: list[dict], index: dict, maintenant: datetime,
     return familles, matchs, raisons
 
 
+# Bookmakers lus seulement pour les données (milieux suivis d'Euria) : pas de compte chez eux, jamais dans un surebet ni
+# une conversion de freebet. Vbet : 30/11/2026.
+NON_JOUES = frozenset({"Vbet"})
+
+
+def sans_non_joues(familles: dict) -> dict:
+    """Les familles sans les cotes des bookmakers où l'on ne joue pas (``NON_JOUES``)."""
+    return {fam: {i: [j for j in js if j.get("bookmaker") not in NON_JOUES] for i, js in issues.items()}
+            for fam, issues in familles.items()}
+
+
 def _meilleures(jambes: list[dict]) -> list[dict]:
     """Les meilleures cotes de l'issue, une par bookmaker, de la plus haute à la plus basse."""
     par_book: dict[str, dict] = {}
@@ -319,6 +330,7 @@ def detecter(francais: list[dict], index: dict, maintenant: datetime,
              controle: tuple[dict, dict] | None = None) -> tuple[list[dict], dict]:
     """(surebets du cycle, du plus rentable au moins rentable ; journal : familles vues, raisons d'exclusion)."""
     familles, matchs, raisons = candidates(francais, index, maintenant, controle)
+    familles = sans_non_joues(familles)
     out = []
     for fam, issues in familles.items():
         m = fam[2]

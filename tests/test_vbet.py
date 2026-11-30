@@ -290,4 +290,6 @@ def test_vbet_sans_paris_mais_dans_les_milieux():
     assert len(comparaison.comparer(autre, {"Pinnacle": []}, index=ref)) == 1     # même cote ailleurs : un pari
     familles, _, _ = SB.candidates(vb, ref, maintenant)
     assert [j["bookmaker"] for js in familles.values() for j in js.get("PLUS", [])] == ["Vbet"]
-    assert "Vbet" in comparaison.SANS_PARIS and euria is not None
+    assert "Vbet" in comparaison.SANS_PARIS and euria.NON_JOUES == SB.NON_JOUES == {"Vbet"}
+    # pas de compte chez Vbet : jamais dans un surebet ni une conversion de freebet
+    assert all(not js.get("PLUS") for js in SB.sans_non_joues(familles).values())
