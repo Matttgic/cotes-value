@@ -82,8 +82,8 @@
       <p class="aide cache" id="bu-note-cotes"></p>
       <h3 class="bu-titre">Gain cumulé <small>sur la période · pointillés : attendu · zone grisée : marge du hasard</small></h3>
       <div class="bu-courbe" id="bu-courbe"></div>
-      <h3 class="bu-titre">Séances hebdomadaires <small>une bougie par semaine · verte si le gain monte</small></h3>
-      <div class="bu-courbe" id="bu-bougies"></div>
+      <h3 class="bu-titre">Gain de chaque semaine <small>vert : semaine gagnée · rouge : semaine perdue</small></h3>
+      <div class="bu-courbe" id="bu-semaines-barres"></div>
       <h3 class="bu-titre">Par semaine <small>du lundi au dimanche · la plus récente en premier</small></h3>
       <div class="bu-table" id="bu-semaines"></div>
       <div class="cache"><h3 class="bu-titre">Par écart de value</h3><div class="bu-table" id="bu-ecart"></div></div>
@@ -1273,9 +1273,9 @@ function rendreBilanUniques(maintenant=Date.now()) {
     ? [resume("Cote de 10 au plus", petites), resume("Cote supérieure à 10", grosses)].filter(Boolean).join(" · ") : "";
   const zoneCourbe = document.getElementById("bu-courbe");      // courbe et ligne témoin (visuels.js)
   if (zoneCourbe && typeof grandeCourbe === "function") zoneCourbe.innerHTML = grandeCourbe(pointsDepuisParis(L));
-  const zoneBougies = document.getElementById("bu-bougies");    // chandeliers et carte de chaleur (bourse.js)
-  if (zoneBougies && typeof bougiesHebdo === "function") zoneBougies.innerHTML = bougiesHebdo(pointsDepuisParis(L));
-  const zoneSemaines = document.getElementById("bu-semaines");  // gain net de chaque semaine, mêmes semaines que les bougies
+  const zoneBarres = document.getElementById("bu-semaines-barres");   // barres par semaine et carte de chaleur (bourse.js)
+  if (zoneBarres && typeof gainsHebdo === "function") zoneBarres.innerHTML = gainsHebdo(pointsDepuisParis(L));
+  const zoneSemaines = document.getElementById("bu-semaines");  // tableau : mêmes semaines que les barres
   if (zoneSemaines && typeof semainesParis === "function")
     zoneSemaines.innerHTML = tableBU(semainesParis(L).slice(0, 16).map(s => [s.nom, s.liste]), false);
   if (typeof carteChaleur === "function") carteChaleur(L);

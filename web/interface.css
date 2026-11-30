@@ -1069,10 +1069,8 @@ textarea{background:var(--surface);border:1px solid var(--bord-doux)}
 .cv-case b{font-size:11px;font-weight:700}.cv-case small{font-size:11px;color:var(--doux)}
 .cv-case.cv-peu{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--ligne) 4px 5px)}
 @media(max-width:420px){.cv-case b{font-size:11px}}
-.cv-bougies .cv-bougie line{stroke-width:1.2}.cv-bougies .cv-bougie.pos{color:var(--vert)}.cv-bougies .cv-bougie.neg{color:var(--rouge)}
-.cv-bougies .cv-bougie line{stroke:currentColor}.cv-bougies .cv-bougie rect{fill:currentColor}
-.cv-bougies .cv-bougie.pos rect{fill:var(--fond);stroke:currentColor;stroke-width:1.2}
-.cv-bougies .cv-bougie .cv-montant{font-weight:600;stroke:none}.cv-bougies .cv-bougie.pos .cv-montant{fill:var(--gagne)}.cv-bougies .cv-bougie.neg .cv-montant{fill:var(--perdu)}
+.cv-barres .cv-barre.pos rect{fill:var(--vert)}.cv-barres .cv-barre.neg rect{fill:var(--rouge)}.cv-barres .cv-barre.en-cours rect{opacity:.45}
+.cv-barres .cv-montant{font-weight:600}.cv-barres .cv-barre.pos .cv-montant{fill:var(--gagne)}.cv-barres .cv-barre.neg .cv-montant{fill:var(--perdu)}
 
 /* Blocs différés (donnees.json) pas encore chargés : l'onglet ouvert l'annonce (web/modele.html › chargerDifferes). */
 body.chargement-differe .onglet.actif::before{content:"Chargement des données…";display:block;padding:24px 0;color:var(--doux)}
@@ -1203,8 +1201,6 @@ tr.total td{border-top-color:var(--filet)}
 .grande-courbe{max-width:960px}
 .grande-courbe text,.courbe text,.analyse-courbe text{font:400 11px var(--mono);fill:var(--discret)}
 .grande-courbe path{stroke-width:1.5px}
-.cv-bougies .cv-bougie line,.cv-bougies .cv-bougie.pos rect{stroke-width:1}
-.cv-bougies .cv-bougie.pos rect{fill:var(--surface)}
 .cv-case{border-color:var(--ligne);border-radius:4px}
 
 /* Sous-onglets du bilan : soulignés, en casse normale. */
