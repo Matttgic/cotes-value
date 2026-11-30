@@ -21,7 +21,8 @@ lecteurs qui manquent. Les missions personnelles (liées au compte) ne sont jama
 Réserve : à chaque cycle, par bookmaker (Winamax, Betclic, Unibet, PMU), les cotes qui ont une cote juste (mêmes
 garde-fous que les surebets : lue depuis moins de 10 min, match pas commencé, intitulé contrôlé), jusqu'à 12 % sous la
 cote juste, 2 500 au plus. Pour un défi, les paris qui remplissent ses conditions (simple ou combiné, sélections,
-cote par sélection et totale, sport, compétition, marché, matchs avant la fin du défi), puis :
+cote par sélection et totale, sport, compétition, marché, matchs avant la fin du défi ; « simple ou combiné » : les deux
+comparés), puis :
 
     espérance = mise × (cote × p − 1) + récompense × taux × P(récompense)
 

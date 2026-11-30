@@ -236,3 +236,24 @@ def test_conditions_place_perdant_et_refus():
     assert "sans cote juste" in joueurs["raison"] and joueurs["criteres"]["ligues"]
     assert "live" in _conseil({**base, "live": True})["raison"]
     assert "non suivi" in _conseil({**base, "bookmaker": "NetBet"})["raison"]
+
+
+@NODE
+def test_simple_ou_combine_compare_les_deux():
+    """« Simple ou combiné, cote 3 » : un simple à 5,5 (Bulls +12,5) et les combinés de cote totale ≥ 3 sont classés
+    ensemble ; le combiné Lakers + Real (3,31, espérance positive) passe devant le simple."""
+    x = _js("dfLireTexte('Pari simple ou combiné coté à 3 minimum : 5 € de freebet si gagnant')")
+    assert (x["type"], x["cote_totale_min"]) == ("les_deux", 3)
+    defi = {"bookmaker": "Unibet", "manuel": True, "type": "les_deux", "n_min": 2, "cote_totale_min": 3, "mise": 10,
+            "recompense": 5, "nature": "FREEBET", "condition": "gagnant"}
+    c = _conseil(defi)
+    assert c["criteres"]["n_min"] == 2
+    assert sorted(j["pari"] for j in c["options"][0]["jambes"]) == ["Lakers", "Real"]
+    assert all(o["cote"] >= 3 for o in c["options"])
+    assert [o["ev"] for o in c["options"]] == sorted((o["ev"] for o in c["options"]), reverse=True)
+    simple = _conseil({**defi, "type": "simple"})["options"]
+    assert all(len(o["jambes"]) == 1 for o in simple) and simple[0]["jambes"][0]["pari"] == "Bulls +12,5"
+    assert simple[0]["ev"] < c["options"][0]["ev"] == _conseil({**defi, "type": "combine"})["options"][0]["ev"]
+    # basket, cote 5 : le simple Bulls +12,5 (−0,23 €) bat le combiné Bulls + Lakers (10,7 ; −0,30 €)
+    basket = _conseil({**defi, "sport": "basket", "cote_totale_min": 5})["options"]
+    assert [j["pari"] for j in basket[0]["jambes"]] == ["Bulls +12,5"] and len(basket[1]["jambes"]) == 2
