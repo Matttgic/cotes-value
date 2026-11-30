@@ -36,6 +36,7 @@ Z95 = 1.645
 RETIREES_DEPUIS = "2026-11-19T22:00:00+00:00"
 RETIREES_27_11 = "2026-11-27T00:00:00+00:00"
 RETIREES_27_11_CLV = "2026-11-27T18:00:00+00:00"
+RETIREES_30_11 = "2026-11-30T17:30:00+00:00"
 _PERDANTE_27_11 = {"motif": "ROI négatif sur plus de 100 paris réglés", "depuis": RETIREES_27_11}
 _MORTE_27_11 = {"motif": "ne prend plus de paris", "depuis": RETIREES_27_11}
 _SOUS_REGLE_27_11 = {"motif": "CLV sous celle de la règle principale, même au mieux", "depuis": RETIREES_27_11_CLV}
@@ -88,6 +89,11 @@ RETIREES = {
                             "regles": 170, **_SOUS_REGLE_27_11},
     "coeur_value": {"id": "Cœur value", "roi": -4.6, "roi_haut": 18.4, "matchs": 63, "regles": 63,
                     **_SOUS_REGLE_27_11},
+    # 30/11/2026, à la demande de l'utilisateur : la seule stratégie de plus de 100 paris réglés qui perd à la fois à
+    # 10 € fixes (−98 €) et en Kelly ⅛ corrigé (−95 €), malgré la meilleure CLV (+9,9 %). Réactivée le 27/11 à 18 h.
+    "claude_defi_4": {"id": "Claude Défi 4 · Gros écart hors Winamax", "roi": -8.6, "roi_haut": 17.6, "matchs": 65,
+                      "regles": 114, "motif": "perd en mise fixe et en Kelly sur plus de 100 paris réglés",
+                      "depuis": RETIREES_30_11},
 }
 _ACTIVES: dict[str, datetime] = {}
 

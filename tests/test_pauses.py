@@ -116,10 +116,12 @@ def test_retiree_jamais_recommandee():
         reco.raisons_refus = avant
 
 
-def test_retrait_27_11_sur_la_clv_et_claude_defi_4_reactivee():
-    # audit du 26/11 : quatre stratégies sous la règle principale retirées, Claude Défi 4 (CLV +10,4 %) réactivée
+def test_retrait_27_11_sur_la_clv_puis_claude_defi_4_retiree_le_30_11():
+    # audit du 26/11 : quatre stratégies sous la règle principale retirées, Claude Défi 4 (CLV +10,4 %) réactivée ;
+    # retirée le 30/11 à la demande de l'utilisateur (perd à 10 € fixes et en Kelly sur plus de 100 réglés).
     assert {"chatgpt", "grok_2", "claude_opus_favoris", "coeur_value"} <= set(pauses.RETIREES)
-    assert "claude_defi_4" not in pauses.RETIREES
+    assert pauses.depuis_retrait("claude_defi_4") == pauses.RETIREES_30_11
+    assert not pauses.RETIREES["claude_defi_4"].get("votes")
     assert not {"claude_drop", "claude_drop_z", "neon_1"} & set(pauses.RETIREES)      # trop tôt pour juger
     assert pauses.RETIREES["chatgpt"].get("votes")                                    # vote dans Convergence ≥ 2
     assert all(pauses.depuis_retrait(c) == pauses.RETIREES_27_11_CLV
