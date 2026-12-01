@@ -106,6 +106,27 @@ GitHub reprend à sa prochaine surveillance (30 minutes au plus). Pour reprendre
 - **Page Santé** : les seuils d'alerte sont ajustés aux cycles d'une minute : même durée qu'avant avant une
   alerte, environ 10 minutes.
 
+## Betfair par le relais (serveur aux États-Unis)
+
+Betfair refuse la France, l'Allemagne et les États-Unis (HTTP 403). La fonction Supabase `betfair-relais`
+(`supabase/functions/betfair-relais/index.ts`) lit l'Exchange depuis l'Irlande pour le serveur. Tout se fait au
+téléphone :
+
+1. **Secret** : sur le serveur, `openssl rand -hex 24` ; copier la valeur affichée.
+2. **Fonction** : tableau de bord Supabase → Edge Functions. Si `betfair-relais` n'apparaît pas après la fusion,
+   « Deploy a new function » → « Via Editor », nom `betfair-relais`, coller tout le fichier `index.ts`, Deploy.
+3. **Réglages de la fonction** : désactiver « Verify JWT » (la fonction contrôle elle-même l'en-tête `x-secret`).
+4. **Secret de la fonction** : Edge Functions → Secrets → `BETFAIR_RELAIS_SECRET` = la valeur de l'étape 1.
+5. **Serveur** : ajouter à `/etc/cotes-value.env`, puis `systemctl restart cotes-value-direct` :
+   ```
+   BETFAIR_RELAIS_URL=https://<référence du projet>.supabase.co/functions/v1/betfair-relais
+   BETFAIR_RELAIS_SECRET=<la valeur de l'étape 1>
+   ```
+
+Vérification : dans le journal du cycle (`etat.json`, étape `betfair`), « relais HTTP 401 » = secret différent,
+« relais HTTP 404 » = fonction absente, « HTTP 403 » = Betfair refuse aussi la région du relais : essayer
+`BETFAIR_RELAIS_REGION=eu-north-1` (Stockholm). Seuls les hôtes de Betfair sont joignables par la fonction.
+
 ## Alerte si plus rien ne collecte (Healthchecks)
 
 La page Santé et la relance GitHub tournent sur GitHub ou sur le serveur. Si les deux s'arrêtent, ou si la boucle

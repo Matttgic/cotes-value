@@ -15,8 +15,14 @@ Trois appels, relevés le 08/11/2026 depuis une IP finlandaise (l'Allemagne, la 
 Le milieu back/lay est la cote juste (``reference_echange``), comme Matchbook et Smarkets : source « Betfair ».
 
 ``SOURCE_BETFAIR`` : ``direct``, ``shadow`` (lu, rien n'est comparé) ou ``off``. Sans valeur : ``direct`` sur le
-serveur (``SERVEUR_DIRECT=oui``), ``off`` ailleurs (GitHub Actions sort par les États-Unis, refusés). Un 403 ou un 429
-coupe la lecture ; un 401 ou 400 fait relire la clé dans la page de l'Exchange, une fois.
+serveur (``SERVEUR_DIRECT=oui``) ou si le relais est configuré, ``off`` ailleurs (GitHub Actions sort par les
+États-Unis, refusés). Un 403 ou un 429 coupe la lecture ; un 401 ou 400 fait relire la clé dans la page de l'Exchange,
+une fois.
+
+Relais (2/12/2026) : le serveur est aux États-Unis (refusés). ``BETFAIR_RELAIS_URL`` et ``BETFAIR_RELAIS_SECRET``
+font passer chaque appel par la fonction Supabase ``betfair-relais`` (supabase/functions/betfair-relais), exécutée
+dans la région ``BETFAIR_RELAIS_REGION`` (``eu-west-1``, Irlande, par défaut) : elle renvoie le statut et le corps de
+Betfair tels quels. Un refus du relais lui-même (secret faux, fonction absente) est noté « relais HTTP n ».
 """
 from __future__ import annotations
 
@@ -29,6 +35,7 @@ from datetime import datetime, timedelta, timezone
 from cotes.temps import instant_utc
 
 NOM_SOURCE = "Betfair"
+REGION_RELAIS = "eu-west-1"          # Irlande : Betfair y est agréé ; Stockholm (eu-north-1) en second choix
 AK_CONNUE = "nzIFcwyWhrlwYMrh"
 PAGE = "https://www.betfair.com/exchange/plus/"
 RECHERCHE = "https://scan-inbf.betfair.com/www/sports/navigation/facet/v1/search"
@@ -68,9 +75,19 @@ _TOTAUX = (  # OVER_UNDER_25 -> 2.5 ; FIRST_HALF_GOALS_15 -> 1.5 en 1re mi-temps
 TENNIS = {"MATCH_ODDS": ("VAINQUEUR", "MATCH", None)}
 
 
+def relais(environ=None) -> tuple[str, str, str] | None:
+    """(URL, secret, région) du relais Supabase, ou None s'il n'est pas configuré (URL https et secret exigés)."""
+    env = os.environ if environ is None else environ
+    url, secret = env.get("BETFAIR_RELAIS_URL", "").strip(), env.get("BETFAIR_RELAIS_SECRET", "").strip()
+    if not url.lower().startswith("https://") or not secret:
+        return None
+    return url, secret, env.get("BETFAIR_RELAIS_REGION", "").strip() or REGION_RELAIS
+
+
 def mode(environ=None) -> str:
     env = os.environ if environ is None else environ
-    defaut = "direct" if env.get("SERVEUR_DIRECT", "").strip().lower() == "oui" else "off"
+    sur_serveur = env.get("SERVEUR_DIRECT", "").strip().lower() == "oui"
+    defaut = "direct" if sur_serveur or relais(env) else "off"
     valeur = env.get("SOURCE_BETFAIR", defaut).strip().lower()
     return valeur if valeur in MODES else defaut
 
@@ -106,7 +123,43 @@ def _nombre(v):
         return None
 
 
-def _session():
+class _ReponseRelais:
+    def __init__(self, status_code: int, text: str):
+        self.status_code, self.text = status_code, text
+
+    def json(self):
+        import json
+        return json.loads(self.text)
+
+
+class SessionRelais:
+    """Même interface que ``Session.request`` : l'appel part par la fonction Supabase, depuis sa région. La réponse
+    porte le statut et le corps de Betfair ; un refus du relais devient « relais HTTP n » (``status_code`` 0)."""
+
+    def __init__(self, url: str, secret: str, region: str, session=None):
+        import requests
+        self.url, self.secret, self.region = url, secret, region
+        self.session = session or requests.Session()
+        self.erreur: str | None = None
+
+    def request(self, methode, url, params=None, json=None, timeout=30, headers=None):
+        r = self.session.post(self.url, json={"methode": methode, "url": url, "params": params or {}, "corps": json},
+                              headers={"x-secret": self.secret, "x-region": self.region,
+                                       "Content-Type": "application/json"}, timeout=timeout)
+        if r.status_code != 200:
+            self.erreur = f"relais HTTP {r.status_code}"
+            return _ReponseRelais(0, "")
+        doc = r.json()
+        if not isinstance(doc, dict) or not isinstance(doc.get("status"), int):
+            self.erreur = "relais : réponse invalide"
+            return _ReponseRelais(0, "")
+        return _ReponseRelais(doc["status"], doc.get("corps") or "")
+
+
+def _session(environ=None):
+    conf = relais(environ)
+    if conf:
+        return SessionRelais(*conf)
     try:
         from curl_cffi.requests import Session
         return Session(impersonate="chrome")
@@ -173,7 +226,10 @@ class Client:
                 time.sleep(0.5 * (essai + 1))
                 continue
             if r.status_code != 200:
-                self._noter(f"HTTP {r.status_code}")
+                erreur_relais = getattr(self.session, "erreur", None)
+                if erreur_relais:
+                    self.bloque = True                   # relais refusé (secret, fonction absente) : on n'insiste pas
+                self._noter(erreur_relais or f"HTTP {r.status_code}")
                 return None
             try:
                 doc = r.json()
