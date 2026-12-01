@@ -118,6 +118,7 @@ def test_lecture_directe_en_echec_visible_pour_tous_les_lecteurs():
 
 
 def test_budgets_winamax_et_unibet_sous_celui_de_betclic():
-    # sources lues en parallèle : la plus lente (Betclic) fixe la durée du cycle
-    assert cycle.BUDGETS["winamax_direct"] <= cycle.BUDGETS["betclic_direct"]
+    # sources lues en parallèle : la plus lente fixe la durée du cycle. Winamax a 20 s de plus que Betclic depuis le
+    # 2/12/2026 (lu de loin par le serveur américain, joué depuis le 1/12 à 2 sources) ; jamais plus.
+    assert cycle.BUDGETS["winamax_direct"] <= cycle.BUDGETS["betclic_direct"] + 20
     assert cycle.BUDGETS["unibet_direct"] <= cycle.BUDGETS["betclic_direct"]

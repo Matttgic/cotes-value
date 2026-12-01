@@ -69,8 +69,9 @@ SOURCES: tuple[Source, ...] = (
     # Bookmakers français, lus en direct, lancés dans cet ordre (sauf Unibet, qui attend le radar Pinnacle).
     # Ajouter un bookmaker : un module de cotes/direct/ et une entrée ici ; `memoire` donne aussi `reserve=`.
     _source("pmu_direct", "francais", 75, pmu, memoire="pmu", concurrence=2),
-    _source("winamax_direct", "francais", 80, winamax, avec_maintenant=True),   # 25 filtres depuis le 25/10 : ~70 s
-    # coupé par le budget dans la moitié des cycles les 23-24/10 (médiane 72 s)
+    _source("winamax_direct", "francais", 100, winamax, avec_maintenant=True),  # 25 filtres depuis le 25/10 : ~70 s
+    # coupé par le budget dans la moitié des cycles les 23-24/10 (médiane 72 s) ; 100 s depuis le 2/12/2026 : depuis le
+    # serveur américain (Contabo, US Central), 77 s et coupé à 80 s ; sur GitHub, ~60 s
     _source("unibet_direct", "francais", 80, unibet, memoire="unibet", attend_radar=True, avec_maintenant=True,
             concurrence=3),
     _source("olybet", "francais", 40, olybet, mode=_appel(olybet, "mode"), sports_test=frozenset({"football"})),
