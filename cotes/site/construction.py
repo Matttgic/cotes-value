@@ -24,8 +24,8 @@ from cotes.strategie_recommandee import FUSIONS_AUTO, RECOMMANDEE_FUSION, charge
 from cotes.reglement import GAIN, taux_manuel  # noqa: E402
 from cotes.sources_resultats import ou_chercher  # noqa: E402
 from cotes.stockage import lire_archives, fusionner_paris  # noqa: E402
-from cotes.simulation import (COTE_MAX_PRISE, SOURCES_MAX, cle_selection_unique, dans_regle_sauf_bookmaker,  # noqa: E402
-                              motif_hors_jeu, motif_hors_regle, sources_par_selection)
+from cotes.simulation import (COTE_MAX_PRISE, SOURCES_MAX, cle_selection_unique, compteur_sources,  # noqa: E402
+                              dans_regle_sauf_bookmaker, motif_hors_jeu, motif_hors_regle, sources_par_selection)
 from cotes import liens as liens_mod  # noqa: E402
 from cotes import winamax_suivi as winamax_suivi_mod  # noqa: E402
 from cotes.alertes import bankroll as bankroll_auto  # noqa: E402
@@ -737,9 +737,10 @@ def charger_entrees(donnees: Path) -> dict:
     # paris seulement observés (écart < 4 %, Betclic : choix du 30/11, simulation.motif_hors_jeu) : retirés de tous les
     # bilans du site, jamais supprimés des données ; listés dans site/hors_plafond.json (archive). La règle figée du
     # 14/11 reste jugée sur tous ses paris, observés compris (``paris_regle``).
-    hors_plafond = [p for p in paris if motif_hors_jeu(p)]
+    n_sources = compteur_sources(paris)
+    hors_plafond = [p for p in paris if motif_hors_jeu(p, n_sources(p))]
     paris_regle = [p for p in paris if not motif_hors_regle(p)]
-    paris = [p for p in paris if not motif_hors_jeu(p)]
+    paris = [p for p in paris if not motif_hors_jeu(p, n_sources(p))]
     journal_alertes = _lire(donnees / "notifications_diagnostic.json", {"cycles": []})
     demandes = {a["id"]: c.get("envoi_demande_le") for c in journal_alertes.get("cycles", [])
                 for a in c.get("alertes", []) if a.get("id")}

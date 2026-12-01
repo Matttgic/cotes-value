@@ -24,10 +24,13 @@ def preparer(donnees: Path, maintenant: datetime | None = None, retenues: list |
     charger_fusions(donnees)          # fusions automatiques (Fusion 2, 3…) créées par les révisions
     from cotes import pauses
     pauses.charger(donnees)           # stratégies en pause (pauses.json) : plus de nouveaux paris
-    from cotes.simulation import observe
-    # Paris seulement observés (écart < 4 %, Betclic, 24 à 36 h avant le match : simulation.observe) : jamais alertés.
-    paris = [p for p in stockage.fusionner_paris(lire_paris(donnees) if paris_bruts is None else paris_bruts,
-                                                 stockage.lire_archives(donnees)) if not observe(p)]
+    from cotes.simulation import compteur_sources, observe
+    # Paris seulement observés (écart < 4 %, Betclic sous 10 %, Winamax d'une source, 24 à 36 h avant le match :
+    # simulation.observe) : jamais alertés.
+    tous = stockage.fusionner_paris(lire_paris(donnees) if paris_bruts is None else paris_bruts,
+                                    stockage.lire_archives(donnees))
+    n_sources = compteur_sources(tous)
+    paris = [p for p in tous if not observe(p, n_sources(p))]
     actuelles = json.loads((donnees / "opportunites_actuelles.json").read_text())
     retenus = selections(paris)
     retenus.update(selections_prudentes(paris, bases=retenus))
