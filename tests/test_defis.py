@@ -257,3 +257,43 @@ def test_simple_ou_combine_compare_les_deux():
     # basket, cote 5 : le simple Bulls +12,5 (−0,23 €) bat le combiné Bulls + Lakers (10,7 ; −0,30 €)
     basket = _conseil({**defi, "sport": "basket", "cote_totale_min": 5})["options"]
     assert [j["pari"] for j in basket[0]["jambes"]] == ["Bulls +12,5"] and len(basket[1]["jambes"]) == 2
+
+
+@NODE
+def test_sport_lu_au_dela_du_support():
+    """Winter Lights (Unibet, 1/12/2026) : ni support ni objectif ; « Basket » dans le titre et « Sports éligibles :
+    Basketball uniquement » dans la description. Avant : combinés de football proposés. Basket seulement désormais."""
+    defi = {"bookmaker": "Unibet", "titre": "Winter Lights - Défis Combinés Basket", "objectifs": 0, "objectif": None,
+            "texte": "Gagne 1 des 10 combinés avec la plus grosse cote d'ici vendredi matin\n- Mise minimum : 2€\n"
+                     "- Cote minimum : Pas de cote minimum\n- Moment du pari : Pré-match ou live\n"
+                     "- Type de pari : Pari combiné de 2 sélections minimum\n- Sports éligibles : Basketball uniquement",
+            "conditions": "- Les paris réalisés en freebets ne sont pas pris en compte"}
+    c = _conseil(defi)
+    cr = c["criteres"]
+    assert (cr["sports"], cr["origine_sport"], cr["type"], cr["n_min"], cr["mise"], cr["live"], cr["concours"]) == (
+        ["basket"], "les conditions du défi", "combine", 2, 2, False, True)
+    assert c["options"] and all(j["sport"] == "basket" for o in c["options"] for j in o["jambes"])
+    # sans la ligne « Sports éligibles » : le titre suffit
+    sans = _conseil({**defi, "texte": defi["texte"].replace("- Sports éligibles : Basketball uniquement", "")})["criteres"]
+    assert (sans["sports"], sans["origine_sport"]) == (["basket"], "le titre")
+    # « tous sports » mais titre basket : basket (le plus strict)
+    tous = _conseil({**defi, "texte": defi["texte"].replace("Basketball uniquement", "Tous sports")})["criteres"]
+    assert tous["sports"] == ["basket"]
+
+
+@NODE
+def test_sport_ambigu_ou_promo_sans_pari():
+    base = {"bookmaker": "Unibet", "objectif": "1 combiné gagnant", "type": "combine", "mise_min": 2}
+    c = _conseil({**base, "titre": "Défi Basket", "support": "Tous les matchs de Ligue 1"})
+    assert c["raison"].startswith("sport ambigu") and "options" not in c
+    # un sport nommé l'emporte sur une compétition qui ressemble au football
+    c = _conseil({**base, "titre": "Défi", "support": "Basketball Champions League"})["criteres"]
+    assert c["sports"] == ["basket"]
+    # football américain n'est pas du football
+    assert _js("dfSports('NFL : football américain')") == ["football_americain"]
+    assert _js("dfSports('Football ou basket')") == ["basket", "football"]
+    # tirage au sort (Bonus Rush) : aucune condition de pari
+    rush = _conseil({"bookmaker": "Unibet", "titre": "Bonus Rush", "objectifs": 0, "objectif": None,
+                     "texte": "Fais partie des 200 joueurs qui remporteront 5€ chacun en BonusBets ! Suis notre compte X "
+                              "et clique sur le bouton « Je participe »"})
+    assert "rien à jouer" in rush["raison"]
