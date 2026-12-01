@@ -4,7 +4,7 @@ betfair_catalogue.json : réponse ``byevent`` (catalogue, sans prix), raccourcie
 ``bymarket`` réduite au meilleur prix de chaque côté, valeurs inchangées.
 """
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from cotes.direct import betfair as bf
@@ -252,3 +252,23 @@ def test_relais_refuse_coupe_la_lecture_et_le_dit():
     assert client.appel("GET", bf.LECTURE + "/bymarket") is None
     assert client.bloque and client.erreurs == ["relais HTTP 401"] and client.requetes == 1
     assert client.appel("GET", bf.LECTURE + "/bymarket") is None and client.requetes == 1
+
+
+def test_trop_de_marches_redecoupe_et_retient_la_taille():
+    trop = Rep(400, None, text='{"detail":{"ExchangeReadOnlyException":{"errorCode":"TOO_MUCH_DATA"}}}')
+    tailles = []
+
+    def prix(params):
+        n = len(params["marketIds"].split(","))
+        tailles.append(n)
+        return trop if n > 10 else Rep(200, PRIX)
+
+    session = Session({"/search": Rep(200, RECHERCHE), "/byevent": Rep(200, CATALOGUE), "/bymarket": prix})
+    cache = {}
+    marches = [{"id": f"1.{i}", "debut": AVANT + timedelta(hours=1), "sport": "football"} for i in range(25)]
+    cache.update(lu=__import__("time").monotonic(), cle=(None, 36), marches=marches, ligues={})
+    lignes, info = bf.collecter(session=session, maintenant=AVANT, environ={"SOURCE_BETFAIR": "direct"},
+                                catalogue=cache, pause=(0, 0))
+    assert tailles[:3] == [25, 20, 10] and cache["taille_prix"] == 10
+    assert "TOO_MUCH_DATA" not in info["erreurs"] and not any(e.startswith("HTTP") for e in info["erreurs"])
+    assert [n for n in tailles if n <= 10] == [10, 10, 5]                  # 25 marchés : 10 + 10 + 5

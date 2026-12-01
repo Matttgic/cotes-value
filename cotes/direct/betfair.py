@@ -46,7 +46,8 @@ MODES = ("off", "shadow", "direct")
 CATALOGUE_S = 600
 MATCHS_MAX = 200                 # par sport, du premier qui commence au suivant
 EVENEMENTS_PAR_APPEL = 10        # catalogue : ~50 marchés par match de football
-MARCHES_PAR_APPEL = 100          # prix : vérifié à 100
+MARCHES_PAR_APPEL = 40           # prix : 100 refusés le 2/12/2026 (« TOO_MUCH_DATA ») ; divisé par deux à chaque refus
+MARCHES_PAR_APPEL_MIN = 5
 APPELS_PRIX_MAX = 30             # par cycle ; les matchs les plus proches d'abord
 ENTETES = {"Accept": "application/json, text/plain, */*", "Origin": "https://www.betfair.com", "Referer": PAGE}
 _MOTIFS_AK = (re.compile(r"""["']?appKey["']?\s*[:=]\s*["']([A-Za-z0-9]{16})["']"""),
@@ -176,6 +177,7 @@ class Client:
         self.pause, self.echeance = pause, echeance
         self.ak = ak or os.environ.get("BETFAIR_AK", "").strip() or AK_CONNUE
         self.requetes, self.erreurs, self.bloque, self._premier, self._cle_relue = 0, [], False, True, False
+        self.trop = False                # dernier appel refusé pour « TOO_MUCH_DATA » : redemander moins de marchés
 
     def _noter(self, m):
         if m not in self.erreurs:
@@ -198,6 +200,7 @@ class Client:
     def appel(self, methode: str, url: str, params: dict | None = None, json_corps=None):
         if self.bloque:
             return None
+        self.trop = False
         dernier = "réseau"
         for essai in range(3):
             if self.echeance is not None and not self.echeance.ok():
@@ -218,6 +221,9 @@ class Client:
             if r.status_code in (403, 429):
                 self.bloque = True                       # 403 : pays refusé ou Cloudflare ; 429 : quota
                 self._noter(f"HTTP {r.status_code}")
+                return None
+            if r.status_code == 400 and "TOO_MUCH_DATA" in (r.text or ""):
+                self.trop = True                         # trop de marchés à la fois : l'appelant redécoupe
                 return None
             if r.status_code in (400, 401) and self._relire_cle():
                 continue
@@ -432,19 +438,28 @@ def collecter(sports: set[str] | None = None, heures: float = 36, session=None, 
         if marches:
             cache.update(lu=time.monotonic(), cle=cle, marches=marches, ligues=ligues)
     marches = [m for m in cache.get("marches") or [] if m["debut"] > maintenant]
-    bruts = []
+    bruts, taille = [], int(cache.get("taille_prix") or MARCHES_PAR_APPEL)
     for sport in dict.fromkeys(m["sport"] for m in marches):
         ids = [m["id"] for m in marches if m["sport"] == sport]
-        for i in range(0, min(len(ids), APPELS_PRIX_MAX * MARCHES_PAR_APPEL), MARCHES_PAR_APPEL):
+        i, appels = 0, 0
+        while i < len(ids) and appels < APPELS_PRIX_MAX:
+            appels += 1
             doc = client.appel("GET", f"{LECTURE}/bymarket", {"currencyCode": "EUR", "locale": "en_GB",
                                                               "rollupLimit": 1, "rollupModel": "STAKE",
                                                               "types": TYPES_PRIX,
-                                                              "marketIds": ",".join(ids[i:i + MARCHES_PAR_APPEL])})
+                                                              "marketIds": ",".join(ids[i:i + taille])})
+            if doc is None and client.trop and taille > MARCHES_PAR_APPEL_MIN:
+                taille = max(MARCHES_PAR_APPEL_MIN, taille // 2)     # même tranche, moitié moins de marchés
+                continue
             if doc is None:
+                if client.trop:
+                    client._noter("TOO_MUCH_DATA")
                 break
             bruts += lignes_brutes(doc, sport, maintenant, heures, cache.get("ligues"))
+            i += taille
         if client.bloque:
             break
+    cache["taille_prix"] = taille                                   # retenue d'un cycle à l'autre
     justes = reference_echange(bruts, NOM_SOURCE)
     return justes, {"ok": not client.erreurs or bool(justes), "requetes": client.requetes,
                     "erreurs": list(client.erreurs), "matchs": len({l["match_id"] for l in bruts}),
