@@ -39,7 +39,11 @@ COTE_MAX_PRISE = 5.0
 # jamais supprimés des données). Les exclusions du 19/11 (volley, total au basket) sont retirées le 20/11 : choisies
 # sur les données qui les jugeaient (audit du 20/11), elles empêcheraient de juger la règle figée.
 ECART_MIN_PRISE = 0.03
-BOOKMAKERS_EXCLUS = ("Winamax", "OlyBet")
+BOOKMAKERS_EXCLUS = ("OlyBet",)
+# Winamax : hors règle jusqu'au 1/12/2026 (CLV Pinnacle ≈ 0, docs/strategie-mises.md), repris ensuite (analyse du 1/12,
+# docs/analyses-filtres/2026-12-01-winamax-betclic.md) : ses paris d'avant restent hors règle, ceux d'après sont pris et
+# réglés, et joués seulement s'ils sont repérés par 2 sources ou plus (``motif_hors_jeu``).
+REPRISES = {"Winamax": "2026-12-01T18:00:00+00:00"}
 SPORTS_EXCLUS: tuple[str, ...] = ()
 MARCHES_EXCLUS_PAR_SPORT: dict[str, tuple[str, ...]] = {}
 AVANCE_MAX_PRISE_H = 24.0
@@ -73,6 +77,10 @@ def motif_hors_regle(p: dict, avance_max_h: float = AVANCE_MAX_PRISE_H) -> str |
         return "écart < 3 %"
     if p.get("bookmaker") in BOOKMAKERS_EXCLUS:
         return p["bookmaker"]
+    if p.get("bookmaker") in REPRISES:
+        t = _heure(p.get("detecte"))
+        if not t or not t.tzinfo or t < _heure(REPRISES[p["bookmaker"]]):
+            return p["bookmaker"]
     sport = p.get("sport")
     if sport in SPORTS_EXCLUS:
         return sport
@@ -93,12 +101,21 @@ def motif_hors_regle(p: dict, avance_max_h: float = AVANCE_MAX_PRISE_H) -> str |
 ECART_MIN_JEU = 0.04
 BOOKMAKERS_OBSERVES = ("Betclic",)
 JEU_DEPUIS = "2026-11-30T20:00:00+00:00"
+# Jeu du 1/12/2026 (docs/analyses-filtres/2026-12-01-winamax-betclic.md), pour les paris repérés depuis JEU_V2_DEPUIS :
+# - Betclic joué de nouveau à écart ≥ 10 % : CLV +13,7 % puis +10,3 %, ROI +6,6 % puis +9,1 % sur les deux moitiés
+#   (64 paris du 5/10 au 30/11) ; en dessous, CLV +1,6 % et ROI négatif sur la 2ᵉ moitié : toujours observé ;
+# - Winamax joué s'il est repéré par 2 sources ou plus : CLV +5,6 % puis +10,0 %, ROI +52 % puis +87 % (33 paris) ;
+#   une seule source : CLV −0,5 %, observé.
+JEU_V2_DEPUIS = "2026-12-01T18:00:00+00:00"
+ECART_MIN_BETCLIC = 0.10
+SOURCES_MIN_WINAMAX = 2
 
 
-def motif_hors_jeu(p: dict) -> str | None:
+def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
     """Pourquoi un pari n'est ni alerté ni compté dans les bilans, ou None s'il est joué : hors règle de prise
-    (``motif_hors_regle``), ou dans la règle mais seulement observé (écart < 4 %, Betclic ; repéré depuis
-    ``JEU_DEPUIS``)."""
+    (``motif_hors_regle``), ou dans la règle mais seulement observé (écart < 4 %, Betclic sous 10 % d'écart, Winamax
+    d'une seule source ; repéré depuis ``JEU_DEPUIS``). ``sources`` : nombre de références qui repèrent la même cote
+    française (``compteur_sources``) ; inconnu = une."""
     motif = motif_hors_regle(p)
     if motif:
         return motif
@@ -109,14 +126,23 @@ def motif_hors_jeu(p: dict) -> str | None:
     if _nombre_fini(ecart) and round(ecart, 6) < ECART_MIN_JEU:
         return "écart < 4 % (observé)"
     if p.get("bookmaker") in BOOKMAKERS_OBSERVES:
-        return f"{p['bookmaker']} (observé)"
+        if t < _heure(JEU_V2_DEPUIS) or not _nombre_fini(ecart) or round(ecart, 6) < ECART_MIN_BETCLIC:
+            return f"{p['bookmaker']} (observé)"
+    if p.get("bookmaker") == "Winamax" and (sources or 1) < SOURCES_MIN_WINAMAX:
+        return "Winamax, 1 source (observé)"
     return None
 
 
-def observe(p: dict) -> bool:
-    """Pari pris seulement pour être observé : ni alerte ni bilan. Écart < 4 % ou Betclic (depuis ``JEU_DEPUIS``), ou
-    pris de 24 à 36 h avant le match (``AVANCE_MAX_OBSERVATION_H``)."""
-    return motif_hors_regle(p, AVANCE_MAX_OBSERVATION_H) is None and motif_hors_jeu(p) is not None
+def observe(p: dict, sources: int | None = None) -> bool:
+    """Pari pris seulement pour être observé : ni alerte ni bilan. Écart < 4 %, Betclic sous 10 % d'écart ou Winamax
+    d'une seule source (``motif_hors_jeu``), ou pris de 24 à 36 h avant le match (``AVANCE_MAX_OBSERVATION_H``)."""
+    return motif_hors_regle(p, AVANCE_MAX_OBSERVATION_H) is None and motif_hors_jeu(p, sources) is not None
+
+
+def compteur_sources(paris: list[dict]):
+    """Fonction pari -> nombre de références qui repèrent sa cote française parmi ``paris`` (1 au moins)."""
+    sources = sources_par_selection(paris)
+    return lambda p: max(1, len(sources.get(cle_selection_unique(p)) or ()))
 
 
 def dans_regle_sauf_bookmaker(p: dict) -> bool:

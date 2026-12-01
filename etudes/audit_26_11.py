@@ -81,7 +81,7 @@ def _fini(x) -> bool:
 
 
 def dans_regle(p: dict, cote_max: float = simulation.COTE_MAX_PRISE, ecart_min: float = simulation.ECART_MIN_PRISE,
-               exclus: tuple[str, ...] = simulation.BOOKMAKERS_EXCLUS,
+               exclus: tuple[str, ...] = ("Winamax", "OlyBet"),   # exclusions au 26/11 (Winamax repris le 1/12)
                avance_h: float = simulation.AVANCE_MAX_PRISE_H) -> bool:
     """La règle de prise (``simulation.motif_hors_regle``), chaque contrainte relâchable. Une valeur absente
     n'exclut pas, comme dans la règle."""
