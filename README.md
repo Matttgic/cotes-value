@@ -244,6 +244,9 @@ volley ni total au basket, au plus 24 h avant le match, une mise par cote. Varia
 seulement, Polymarket voit aussi un écart ≥ 5 %. Les notifications proposent depuis le même jour une mise Kelly 1/8
 sur l'avantage compté, calculée sur une bankroll automatique (`cotes/alertes/bankroll.py`). **La même règle s'applique à la prise et à tous les bilans du site**, comme le plafond de cote
 du 11/11 (`simulation.motif_hors_regle`) : les anciens paris hors règle sont archivés dans `hors_plafond.json`.
+Depuis le 30/11, seuls les écarts ≥ 4 % sont joués (les autres sont « observés » : pris, réglés, ni alertés ni
+comptés). Depuis le 1/12 à 18 h UTC, Betclic est joué à écart ≥ 10 % et Winamax est repris, joué s'il est repéré par
+2 sources ou plus ([analyse du 1/12](docs/analyses-filtres/2026-12-01-winamax-betclic.md)).
 [Règle, chiffres et limites](docs/strategie-optimisee.md).
 
 ### Néon 1, 2 et 3
