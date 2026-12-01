@@ -8,12 +8,16 @@
 const DF_CLE = 'cv-defis-perso';
 const DF_BOOKS = ['Winamax', 'Betclic', 'Unibet', 'PMU'];
 const DF_COMBOS_MAX = 60000;
-const DF_SPORTS = [[/football am[ée]ricain|\bnfl\b/i, 'football_americain'],
-  [/basket|\bnba\b|euroleague|euroligue|eurocup|eurocoupe|betclic [ée]lite/i, 'basket'],
-  [/tennis|\batp\b|\bwta\b|roland[- ]garros|wimbledon|\bus open\b|open d'australie/i, 'tennis'],
-  [/hockey|\bnhl\b|\bkhl\b|\bahl\b/i, 'hockey'], [/rugby|top 14|pro d2|six nations/i, 'rugby'],
-  [/handball|starligue|\blnh\b/i, 'handball'], [/volley/i, 'volley'], [/baseball|\bmlb\b/i, 'baseball'],
-  [/football|\bfoot\b|ligue 1|ligue 2|premier league|la ?liga|serie a\b|bundesliga|ligue des champions|champions league|ligue europa|europa league|conf[ée]rence league|ligue conf[ée]rence|coupe de france/i, 'football']];
+// [sport nommé, compétition propre au sport, code de la réserve] ; un sport nommé l'emporte sur les compétitions
+// (« Basketball Champions League » : basket, pas football).
+const DF_SPORTS = [[/football am[ée]ricain/i, /\bnfl\b/i, 'football_americain'],
+  [/basket/i, /\bw?nba\b|euroleague|euroligue|eurocup|eurocoupe|betclic [ée]lite/i, 'basket'],
+  [/tennis/i, /\batp\b|\bwta\b|roland[- ]garros|wimbledon|\bus open\b|open d'australie/i, 'tennis'],
+  [/hockey/i, /\bnhl\b|\bkhl\b|\bahl\b/i, 'hockey'], [/rugby/i, /top 14|pro d2|six nations/i, 'rugby'],
+  [/handball/i, /starligue/i, 'handball'], [/volley/i, null, 'volley'], [/baseball/i, /\bmlb\b/i, 'baseball'],
+  [/snooker/i, null, 'snooker'],
+  [/football|\bfoot\b|soccer/i, /ligue 1|ligue 2|premier league|la ?liga|serie a\b|bundesliga|ligue des champions|champions league|ligue europa|europa league|conf[ée]rence league|ligue conf[ée]rence|coupe de france/i, 'football']];
+const DF_TOUS_SPORTS = /tous (?:les )?sports|multi-?sports?|n['’]importe quel sport|tout sport/i;
 // [motif dans le texte du défi, motif dans le nom de compétition du bookmaker (sans accents, minuscules)]
 const DF_LIGUES = [[/ligue 1\b/i, /ligue 1(?!\d)/], [/ligue 2\b/i, /ligue 2(?!\d)/], [/premier league/i, /premier league/],
   [/la ?liga\b|liga espagnole/i, /la ?liga(?! ?2)|primera division/], [/serie a\b/i, /serie a\b/],
@@ -70,10 +74,28 @@ function dfLireTexte(texte) {
   return x;
 }
 
-// Sport, compétitions et marché d'un texte (support, marché) : filtres de la réserve.
+// Sports cités dans un texte : ['*'] pour « tous sports », sinon les sports nommés, à défaut ceux de leurs compétitions.
+function dfSports(texte) {
+  const t = String(texte || ''), sans = t.replace(/football am[ée]ricain/gi, ' ');
+  if (DF_TOUS_SPORTS.test(t)) return ['*'];
+  const noms = DF_SPORTS.filter(([nom, , code]) => nom.test(code === 'football' ? sans : t)).map(x => x[2]);
+  return noms.length ? noms : DF_SPORTS.filter(([, comp]) => comp && comp.test(t)).map(x => x[2]);
+}
+
+// Lignes « Sports éligibles : … », « Compétition : … » d'une description (l'ordre de lecture d'un défi lu).
+const dfLignes = (texte, re) => String(texte || '').split(/\n|•|\s-\s/).map(l => (l.match(re) || [])[1]).filter(Boolean).join(' . ');
+const DF_LIGNE_SPORT = /\bsports?\s*(?:[ée]ligibles?|concern[ée]s?|autoris[ée]s?|accept[ée]s?|retenus?)?\s*:\s*(.+)/i;
+const DF_LIGNE_COMPET = /\b(?:comp[ée]titions?|championnats?|ligues?)\s*(?:[ée]ligibles?|concern[ée]e?s?|autoris[ée]e?s?|accept[ée]e?s?|retenu?e?s?)?\s*:\s*(.+)/i;
+
+// Premier texte (dans l'ordre donné) qui cite un sport : [sports, n° du texte] ; [[], -1] si aucun.
+function dfPremierSport(textes) {
+  for (let i = 0; i < textes.length; i++) { const s = dfSports(textes[i]); if (s.length) return [s, i]; }
+  return [[], -1];
+}
+
+// Compétitions et marché d'un texte (support, marché) : filtres de la réserve.
 function dfPerimetre(support, marche) {
-  const t = String(support || ''), out = {sport: null, ligues: [], marches: null, non_couvert: null};
-  for (const [re, sport] of DF_SPORTS) if (re.test(t)) { out.sport = sport; break; }
+  const t = String(support || ''), out = {ligues: [], marches: null, non_couvert: null};
   for (const [re, re_book] of DF_LIGUES) if (re.test(t)) out.ligues.push(re_book);
   // « "Joueur buteur ou passeur décisif (…)" uniquement » -> Joueur buteur ou passeur décisif (…)
   const m = String(marche || '').replace(/\s*\buniquement\b\s*/i, ' ').replace(/["«»“”]/g, '').trim();
@@ -86,13 +108,30 @@ function dfPerimetre(support, marche) {
   return out;
 }
 
+// Sports d'un défi lu, du plus sûr au moins sûr : lignes « Sports éligibles : … », support, objectif, titre,
+// conditions, description. Le titre a le dernier mot : un sport qu'il nomme et que la source retenue ne contient pas
+// rend le défi ambigu (pas de conseil) ; « tous sports » face à un titre qui nomme un sport : le sport du titre.
+const DF_ORIGINES = ['les conditions du défi', 'le support', 'l’objectif', 'le titre', 'les conditions', 'la description'];
+function dfSportsLus(d) {
+  const titre = [d.titre, d.sous_titre].filter(Boolean).join(' . '), texte = [d.texte, d.conditions].join('\n');
+  const [sports, i] = dfPremierSport([dfLignes(texte, DF_LIGNE_SPORT), d.support, d.objectif, titre, d.conditions, d.texte]);
+  const duTitre = dfSports(titre).filter(s => s !== '*');
+  if (sports[0] === '*') return duTitre.length ? {sports: duTitre, origine: 'le titre'} : {sports: [], origine: DF_ORIGINES[i]};
+  if (duTitre.length && sports.length && !sports.some(s => duTitre.includes(s)))
+    return {sports, origine: DF_ORIGINES[i], conflit: `le titre parle de ${duTitre.map(nomSportDf).join(', ')}, ${DF_ORIGINES[i]} de ${sports.map(nomSportDf).join(', ')}`};
+  return {sports, origine: i < 0 ? null : DF_ORIGINES[i]};
+}
+
 // Critères complets d'un défi : champs lus (ou saisis) d'abord, texte ensuite pour ce qui manque.
 // Défi saisi ici (``manuel``) : seulement les champs du formulaire. Défi lu : champs du bookmaker, puis son texte pour
-// ce qui manque (mise, sélections…) ; périmètre lu dans le support (sinon les conditions), jamais dans la description.
+// ce qui manque (mise, sélections…) ; sport et compétitions lus du plus sûr au moins sûr (dfSportsLus).
 function dfCriteres(d) {
   const lu = d.manuel ? {} : dfLireTexte([d.objectif, d.texte].filter(Boolean).join(' . '));
-  const per = dfPerimetre(d.manuel ? '' : (d.support || d.objectif || d.conditions || ''), d.marche);
-  if (d.manuel) per.sport = d.sport || null;
+  const titre = [d.titre, d.sous_titre].filter(Boolean).join(' . ');
+  // compétitions : la première source qui en nomme une (lignes « Compétitions : … », support, objectif, titre, conditions)
+  const sources = d.manuel ? [''] : [dfLignes([d.texte, d.conditions].join('\n'), DF_LIGNE_COMPET), d.support, d.objectif, titre, d.conditions];
+  const per = sources.map(t => dfPerimetre(t, d.marche)).find(x => x.ligues.length) || dfPerimetre('', d.marche);
+  const sp = d.manuel ? {sports: d.sport ? [d.sport] : [], origine: d.sport ? 'le formulaire' : null} : dfSportsLus(d);
   if (d.competition) {
     const connue = DF_LIGUES.find(([r]) => r.test(d.competition));
     per.ligues = [connue ? connue[1] : new RegExp(dfNorm(d.competition).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))];
@@ -101,6 +140,11 @@ function dfCriteres(d) {
   const rec = d.recompense && typeof d.recompense === 'object' ? d.recompense : null;
   const totale = d.cote_totale_min ?? lu.cote_totale_min ?? null;
   const mise = d.mise || d.mise_min || lu.mise_min;
+  // défi lu sans aucune condition de pari (ni objectif du bookmaker, ni type, sélections, cote ou mise dans son texte) :
+  // tirage au sort, cagnotte, inscription… rien à jouer
+  const sans_pari = !d.manuel && !d.objectif && !d.type && d.cote_min == null && d.mise_min == null
+    && !['type', 'n_min', 'cote_min', 'cote_totale_min', 'mise_min'].some(k => lu[k] != null);
+  const brut = [titre, d.objectif, d.texte].join(' ');
   // n_min : sélections d'un combiné (« simple ou combiné » : le simple est essayé aussi)
   return {bookmaker: d.bookmaker, type, n_min: type === 'simple' ? 1 : Math.max(2, d.n_min || lu.n_min || 2),
     // cote minimale lue sans précision (Unibet « minimalOdd ») : exigée de chaque sélection, ce qui suffit toujours
@@ -111,6 +155,8 @@ function dfCriteres(d) {
     nature: rec ? rec.nature : (d.nature || 'FREEBET'),
     condition: d.condition || lu.condition || 'gagnant', fin: d.fin || null,
     live: d.manuel ? !!d.live : d.mode ? /live/i.test(d.mode) && !/pr[ée][- ]?match/i.test(d.mode) : !!lu.live,
+    sport: sp.sports[0] || null, sports: sp.sports, origine_sport: sp.origine, conflit_sport: sp.conflit || null,
+    sans_pari, concours: !d.manuel && /plus (?:grosses?|grandes?|hautes?|fortes?) cotes?|meilleures? cotes? gagnantes?|classement/i.test(brut),
     ...per};
 }
 
@@ -129,7 +175,7 @@ function dfCandidats(cr, reserve, maintenant) {
     const m = r.matchs[i]; if (!m) continue;
     const t = Date.parse(m[3]);
     if (!(t > maintenant) || t > fin) continue;
-    if (cr.sport && m[1] !== cr.sport) continue;
+    if (cr.sports.length && !cr.sports.includes(m[1])) continue;   // sport inconnu du match : écarté aussi
     if (cr.ligues.length && !cr.ligues.some(re => re.test(dfNorm(m[2])))) continue;
     if (cr.marches && (marche.includes('@') || !cr.marches.includes(marche))) continue;
     if (cr.cote_min && c < cr.cote_min) continue;
@@ -194,6 +240,8 @@ function dfMeilleurs(cr, cands, taux, combien = 3, n = null) {
 function dfConseil(d, doc, maintenant = Date.now()) {
   const cr = dfCriteres(d);
   if (!DF_BOOKS.includes(cr.bookmaker)) return {criteres: cr, raison: `bookmaker non suivi (${cr.bookmaker || '?'})`};
+  if (cr.sans_pari) return {criteres: cr, raison: 'aucune condition de pari lue (tirage au sort, cagnotte, inscription…) : rien à jouer'};
+  if (cr.conflit_sport) return {criteres: cr, raison: `sport ambigu (${cr.conflit_sport}) : à vérifier sur le défi`};
   if (cr.live) return {criteres: cr, raison: 'défi en live seulement : nos cotes justes sont celles d’avant-match'};
   if (cr.non_couvert) return {criteres: cr, raison: cr.non_couvert};
   const taux = (doc?.taux || {})[cr.bookmaker] ?? doc?.taux_defaut ?? 0.5;
@@ -215,7 +263,8 @@ function dfResume(cr) {
     cr.cote_min > 1 ? `cote ≥ ${dfCote(cr.cote_min)}${cr.type === 'simple' ? '' : ' par sélection'}` : '',
     cr.cote_totale_min ? `cote ${cr.type === 'les_deux' ? 'du pari' : 'totale'} ≥ ${dfCote(cr.cote_totale_min)}` : '',
     `mise ${cr.mise_connue ? '≥ ' : ''}${dfMontant(cr.mise)}${cr.mise_connue ? '' : ' (mise minimale inconnue)'}`,
-    cr.sport ? nomSportDf(cr.sport) : '',
+    cr.sports.length ? cr.sports.map(nomSportDf).join(' ou ') + (cr.origine_sport ? ` (lu dans ${cr.origine_sport})` : '') : 'tous sports',
+    cr.concours ? 'concours : les plus grosses cotes gagnantes l’emportent' : '',
     cr.recompense ? `${dfMontant(cr.recompense)} ${nat} ${cr.condition === 'place' ? 'dès le pari placé' : cr.condition === 'perdant' ? 'si le pari perd' : 'si le pari gagne'}` : 'récompense non chiffrée',
   ].filter(Boolean).join(' · ');
 }
@@ -284,7 +333,7 @@ function dfFormulaire() {
   f.dataset.pret = '1';
   const champ = id => document.getElementById(id);
   champ('df-lire').onclick = () => {
-    const x = dfLireTexte(champ('df-texte').value), per = dfPerimetre(champ('df-texte').value, '');
+    const x = dfLireTexte(champ('df-texte').value);
     if (x.type) champ('df-type').value = x.type;
     if (x.n_min) champ('df-n').value = x.n_min;
     champ('df-cote').value = x.cote_min ?? ''; champ('df-totale').value = x.cote_totale_min ?? '';
@@ -292,7 +341,9 @@ function dfFormulaire() {
     if (x.recompense) champ('df-rec').value = x.recompense;
     if (x.nature) champ('df-nature').value = x.nature;
     if (x.condition) champ('df-cond').value = x.condition;
-    champ('df-sport').value = per.sport || '';
+    const texte = champ('df-texte').value;
+    const [sports] = dfPremierSport([dfLignes(texte, DF_LIGNE_SPORT), texte]);
+    champ('df-sport').value = sports.length === 1 && sports[0] !== '*' ? sports[0] : '';
     const ligue = DF_LIGUES.map(([re]) => (champ('df-texte').value.match(re) || [])[0]).find(Boolean);
     champ('df-ligue').value = ligue || '';
     champ('df-lu').textContent = Object.keys(x).length ? 'Champs remplis d’après le texte : vérifie-les.' : 'Rien reconnu : remplis les champs.';
