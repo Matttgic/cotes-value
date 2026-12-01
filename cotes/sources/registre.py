@@ -89,7 +89,7 @@ SOURCES: tuple[Source, ...] = (
     _source("matchbook", "bourse", 25, matchbook, mode=_appel(matchbook, "mode"), reference="Matchbook",
             hors_consensus=_appel(matchbook, "hors_consensus"), dans_controle=False),
     # catalogue relu toutes les 10 min (~50 appels) ; sinon prix seuls, 30 appels au plus
-    _source("betfair", "bourse", 45, betfair, mode=_appel(betfair, "mode"), reference="Betfair",
+    _source("betfair", "bourse", 70, betfair, mode=_appel(betfair, "mode"), reference="Betfair",
             dans_controle=False),
     # références des props (et des matchs US pour DraftKings) : ni cotes françaises ni paris
     # 4 ligues puis 7 sous-catégories de props, 0,1 à 0,3 s par appel ; SOURCE_DRAFTKINGS=off coupe

@@ -48,6 +48,7 @@ MATCHS_MAX = 200                 # par sport, du premier qui commence au suivant
 EVENEMENTS_PAR_APPEL = 10        # catalogue : ~50 marchés par match de football
 MARCHES_PAR_APPEL = 40           # prix : 100 refusés le 2/12/2026 (« TOO_MUCH_DATA ») ; divisé par deux à chaque refus
 MARCHES_PAR_APPEL_MIN = 5
+MARGE_S = 8                      # plus de nouvel appel sous 8 s du budget : les cotes déjà lues sont rendues
 APPELS_PRIX_MAX = 30             # par cycle ; les matchs les plus proches d'abord
 ENTETES = {"Accept": "application/json, text/plain, */*", "Origin": "https://www.betfair.com", "Referer": PAGE}
 _MOTIFS_AK = (re.compile(r"""["']?appKey["']?\s*[:=]\s*["']([A-Za-z0-9]{16})["']"""),
@@ -203,8 +204,9 @@ class Client:
         self.trop = False
         dernier = "réseau"
         for essai in range(3):
-            if self.echeance is not None and not self.echeance.ok():
-                self.bloque = True
+            reste = self.echeance.reste() if self.echeance is not None else None
+            if reste is not None and reste < MARGE_S:
+                self.bloque = True                       # rendre ce qui est lu avant que le cycle abandonne la source
                 self._noter("budget")
                 return None
             if not self._premier:
@@ -212,8 +214,9 @@ class Client:
             self._premier = False
             self.requetes += 1
             try:
+                delai = 30 if reste is None else max(1.0, min(30.0, reste - MARGE_S / 2))
                 r = self.session.request(methode, url, params={"_ak": self.ak, "alt": "json", **(params or {})},
-                                         json=json_corps, timeout=30, headers=ENTETES)
+                                         json=json_corps, timeout=delai, headers=ENTETES)
             except Exception:  # noqa: BLE001 - curl_cffi et requests n'ont pas les mêmes exceptions
                 dernier = "réseau"
                 time.sleep(0.5 * (essai + 1))
@@ -450,6 +453,7 @@ def collecter(sports: set[str] | None = None, heures: float = 36, session=None, 
                                                               "marketIds": ",".join(ids[i:i + taille])})
             if doc is None and client.trop and taille > MARCHES_PAR_APPEL_MIN:
                 taille = max(MARCHES_PAR_APPEL_MIN, taille // 2)     # même tranche, moitié moins de marchés
+                cache["taille_prix"] = taille                           # retenue même si le cycle coupe la source
                 continue
             if doc is None:
                 if client.trop:
