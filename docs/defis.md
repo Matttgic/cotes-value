@@ -45,6 +45,14 @@ comparés), puis :
 - taux : conversion d'un freebet chez ce bookmaker, médiane des meilleures conversions du cycle (page Euria ; 0,52 à
   0,57 le 30/11), 0,50 sans mesure ; 1 pour une récompense en argent.
 
+Conditions scannées (`dfScanner`) : chaque ligne « Libellé : valeur » de la description et chaque puce du règlement
+est classée et affichée sur la carte : ✓ appliquée (mise, cote minimale ou maximale, par sélection ou totale, nombre de
+sélections, type, moment, sport, compétition, marché, matchs éligibles et leurs dates, résultat du pari, « paris réglés
+avant » : match fini avant la limite), ℹ information (freebets, cashout, cotes boostées, un pari par match, versement…),
+? non comprise : alerte « à lire » sur la carte. Priorité : champs du bookmaker, puis lignes scannées, puis texte libre.
+Sport lu du plus sûr au moins sûr (conditions, support, objectif, titre, conditions, description) ; titre contradictoire :
+pas de conseil. Promo sans condition de pari (tirage au sort) : rien à jouer.
+
 Le meilleur pari et deux autres choix sont affichés. Une cote minimale sans précision (Unibet `minimalOdd`) est
 exigée de chaque sélection : le pari reste valable. Pas de conseil pour les marchés joueurs, le score exact et le
 live (pas de cote juste).

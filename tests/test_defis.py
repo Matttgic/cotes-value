@@ -297,3 +297,72 @@ def test_sport_ambigu_ou_promo_sans_pari():
                      "texte": "Fais partie des 200 joueurs qui remporteront 5€ chacun en BonusBets ! Suis notre compte X "
                               "et clique sur le bouton « Je participe »"})
     assert "rien à jouer" in rush["raison"]
+
+
+# --------------------------------------------------------------------------- scanner des conditions
+
+def _scan(texte: str, ref: str = "2026-12-01T12:00:00Z"):
+    return _js(f"dfScanner({json.dumps(texte)}, Date.parse('{ref}'))")
+
+
+@NODE
+def test_scanner_defis_unibet_reels():
+    """Les défis réels du relevé (fixture du 28/11) : chaque ligne « Libellé : valeur » et chaque puce du règlement est
+    classée, aucune n'est « non comprise », et la Cagnotte Combiné (sans objectif) est lue entièrement dans son texte."""
+    etat = D.etat_unibet(PAGE)
+    for c in next(v for k, v in etat.items() if k.strip() == "PromoChallenge")["challenge"]:
+        c["isEnded"] = False
+    defis = D.defis_unibet(etat, datetime(2026, 11, 24, tzinfo=timezone.utc))
+    for d in defis:
+        cr = _conseil(d)["criteres"]
+        assert [l for l in cr["lignes"] if l["statut"] == "inconnu"] == [], d["titre"]
+    cagnotte = next(d for d in defis if d["titre"] == "Cagnotte Combiné")
+    cr = _conseil(cagnotte)["criteres"]
+    assert (cr["type"], cr["n_min"], cr["cote_min"], cr["mise"], cr["sports"], cr["condition"], cr["live"]) == (
+        "combine", 5, 1.3, 5, ["football"], "gagnant", False)
+    assert (cr["debut_min"], cr["fin"]) == ("2026-11-24T09:00:00.000Z", "2026-11-26T22:59:00.000Z")
+    joueurs = next(d for d in defis if d["titre"] == "Défis Joueurs décisifs")
+    assert _conseil(joueurs)["criteres"]["fin"] == "2026-11-30T01:00:00.000Z"      # période « … au 30 novembre 02h00 »
+
+
+@NODE
+def test_scanner_textes_colles():
+    s = _scan("Conditions :\n- Sport : Tennis\n- Type de pari : Simple ou combiné\n- Nombre de sélections : entre 3 et 5\n"
+              "- Cote maximum par sélection : 2,50\n- Cote totale minimum : 4\n- Mise : 10 € maximum\n"
+              "- Marché : Vainqueur du match\n- Période : du 5 au 7 décembre\n- Live uniquement\n"
+              "- Toutes les sélections doivent être cotées à 1,40 minimum\n- Code promo : HIVER")
+    ch = s["champs"]
+    assert (ch["sports"], ch["type"], ch["n_min"], ch["n_max"], ch["cote_max"], ch["cote_totale_min"], ch["mise_max"],
+            ch["marches"], ch["live"], ch["cote_min"]) == (
+        ["tennis"], "les_deux", 3, 5, 2.5, 4, 10, ["RESULTAT_1N2", "VAINQUEUR"], True, 1.4)
+    assert "mise_min" not in ch
+    assert ch["fin_max"] == _js("Date.parse('2026-12-07T22:59:00Z')")               # 7 décembre, fin de journée
+    inconnues = [l["texte"] for l in s["lignes"] if l["statut"] == "inconnu"]
+    assert inconnues == ["Code promo : HIVER"]
+    # dates : heure avant ou après le jour, heure d'hiver, passage à l'année suivante
+    assert _js("dfDates('entre 10h00 le mardi 1er décembre et 10h00 le vendredi 4 décembre', Date.parse('2026-12-01T00:00:00Z'))"
+               ".map(x => new Date(x.t).toISOString())") == ["2026-12-01T09:00:00.000Z", "2026-12-04T09:00:00.000Z"]
+    assert _js("new Date(dfDates('le 5 janvier à 20h', Date.parse('2026-12-01T00:00:00Z'))[0].t).toISOString()") == \
+        "2027-01-05T19:00:00.000Z"
+    # récit : un montant cité ne devient pas la récompense ; « combiné » cité en passant n'impose pas le type
+    s = _scan("On te propose 10 promotions pour gagner 100€ de BonusBet par mois.\n- Les MyBet sont comptés (1 MyBet = 1 sélection de ton combiné)")
+    assert s["champs"] == {} and s["lignes"][0]["statut"] == "info"
+
+
+@NODE
+def test_scanner_filtre_regle_avant_cote_max_et_alerte():
+    """« Paris réglés avant » : un match qui finit après la limite est écarté (basket : 2 h 30) ; cote maximale par
+    sélection ; une condition non comprise met une alerte sur la carte sans bloquer le conseil."""
+    defi = {"bookmaker": "Unibet", "titre": "Défi NBA", "objectif": None, "texte":
+            "- Type de pari : Pari simple\n- Mise minimum : 5 €\n- Sports éligibles : Basket\n"
+            "- Tous vos paris réglés avant 22h30 le samedi 28 novembre\n- Cote maximum : 2,00\n- Parrainage : obligatoire"}
+    c = _conseil(defi)
+    cr = c["criteres"]
+    assert cr["regle_avant"] == "2026-11-28T21:30:00.000Z" and cr["cote_max"] == 2
+    # Lakers – Celtics (20 h UTC) finit à 22 h 30 UTC, après 21 h 30 : écarté ; Bulls – Heat (21 h) aussi
+    assert c["raison"].startswith("aucun pari Unibet")
+    c = _conseil({**defi, "texte": defi["texte"].replace("22h30 le samedi 28 novembre", "23h59 le dimanche 29 novembre")})
+    assert {j["pari"] for o in c["options"] for j in o["jambes"]} <= {"Lakers", "Celtics", "Heat"}   # pas « Bulls +12,5 » (5,5)
+    assert [l["texte"] for l in c["criteres"]["lignes"] if l["statut"] == "inconnu"] == ["Parrainage : obligatoire"]
+    html = _js(f"dfCarte({json.dumps(defi)}, {json.dumps(DOC)}, false)")
+    assert "condition non comprise : à lire" in html and "Conditions scannées" in html
