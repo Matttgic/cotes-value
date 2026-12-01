@@ -209,3 +209,46 @@ def test_cycle_betfair_lance_au_depart_et_hors_controle():
     # pas dans le contrôle de conformité (liste du registre des sources depuis E2.2)
     assert "not in registre_sources.hors_controle()" in analyse
     assert "Betfair" in cycle.registre_sources.hors_controle()
+
+
+RELAIS = {"BETFAIR_RELAIS_URL": "https://x.supabase.co/functions/v1/betfair-relais", "BETFAIR_RELAIS_SECRET": "s"}
+
+
+def test_relais_configure_rend_betfair_actif_partout():
+    assert bf.relais({}) is None
+    assert bf.relais({**RELAIS, "BETFAIR_RELAIS_URL": "http://x"}) is None             # https exigé
+    assert bf.relais({**RELAIS, "BETFAIR_RELAIS_SECRET": " "}) is None
+    assert bf.relais(RELAIS) == (RELAIS["BETFAIR_RELAIS_URL"], "s", "eu-west-1")
+    assert bf.relais({**RELAIS, "BETFAIR_RELAIS_REGION": "eu-north-1"})[2] == "eu-north-1"
+    assert bf.mode(RELAIS) == "direct" and bf.mode({**RELAIS, "SOURCE_BETFAIR": "off"}) == "off"
+    assert isinstance(bf._session(RELAIS), bf.SessionRelais)
+
+
+class Poste:
+    def __init__(self, code, doc):
+        self.code, self.doc, self.appels = code, doc, []
+
+    def post(self, url, json=None, headers=None, timeout=None):
+        self.appels.append((url, json, headers))
+        return Rep(self.code, self.doc)
+
+
+def test_session_relais_transmet_l_appel_et_rend_la_reponse_de_betfair():
+    poste = Poste(200, {"status": 200, "corps": '{"a": 1}'})
+    s = bf.SessionRelais(RELAIS["BETFAIR_RELAIS_URL"], "s", "eu-west-1", session=poste)
+    r = s.request("POST", bf.RECHERCHE, params={"_ak": "k"}, json={"q": 1})
+    assert r.status_code == 200 and r.json() == {"a": 1}
+    url, corps, entetes = poste.appels[0]
+    assert url == RELAIS["BETFAIR_RELAIS_URL"]
+    assert corps == {"methode": "POST", "url": bf.RECHERCHE, "params": {"_ak": "k"}, "corps": {"q": 1}}
+    assert entetes["x-secret"] == "s" and entetes["x-region"] == "eu-west-1"
+    assert bf.SessionRelais("u", "s", "r", session=Poste(200, {"status": 403, "corps": "x"})).request(
+        "GET", bf.PAGE).status_code == 403                                          # refus de Betfair, tel quel
+
+
+def test_relais_refuse_coupe_la_lecture_et_le_dit():
+    s = bf.SessionRelais("u", "s", "r", session=Poste(401, None))
+    client = bf.Client(s, pause=(0, 0))
+    assert client.appel("GET", bf.LECTURE + "/bymarket") is None
+    assert client.bloque and client.erreurs == ["relais HTTP 401"] and client.requetes == 1
+    assert client.appel("GET", bf.LECTURE + "/bymarket") is None and client.requetes == 1
