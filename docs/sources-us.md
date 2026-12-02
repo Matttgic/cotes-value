@@ -40,8 +40,10 @@ Le lecteur existe (`cotes/direct/betfair.py`, football et tennis) mais Betfair r
 2. **Un relais Supabase** dans une région acceptée (Londres, Dublin ou Stockholm), sur le modèle de
    `pinnacle-rechauffe` qui force déjà Paris par l'en-tête `x-region`. Gratuit, sans serveur. **Écrit le 2/12/2026**
    (`supabase/functions/betfair-relais`, Irlande par défaut) : le serveur est aux États-Unis depuis le 1/12 (Pinnacle
-   refuse l'Allemagne). Mise en route : docs/serveur-direct.md, « Betfair par le relais ». Reste à vérifier que
-   Betfair accepte les adresses de Supabase.
+   refuse l'Allemagne). Mise en route : docs/serveur-direct.md, « Betfair par le relais ». **En service le 2/12/2026**
+   (3 947 cotes, 82 matchs au premier cycle complet). Ses paris sont **observés** (`simulation.REFERENCES_OBSERVEES`) :
+   pris et réglés, ni alertés ni comptés, jusqu'à ce que leur CLV contre la clôture Pinnacle soit jugée (octobre :
+   68 paris, ROI +2,6 %, aucune CLV mesurée).
 3. **The Odds API** (clés déjà utilisées pour les scores) : donne Betfair et DraftKings, mais 500 crédits par mois et
    par compte, soit deux ou trois relevés par jour pour quatre ligues. Trop peu pour détecter des écarts.
 

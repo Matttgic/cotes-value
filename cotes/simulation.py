@@ -109,6 +109,9 @@ JEU_DEPUIS = "2026-11-30T20:00:00+00:00"
 JEU_V2_DEPUIS = "2026-12-01T18:00:00+00:00"
 ECART_MIN_BETCLIC = 0.10
 SOURCES_MIN_WINAMAX = 2
+# Références reprises à l'essai : leurs paris sont pris et réglés, jamais alertés ni comptés, jusqu'à ce que leur CLV
+# soit jugée. Betfair (relais en Irlande, 2/12/2026) : 68 paris d'octobre, ROI +2,6 %, sans CLV mesurée ; à juger.
+REFERENCES_OBSERVEES = ("Betfair",)
 
 
 def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
@@ -130,6 +133,8 @@ def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
             return f"{p['bookmaker']} (observé)"
     if p.get("bookmaker") == "Winamax" and (sources or 1) < SOURCES_MIN_WINAMAX:
         return "Winamax, 1 source (observé)"
+    if p.get("reference") in REFERENCES_OBSERVEES:
+        return f"référence {p['reference']} (observé)"
     return None
 
 
