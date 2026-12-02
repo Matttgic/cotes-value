@@ -152,6 +152,11 @@ Sets ». Les bourses servent alors aussi au contrôle des intitulés, pour ces s
 inattendu n'est pas devinée : elle est notée dans `marches_inconnus.json` (« betclic-issues »). Comme tous les paris
 Betfair, ces paris restent observés tant que la référence n'est pas validée.
 
+**Matchs lus** (02/12/2026) : le catalogue des marchés (~40 appels) est gardé sur disque 10 minutes
+(`memoire/betfair_catalogue.json.gz`) au lieu d'être relu à chaque cycle. Les prix (60 appels par cycle au plus, catalogue
+compris) lisent d'abord, pour tous les matchs du catalogue, le résultat et les marchés que seules les bourses cotent
+(combinés, mi-temps / fin de match, score exact en sets), puis le reste pour les matchs les plus proches.
+
 ## Alerte si plus rien ne collecte (Healthchecks)
 
 La page Santé et la relance GitHub tournent sur GitHub ou sur le serveur. Si les deux s'arrêtent, ou si la boucle

@@ -43,8 +43,18 @@ class Session:
         return Rep(404)
 
 
+def _prix_demandes(params):
+    """Comme Betfair : seulement les marchés demandés (``marketIds``)."""
+    ids = set(params["marketIds"].split(","))
+    doc = json.loads(json.dumps(PRIX))
+    for et in doc["eventTypes"]:
+        for ev in et["eventNodes"]:
+            ev["marketNodes"] = [m for m in ev["marketNodes"] if str(m["marketId"]) in ids]
+    return Rep(200, doc)
+
+
 def _session():
-    return Session({"/search": Rep(200, RECHERCHE), "/byevent": Rep(200, CATALOGUE), "/bymarket": Rep(200, PRIX)})
+    return Session({"/search": Rep(200, RECHERCHE), "/byevent": Rep(200, CATALOGUE), "/bymarket": _prix_demandes})
 
 
 def _collecter(session, cache=None, maintenant=AVANT, **kw):
@@ -130,8 +140,9 @@ def test_issues_score_exact_mi_temps_fin_et_goal_lines():
 def test_collecter_cote_juste_et_cache_du_catalogue():
     s, cache = _session(), {}
     lignes, info = _collecter(s, cache)
-    assert info["ok"] and info["erreurs"] == [] and info["requetes"] == 3 and info["matchs"] == 1
-    assert [a[1].rsplit("/", 1)[1] for a in s.appels] == ["search", "byevent", "bymarket"]
+    # deux appels de prix : le Match Odds (prioritaire) d'abord, puis le reste
+    assert info["ok"] and info["erreurs"] == [] and info["requetes"] == 4 and info["matchs"] == 1
+    assert [a[1].rsplit("/", 1)[1] for a in s.appels] == ["search", "byevent", "bymarket", "bymarket"]
     assert all(a[2]["_ak"] == bf.AK_CONNUE for a in s.appels)
     un_n_deux = [l for l in lignes if l["marche"] == "RESULTAT_1N2" and l["periode"] == "MATCH"]
     # milieu back/lay ; somme 0,9996 < 1, donc pas renormalisée (reference_echange ne gonfle jamais)
@@ -144,7 +155,7 @@ def test_collecter_cote_juste_et_cache_du_catalogue():
     # cycle suivant : catalogue gardé, seuls les prix sont relus
     s2 = _session()
     _collecter(s2, cache)
-    assert [a[1].rsplit("/", 1)[1] for a in s2.appels] == ["bymarket"]
+    assert [a[1].rsplit("/", 1)[1] for a in s2.appels] == ["bymarket", "bymarket"]
 
 
 def test_403_coupe_la_lecture_sans_journaliser_le_corps():
@@ -272,3 +283,82 @@ def test_trop_de_marches_redecoupe_et_retient_la_taille():
     assert tailles[:3] == [25, 20, 10] and cache["taille_prix"] == 10
     assert "TOO_MUCH_DATA" not in info["erreurs"] and not any(e.startswith("HTTP") for e in info["erreurs"])
     assert [n for n in tailles if n <= 10] == [10, 10, 5]                  # 25 marchés : 10 + 10 + 5
+
+
+def test_marches_prioritaires_lus_d_abord_pour_tous_les_matchs():
+    marches = bf.marches_du_catalogue(CATALOGUE, "football", AVANT, 36)
+    prio = {m["id"]: m["prio"] for m in marches}
+    assert prio["1.264536998"] == 0 and prio["1.264537047"] == 1          # Match Odds, puis Asian Handicap
+    demandes = []
+
+    def prix(params):
+        demandes.append(params["marketIds"].split(","))
+        return Rep(200, PRIX)
+
+    session = Session({"/bymarket": prix})
+    t0 = AVANT + timedelta(hours=1)
+    cache = {"lu": __import__("time").monotonic(), "cle": (("football",), 36), "ligues": {}, "taille_prix": 2,
+             "marches": [{"id": "1.proche-ah", "debut": t0, "sport": "football", "prio": 1},
+                         {"id": "1.proche-1n2", "debut": t0, "sport": "football", "prio": 0},
+                         {"id": "1.loin-combi", "debut": t0 + timedelta(hours=9), "sport": "football", "prio": 0},
+                         {"id": "1.set", "debut": t0 + timedelta(hours=2), "sport": "tennis", "prio": 0}]}
+    _collecter(session, cache)
+    assert demandes == [["1.proche-1n2", "1.loin-combi"], ["1.set"], ["1.proche-ah"]]
+
+
+def test_appels_plafonnes_par_cycle_catalogue_compris(monkeypatch):
+    monkeypatch.setattr(bf, "APPELS_MAX", 3)
+    s = _session()
+    _collecter(s)                                                          # catalogue relu : 2 appels, reste 1
+    assert [a[1].rsplit("/", 1)[1] for a in s.appels] == ["search", "byevent", "bymarket"]
+    session = Session({"/bymarket": Rep(200, PRIX)})
+    t0 = AVANT + timedelta(hours=1)
+    cache = {"lu": __import__("time").monotonic(), "cle": (("football",), 36), "ligues": {}, "taille_prix": 1,
+             "marches": [{"id": f"1.{s}{i}", "debut": t0, "sport": s, "prio": 0}
+                         for s in ("football", "tennis") for i in range(3)]}
+    _collecter(session, cache)
+    assert len(session.appels) == 3                                         # 30 par sport avant
+
+
+def test_catalogue_garde_sur_disque_d_un_processus_a_l_autre(monkeypatch, tmp_path):
+    monkeypatch.setenv("MEMOIRE_CHEMIN", str(tmp_path))
+    monkeypatch.setattr(bf, "_catalogue", {})
+    env = {"SOURCE_BETFAIR": "direct"}
+    s = _session()
+    bf.collecter({"football"}, session=s, maintenant=AVANT, pause=(0, 0), environ=env)
+    assert [a[1].rsplit("/", 1)[1] for a in s.appels] == ["search", "byevent", "bymarket", "bymarket"]
+    assert (tmp_path / "betfair_catalogue.json.gz").exists()
+    monkeypatch.setattr(bf, "_catalogue", {})                               # cycle suivant : nouveau processus
+    s2 = _session()
+    lignes, info = bf.collecter({"football"}, session=s2, maintenant=AVANT, pause=(0, 0), environ=env)
+    assert [a[1].rsplit("/", 1)[1] for a in s2.appels] == ["bymarket", "bymarket"] and lignes and info["ok"]
+    # plus vieux que CATALOGUE_S : relu
+    plus_tard = datetime.now(timezone.utc) + timedelta(seconds=bf.CATALOGUE_S + 1)
+    assert bf.catalogue_garde(plus_tard) == {}
+    assert bf.catalogue_garde()["cle"] == (("football",), 36)
+
+
+def test_catalogue_garde_absent_ou_illisible(monkeypatch, tmp_path):
+    monkeypatch.delenv("MEMOIRE_CHEMIN", raising=False)
+    assert bf.catalogue_garde() == {}
+    bf.garder_catalogue({"marches": [{"id": "1", "debut": AVANT}], "lu": 0.0, "cle": (None, 36)})   # hors serveur
+    monkeypatch.setenv("MEMOIRE_CHEMIN", str(tmp_path))
+    (tmp_path / "betfair_catalogue.json.gz").write_bytes(b"pas du gzip")
+    assert bf.catalogue_garde() == {}
+
+
+def test_catalogue_lu_en_partie_relu_au_cycle_suivant():
+    appels = []
+
+    def catalogue(params):
+        appels.append(1)
+        return Rep(200, CATALOGUE) if len(appels) == 1 else Rep(404)
+
+    s = Session({"/search": Rep(200, {"attachments": {"events": {str(i): {"eventId": i} for i in range(11)}}}),
+                 "/byevent": catalogue, "/bymarket": _prix_demandes})
+    cache = {}
+    lignes, _ = _collecter(s, cache)
+    assert lignes                                                          # servi à ce cycle
+    s2 = _session()
+    _collecter(s2, cache)
+    assert [a[1].rsplit("/", 1)[1] for a in s2.appels][:2] == ["search", "byevent"]
