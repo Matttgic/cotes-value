@@ -13,7 +13,8 @@ from zoneinfo import ZoneInfo
 from .convergence import cle_selection, paris_convergence
 from .laboratoire import DEBUT_SUIVI, REGLES, heure, selectionner
 from .liens import lien_info
-from .simulation import REFERENCES, cle_selection_unique, premiers_par_selection, sources_par_selection
+from .simulation import (REFERENCES, REFERENCES_OBSERVEES, cle_selection_unique, motif_hors_jeu, motif_hors_regle,
+                         premiers_par_selection, sources_par_selection)
 from .strategie_qwen import QWEN
 from .strategies import registre as registre_strategies
 
@@ -124,7 +125,7 @@ def flux(actuelles: list[dict], paris: list[dict], retenus: dict[str, set[int]],
     maintenant = maintenant or datetime.now(timezone.utc)
     valides = {**retenus, "convergence": paris_convergence(paris, retenus)}
     valides = {cle: ids for cle, ids in valides.items() if cle not in exclues}
-    observations = {}
+    observations, decideurs = {}, {}
     for p in paris:
         t0 = heure(p.get("detecte"))
         if not t0:
@@ -143,11 +144,16 @@ def flux(actuelles: list[dict], paris: list[dict], retenus: dict[str, set[int]],
                     t, cote = heure(f.get("decide_le")) or t0, f.get("cote_confirmee", cote)
                 dates = observations.setdefault((*cle_selection(p), cote), {})
                 dates[cle] = min(dates.get(cle, t), t)
-    alertes, depuis_pinnacle = {}, set()
+                if p.get("reference"):
+                    decideurs.setdefault((*cle_selection(p), cote), set()).add(p["reference"])
+    alertes, rang = {}, {}
     # Sources : références qui repèrent la même cote française, dans ce relevé ou déjà enregistrées (mise × sources).
-    sources = sources_par_selection(paris)
+    # Seulement les références jouées et les opportunités dans la règle de prise (audit du 02/12/2026 : Betfair, observé,
+    # et un écart de 2 % jamais pris doublaient la mise et affichaient « à jouer en premier »).
+    sources = sources_par_selection([p for p in paris if p.get("reference") not in REFERENCES_OBSERVEES])
     for o in actuelles:
-        if not o.get("suspect") and o.get("pariable") is not False and cle_selection_unique(o) and o.get("reference"):
+        if (not o.get("suspect") and o.get("pariable") is not False and cle_selection_unique(o) and o.get("reference")
+                and o["reference"] not in REFERENCES_OBSERVEES and motif_hors_regle(o) is None):
             sources.setdefault(cle_selection_unique(o), set()).add(o["reference"])
     for o in actuelles:
         debut = heure(o.get("debut"))
@@ -166,12 +172,19 @@ def flux(actuelles: list[dict], paris: list[dict], retenus: dict[str, set[int]],
             continue
         if not dates or not any(maintenant-timedelta(minutes=15) <= t <= maintenant for t in dates.values()):
             continue
-        empreinte = empreinte_prix(o)
-        # Même prise vue par plusieurs références : les valeurs de Pinnacle l'emportent (stratégies Pinnacle).
-        if empreinte in depuis_pinnacle and o.get("reference") != "Pinnacle":
+        n_sources = len(sources.get(cle_selection_unique(o)) or ()) or 1
+        # Revérifiée à l'envoi, sur le prix du moment : un écart retombé sous le seuil de jeu (4 %, Betclic 10 %), une
+        # référence seulement observée (Betfair) ou un Winamax d'une seule source ne partent plus (audit du 02/12/2026).
+        if motif_hors_jeu(o, n_sources):
             continue
-        if o.get("reference") == "Pinnacle":
-            depuis_pinnacle.add(empreinte)
+        empreinte = empreinte_prix(o)
+        # Même cote française vue par plusieurs références : les valeurs de la référence qui a décidé le pari, puis
+        # Pinnacle, puis le plus grand écart (avant : la dernière lue l'emportait, souvent l'écart le plus faible).
+        priorite = (o.get("reference") in decideurs.get(key, ()), o.get("reference") == "Pinnacle",
+                    _nombre(o.get("ecart")) or 0)
+        if empreinte in rang and rang[empreinte] >= priorite:
+            continue
+        rang[empreinte] = priorite
         alertes[empreinte] = {
             **champs_valeur(o),
             "id": empreinte, "strategies": sorted(dates), "labels": [NOMS[c] for c in sorted(dates)],
