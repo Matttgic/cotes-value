@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import random
 import re
+import unicodedata
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -372,12 +373,12 @@ def _canonique(offre: dict, domicile: str, exterieur: str) -> tuple[str, str] | 
             return "SET_HANDICAP", _avec_periode(francais, anglais)   # « Set Handicap » : handicap en sets
         return "ASIAN_HANDICAP", _avec_periode(francais, anglais)
     if type_offre == "Over/Under" or bas.startswith("total"):
-        equipe = _equipe_du_total(anglais, francais)
-        if equipe:
-            if equipe.casefold() == domicile.casefold():
-                return "HOME_OVER_UNDER", _avec_periode(francais, anglais)
-            if equipe.casefold() == exterieur.casefold():
-                return "AWAY_OVER_UNDER", _avec_periode(francais, anglais)
+        nommee, cote = _cote_du_total(anglais, francais, domicile, exterieur)
+        if cote == "DOM":
+            return "HOME_OVER_UNDER", _avec_periode(francais, anglais)
+        if cote == "EXT":
+            return "AWAY_OVER_UNDER", _avec_periode(francais, anglais)
+        if nommee:
             return None
         if "set" in bas and "game" not in bas and "point" not in bas:
             return "TOTAL_SETS", _avec_periode(francais, anglais)
@@ -387,6 +388,45 @@ def _canonique(offre: dict, domicile: str, exterieur: str) -> tuple[str, str] | 
             return None
         return "MATCH_RESULT", _avec_periode(francais, anglais)
     return None
+
+
+_MOTS_VIDES_EQUIPE = {"fc", "cf", "sc", "ac", "as", "afc", "club", "the", "de", "du", "la", "le", "les"}
+
+
+def _nom_normalise(nom: str) -> str:
+    texte = unicodedata.normalize("NFKD", nom or "").encode("ascii", "ignore").decode().casefold()
+    return " ".join(m for m in re.sub(r"[^a-z0-9]+", " ", texte).split() if m not in _MOTS_VIDES_EQUIPE)
+
+
+def _cote_equipe(nom: str, domicile: str, exterieur: str) -> str | None:
+    """« DOM » ou « EXT » si ``nom`` désigne une seule des deux équipes (égalité, sinon inclusion sans ambiguïté)."""
+    n, d, e = _nom_normalise(nom), _nom_normalise(domicile), _nom_normalise(exterieur)
+    if len(n) < 3:
+        return None
+    if n == d != e:
+        return "DOM"
+    if n == e != d:
+        return "EXT"
+    dans_d, dans_e = bool(d) and (n in d or d in n), bool(e) and (n in e or e in n)
+    return "DOM" if dans_d and not dans_e else "EXT" if dans_e and not dans_d else None
+
+
+def _cote_du_total(anglais: str, francais: str, domicile: str, exterieur: str) -> tuple[bool, str | None]:
+    """(le libellé nomme une équipe, son côté « DOM »/« EXT » ou None).
+
+    Audit du 02/12/2026 : le nom anglais (« Total Goals by FC Barcelona ») était comparé au nom français de l'équipe
+    (« FC Barcelone ») et le total d'équipe restait inconnu, comme « Nombre total de points de Suède - 1ère mi-temps »
+    (« de », pas « par »). Tous les noms trouvés sont essayés ; « de » ne compte que s'il désigne bien une équipe (sinon
+    « Nombre total de buts » serait pris pour un total d'équipe)."""
+    nommes = [n for n in (_equipe_du_total(anglais, ""), _equipe_du_total("", francais)) if n]
+    base = _QUEUE_PERIODE.sub("", francais or "").strip(" -")
+    morceaux = re.split(r"\s(?:de\s+|d['’])", base, flags=re.I)
+    candidats = nommes + ([morceaux[-1].strip()] if len(morceaux) > 1 else [])
+    for nom in reversed(candidats):          # français d'abord : les équipes du match sont en français
+        cote = _cote_equipe(nom, domicile, exterieur)
+        if cote:
+            return True, cote
+    return bool(nommes), None
 
 
 def _equipe_du_total(anglais: str, francais: str) -> str | None:

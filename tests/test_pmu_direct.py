@@ -363,3 +363,22 @@ def test_handicap_de_sets_du_tennis_et_total_de_points_d_un_set_de_volley():
                    [("Plus de", 1850, "OT_OVER", 45500), ("Moins de", 1900, "OT_UNDER", 45500)])
     lignes = _lignes([total], sport="volley", domicile="A", exterieur="B")
     assert {(l["marche"], l["periode"]) for l in lignes} == {("TOTAL", "SET1")}
+
+
+def test_totaux_d_equipe_nommes_en_francais_ou_en_anglais():
+    # Audit du 02/12/2026 : le nom anglais (« FC Barcelona ») était comparé au nom français de l'équipe, et « de »
+    # (« Nombre total de points de Suède ») n'était pas lu : ces totaux d'équipe restaient inconnus.
+    def c(fr, en, dom="FC Barcelone", ext="Atlético de Madrid"):
+        r = pmu._canonique({"criterion": {"label": fr, "englishLabel": en},
+                            "betOfferType": {"englishName": "Over/Under"}}, dom, ext)
+        return r and r[0]
+    assert c("Nombre total de buts par FC Barcelone", "Total Goals by FC Barcelona") == "HOME_OVER_UNDER"
+    assert c("Nombre total de buts par Atlético de Madrid - 2e mi-temps",
+             "Total Goals by Atletico Madrid - 2nd Half") == "AWAY_OVER_UNDER"
+    assert c("Nombre total de points de Suède - 1ère mi-temps", "Total Points by Sweden - 1st Half",
+             "Suède", "Croatie") == "HOME_OVER_UNDER"
+    assert c("Nombre total de buts", "Total Goals") == "OVER_UNDER"                 # pas un total d'équipe
+    assert c("Nombre total de buts - 1ère mi-temps", "Total Goals - 1st Half") == "OVER_UNDER"
+    assert c("Nombre total de buts par Madrid", "Total Goals by Madrid",          # ambigu : écarté
+             "Real Madrid", "Atlético de Madrid") is None
+    assert c("Nombre total de buts par Lyon", "Total Goals by Lyon", "Lens", "Lille") is None   # autre équipe

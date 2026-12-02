@@ -227,3 +227,11 @@ def test_cycle_ajoute_netbet_par_defaut(monkeypatch):
     assert any(l["bookmaker"] == "netbet" for l in lignes)
     assert journal["etapes"]["netbet"]["ok"] is True
     assert [a["source"] for a in journal["netbet_controle"]["aberrants"]] == ["Pinnacle"]
+
+
+def test_vainqueur_du_combat_reconnu():
+    from cotes.direct import netbet
+    sel = [{"label": "Jon Jones", "odds": 1.5}, {"label": "Tom Aspinall", "odds": 2.6}]
+    m = netbet.marche_depuis(_offre("", "Qui va gagner le combat ? (remboursé si match nul)", sel),
+                             "Jon Jones", "Tom Aspinall")
+    assert m and m["canonicalMarket"] == "MATCH_RESULT"
