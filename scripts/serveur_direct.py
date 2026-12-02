@@ -58,19 +58,57 @@ def masquer(texte: str) -> str:
 
 
 def executer(commande: list[str], cwd: Path = RACINE, timeout: float = 600, env: dict | None = None) -> bool:
-    """Lance une commande ; jamais d'exception. True si elle a réussi. Le journal ne montre jamais le jeton."""
+    """Lance une commande ; jamais d'exception. True si elle a réussi. Le journal ne montre jamais le jeton.
+
+    Groupe de processus à part : au délai dépassé, toute la descendance est tuée (git-remote-https, le git lancé par
+    bash…), pas seulement l'enfant direct ; un git orphelin gardait ses verrous face au git suivant (audit du 02/12)."""
     try:
-        r = subprocess.run(commande, cwd=cwd, timeout=timeout, env=env, capture_output=True, text=True)
+        p = subprocess.Popen(commande, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             start_new_session=True)
     except (OSError, subprocess.SubprocessError) as e:
         journal(masquer(f"échec {commande[:3]} : {type(e).__name__}"))
         return False
-    if r.returncode != 0:
-        journal(masquer(f"échec {commande[:3]} (code {r.returncode}) : {(r.stderr or r.stdout).strip()[-400:]}"))
-    return r.returncode == 0
+    try:
+        sortie, erreur = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        tuer_groupe(p)
+        journal(masquer(f"échec {commande[:3]} : délai de {timeout:g} s dépassé"))
+        return False
+    except (OSError, subprocess.SubprocessError) as e:
+        tuer_groupe(p)
+        journal(masquer(f"échec {commande[:3]} : {type(e).__name__}"))
+        return False
+    if p.returncode != 0:
+        journal(masquer(f"échec {commande[:3]} (code {p.returncode}) : {(erreur or sortie or '').strip()[-400:]}"))
+    return p.returncode == 0
+
+
+def tuer_groupe(p: subprocess.Popen) -> None:
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except OSError:
+        pass
+    try:
+        p.communicate(timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+# Transfert trop lent (moins de 1 ko/s pendant 60 s) : git abandonne au lieu d'attendre le délai de la commande.
+GIT_LENT = ("-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=60")
 
 
 def git(*args: str, cwd: Path, timeout: float = 120) -> bool:
-    return executer(["git", *args], cwd=cwd, timeout=timeout)
+    return executer(["git", *GIT_LENT, *args], cwd=cwd, timeout=timeout)
+
+
+def sortie_git(*args: str, cwd: Path, timeout: float = 60) -> str | None:
+    """Sortie d'une commande git locale, ou None (échec, délai). Jamais d'exception."""
+    try:
+        r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
 
 
 def url_depot(jeton: str, depot: str = DEPOT) -> str:
@@ -90,12 +128,55 @@ def motifs_du_jour(maintenant: datetime) -> list[str]:
     return motifs
 
 
+# Jeton lu dans l'environnement à chaque appel (renouvellement : modifier /etc/cotes-value.env et redémarrer suffit), jamais
+# écrit dans .git/config ni visible dans la ligne de commande de git (audit du 02/12/2026).
+AIDE_IDENTIFIANTS = '!f() { test "$1" = get && echo username=x-access-token && echo "password=$GITHUB_TOKEN"; }; f'
+VERROUS = ("index.lock", "shallow.lock", "HEAD.lock", "config.lock", "packed-refs.lock", "refs/heads/donnees.lock")
+
+
+def nettoyer_verrous(donnees: Path) -> list[str]:
+    """Au démarrage, aucun git ne tourne encore dans « donnees » : un verrou ou un rebase restés là (arrêt brutal, disque
+    plein) bloqueraient tous les commits suivants sans le dire. Renvoie ce qui a été retiré."""
+    retires = []
+    for nom in VERROUS:
+        chemin = donnees / ".git" / nom
+        if chemin.exists():
+            chemin.unlink(missing_ok=True)
+            retires.append(nom)
+    if (donnees / ".git" / "rebase-merge").exists() or (donnees / ".git" / "rebase-apply").exists():
+        git("rebase", "--abort", cwd=donnees)
+        retires.append("rebase")
+    return retires
+
+
+def clone_complet(donnees: Path) -> bool:
+    """Un clone interrompu (arrêt pendant l'installation) laisse un .git sans fichiers : son premier commit viderait la
+    branche. paris.json est toujours extrait (motif « /* »)."""
+    return (donnees / ".git").exists() and (donnees / "paris.json").exists()
+
+
 def preparer(donnees: Path, jeton: str, depot: str = DEPOT) -> bool:
-    """Clone partiel de « donnees » au premier lancement ; identité git et caches exclus à chaque démarrage."""
+    """Clone partiel de « donnees » au premier lancement (dans un dossier provisoire, renommé une fois complet) ;
+    identité git, adresse sans jeton, verrous et caches exclus à chaque démarrage."""
+    if (donnees / ".git").exists() and not clone_complet(donnees):
+        mis_de_cote = donnees.with_name(f"{donnees.name}.incomplet-{int(time.time())}")
+        journal(f"clone de « donnees » incomplet : mis de côté ({mis_de_cote.name}), nouveau clone")
+        donnees.rename(mis_de_cote)
     if not (donnees / ".git").exists():
-        if not executer(["bash", str(RACINE / "scripts/cloner_donnees.sh"), url_depot(jeton, depot), str(donnees)],
-                        timeout=900):
+        provisoire = donnees.with_name(donnees.name + ".tmp")
+        subprocess.run(["rm", "-rf", str(provisoire)], check=False)
+        if not executer(["bash", str(RACINE / "scripts/cloner_donnees.sh"), url_depot(jeton, depot), str(provisoire)],
+                        timeout=900) or not clone_complet(provisoire):
             return False
+        if donnees.exists():
+            donnees.rmdir()               # dossier vide seulement ; sinon OSError, et rien n'est écrasé
+        provisoire.rename(donnees)
+    nettoyer = nettoyer_verrous(donnees)
+    if nettoyer:
+        journal(f"« donnees » : retiré au démarrage {', '.join(nettoyer)}")
+    if "github.com" in (sortie_git("remote", "get-url", "origin", cwd=donnees) or ""):
+        git("remote", "set-url", "origin", f"https://github.com/{depot}", cwd=donnees)
+        git("config", "credential.helper", AIDE_IDENTIFIANTS, cwd=donnees)
     git("config", "user.name", "cotes-value-serveur", cwd=donnees)
     git("config", "user.email", "cotes-value-serveur@users.noreply.github.com", cwd=donnees)
     exclure = donnees / ".git" / "info" / "exclude"
@@ -116,9 +197,56 @@ def rafraichir_extraction(donnees: Path, maintenant: datetime, dernier_jour: str
     return jour
 
 
-def tirer(donnees: Path) -> bool:
-    """Reprend les écritures faites ailleurs (résultat saisi à la main…). En conflit, la version du serveur gagne."""
+ENVOYES = ("pushover_envoyes.json", "webhook_envoyes.json")
+AUTEUR_GITHUB = "github-actions[bot]"
+
+
+def fusion_envoyes(local: dict, origine: dict) -> dict:
+    """Union des alertes déjà envoyées ; pour un même id, la date la plus récente (« » = mémorisé sans envoi)."""
+    out = dict(local)
+    for k, v in origine.items():
+        if isinstance(v, str) and (not isinstance(out.get(k), str) or v > out[k]):
+            out[k] = v
+    return out
+
+
+def completer_envoyes(donnees: Path, ref: str = "FETCH_HEAD") -> list[str]:
+    """Après une reprise où le serveur gagne les conflits : les alertes envoyées par GitHub entre-temps (même fichier
+    modifié des deux côtés) ne doivent pas repartir. Renvoie les fichiers complétés."""
+    from cotes.depot.json_io import ecrire_json
+    completes = []
+    for nom in ENVOYES:
+        brut = sortie_git("show", f"{ref}:{nom}", cwd=donnees)
+        try:
+            origine = json.loads(brut) if brut else {}
+            chemin = donnees / nom
+            local = json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else {}
+        except (OSError, ValueError):
+            continue
+        if not isinstance(origine, dict) or not isinstance(local, dict):
+            continue
+        nouveau = fusion_envoyes(local, origine)
+        if nouveau != local:
+            ecrire_json(donnees / nom, nouveau)
+            completes.append(nom)
+    return completes
+
+
+def tirer(donnees: Path, ceder: bool = False) -> bool:
+    """Reprend les écritures faites ailleurs (résultat saisi à la main…). En conflit, la version du serveur gagne.
+
+    ``ceder`` (push en échec depuis plus de ``BAIL_S`` : GitHub a repris la main) : si la branche contient des commits
+    de GitHub Actions, ses données font foi. Les commits locaux sont gardés sur la branche « secours-serveur », la copie
+    locale prend la version distante (avant : le rebase en « -X theirs » effaçait les paris pris par GitHub)."""
+    if ceder and git("fetch", "-q", "origin", "donnees", cwd=donnees, timeout=300):
+        auteurs = sortie_git("log", "--format=%an", "HEAD..FETCH_HEAD", cwd=donnees) or ""
+        if AUTEUR_GITHUB in auteurs:
+            git("branch", "-f", "secours-serveur", "HEAD", cwd=donnees)
+            if git("reset", "-q", "--hard", "FETCH_HEAD", cwd=donnees):
+                journal("GitHub a repris pendant la coupure : ses données font foi (commits du serveur sur secours-serveur)")
+                return True
     if git("pull", "-q", "--rebase", "-X", "theirs", "origin", "donnees", cwd=donnees, timeout=300):
+        completer_envoyes(donnees)
         return True
     git("rebase", "--abort", cwd=donnees)
     return False
@@ -129,17 +257,36 @@ def ecrire_battement(donnees: Path, maintenant: datetime, actif: bool = True, cy
                                                 "cycles": cycles}, ensure_ascii=False), encoding="utf-8")
 
 
-def enregistrer(donnees: Path, message: str) -> bool:
-    """Comme l'étape « Enregistrer les données » de collecte.yml : un commit, trois essais de push."""
+SUPPRESSIONS_MAX = 20
+
+
+def enregistrer(donnees: Path, message: str, essais: int = 3, delai_push: float = 300, ceder: bool = False) -> bool:
+    """Comme l'étape « Enregistrer les données » de collecte.yml : un commit, trois essais de push.
+
+    Chaque étape est vérifiée (audit du 02/12/2026 : un verrou ou un disque plein faisait échouer le commit, le push
+    répondait « à jour » et l'enregistrement passait pour réussi). Un commit qui supprimerait plus de
+    ``SUPPRESSIONS_MAX`` fichiers est refusé : aucun cycle n'en supprime autant."""
     git("rm", "-q", "--cached", "--ignore-unmatch", "horizon_direct.json", "pinnacle_secours_cache.json",
         "smarkets_cache.json", cwd=donnees)
-    git("add", "-A", "--sparse", cwd=donnees)
-    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=donnees).returncode != 0:     # quelque chose à écrire
-        git("commit", "-qm", message, cwd=donnees)
-    for _ in range(3):
-        if git("push", "-q", "origin", "donnees", cwd=donnees, timeout=300):
+    if not git("add", "-A", "--sparse", cwd=donnees):
+        return False
+    supprimes = sortie_git("diff", "--cached", "--name-only", "--diff-filter=D", cwd=donnees)
+    if supprimes is None:
+        return False
+    if len(supprimes.split()) > SUPPRESSIONS_MAX:
+        journal(f"commit refusé : il supprimerait {len(supprimes.split())} fichiers de « donnees »")
+        git("reset", "-q", cwd=donnees)
+        return False
+    try:
+        a_ecrire = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=donnees, timeout=60).returncode != 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if a_ecrire and not git("commit", "-qm", message, cwd=donnees):
+        return False
+    for _ in range(essais):
+        if git("push", "-q", "origin", "donnees", cwd=donnees, timeout=delai_push):
             return True
-        tirer(donnees)
+        tirer(donnees, ceder=ceder)
     return False
 
 
@@ -180,13 +327,31 @@ def declencher_site(jeton: str, branche: str, ouvrir=urllib.request.urlopen) -> 
     return code == 204
 
 
+def _empreinte(chemin: Path) -> str:
+    try:
+        return chemin.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
 def code_a_change() -> bool:
-    """Nouveau code sur la branche suivie ? Si oui, il est appliqué (fast-forward) et le programme doit redémarrer."""
-    avant = subprocess.run(["git", "rev-parse", "HEAD"], cwd=RACINE, capture_output=True, text=True).stdout.strip()
+    """Nouveau code sur la branche suivie ? Si oui, il est appliqué (fast-forward) et le programme doit redémarrer.
+
+    requirements.txt modifié (Dependabot, nouvelle dépendance) : installé avant le redémarrage ; en cas d'échec, le
+    code revient à la version d'avant (sinon chaque cycle échouait sur un import manquant)."""
+    avant = (sortie_git("rev-parse", "HEAD", cwd=RACINE) or "").strip()
+    exigences = _empreinte(RACINE / "requirements.txt")
     if not git("pull", "-q", "--ff-only", cwd=RACINE, timeout=300):
         return False
-    apres = subprocess.run(["git", "rev-parse", "HEAD"], cwd=RACINE, capture_output=True, text=True).stdout.strip()
-    return bool(avant and apres and avant != apres)
+    apres = (sortie_git("rev-parse", "HEAD", cwd=RACINE) or "").strip()
+    if not (avant and apres and avant != apres):
+        return False
+    if _empreinte(RACINE / "requirements.txt") != exigences:
+        if not executer([sys.executable, "-m", "pip", "install", "-q", "-r", "requirements.txt"], timeout=900):
+            journal("nouvelles dépendances impossibles à installer : retour au code précédent")
+            git("reset", "-q", "--hard", avant, cwd=RACINE)
+            return False
+    return True
 
 
 def dossier_flux() -> Path | None:

@@ -79,6 +79,8 @@ FICHIERS: dict[str, Fichier] = {
                                      "dédoublonnage des alertes Pushover"),
     "webhook_envoyes.json": Fichier("chaud", _JSON, [_ALERTES], [_ALERTES, "scripts/envoyes_secours.py"],
                                     "dédoublonnage des alertes webhook"),
+    "pushover_choix.json": Fichier("chaud", _JSON, [_ALERTES], [_ALERTES],
+                                   "dernier choix des stratégies Pushover lu sur le site (repli s'il ne répond pas)"),
     "pushover_recap.json": Fichier("chaud", _JSON, [_ALERTES], ["cotes/recap_jouables.py"],
                                    "dernier récapitulatif envoyé"),
     "bankroll.json": Fichier("chaud", _JSON, [_ALERTES], [_ALERTES], "bankroll automatique des alertes Pushover"),

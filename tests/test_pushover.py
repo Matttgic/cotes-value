@@ -103,7 +103,7 @@ def test_cycle_complet_memorise_les_envois_et_ne_renvoie_pas(tmp_path, monkeypat
     (tmp_path / "paris.json").write_text("[]")
     envoyes = []
     monkeypatch.setattr(E, "urlopen", lambda req, timeout: envoyes.append(parse_qs(req.data.decode())) or Rep())
-    monkeypatch.setattr(E, "poster_pushover", lambda al, env=None, ouvrir=None, horloge=None:
+    monkeypatch.setattr(E, "poster_pushover", lambda al, env=None, ouvrir=None, horloge=None, **k:
                         {"envoyees": [a["id"] for a in al], "echecs": 0, "erreurs": [], "actif": True})
     flux = {"alertes": [alerte(strategies=["eden"])]}
     premier = E.pushover(tmp_path, flux, ENV)
@@ -181,7 +181,7 @@ def test_variable_remplie_prime_sinon_les_cases_du_site():
 def test_cycle_utilise_les_cases_du_site_et_n_appelle_rien_sans_secrets(tmp_path, monkeypatch):
     (tmp_path / "paris.json").write_text("[]")
     monkeypatch.setattr(E, "strategies_du_site", lambda env=None, ouvrir=None: ["eden"])
-    monkeypatch.setattr(E, "poster_pushover", lambda al, env=None, ouvrir=None, horloge=None:
+    monkeypatch.setattr(E, "poster_pushover", lambda al, env=None, ouvrir=None, horloge=None, **k:
                         {"envoyees": [a["id"] for a in al], "echecs": 0, "erreurs": [], "actif": True})
     secrets = {"PUSHOVER_APP_TOKEN": "t", "PUSHOVER_USER_KEY": "u"}
     flux = {"alertes": [alerte(strategies=["eden"]), alerte("2" * 64, ["jules"])]}

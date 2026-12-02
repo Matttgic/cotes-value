@@ -148,24 +148,55 @@ def strategies_du_site(env=None, ouvrir=urlopen) -> list[str] | None:
         return None
 
 
-def choix_pushover(env=None, ouvrir=urlopen) -> tuple[set[str], list[str], str]:
+PUSHOVER_CHOIX = "pushover_choix.json"
+CHOIX_VALIDE_JOURS = 7
+
+
+def _dernier_choix(donnees: Path | None, maintenant: datetime) -> list[str] | None:
+    """Dernier choix lu sur le site (``pushover_choix.json``), s'il a moins de ``CHOIX_VALIDE_JOURS`` jours."""
+    if donnees is None:
+        return None
+    try:
+        doc = json.loads((donnees / PUSHOVER_CHOIX).read_text(encoding="utf-8"))
+        lu = datetime.fromisoformat(doc["lu"])
+        cles = doc["strategies"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(cles, list) or not lu.tzinfo or maintenant - lu > timedelta(days=CHOIX_VALIDE_JOURS):
+        return None
+    return [c for c in cles if isinstance(c, str)]
+
+
+def choix_pushover(env=None, ouvrir=urlopen, donnees: Path | None = None,
+                   maintenant: datetime | None = None) -> tuple[set[str], list[str], str]:
     """(stratégies, clés inconnues, source). ``PUSHOVER_STRATEGIES`` rempli (et différent de « auto ») : cette liste.
-    Vide ou « auto » : le choix fait sur le site (bloc « Alertes Pushover », sinon les cases de l'abonnement Chrome) ;
-    si le service ne répond pas, aucune alerte (jamais de liste inventée)."""
+    Vide ou « auto » : le choix fait sur le site (bloc « Alertes Pushover », sinon les cases de l'abonnement Chrome).
+    Site injoignable : le dernier choix lu (``donnees``, moins de 7 jours ; audit du 02/12/2026 : une panne de 10 s du
+    service faisait perdre toutes les alertes du cycle), sinon aucune alerte (jamais de liste inventée)."""
+    from cotes.depot.json_io import ecrire_json
     env = os.environ if env is None else env
+    maintenant = maintenant or datetime.now(timezone.utc)
     brut = env.get("PUSHOVER_STRATEGIES", "").strip()
     if brut and brut.lower() != "auto":
         choisies, inconnues = strategies_pushover(env)
         return choisies, inconnues, "variable"
-    cles = strategies_du_site(env, ouvrir)
+    cles, source = strategies_du_site(env, ouvrir), "site"
     if cles is None:
-        return set(), [], "site indisponible"
+        cles, source = _dernier_choix(donnees, maintenant), "dernier choix connu"
+        if cles is None:
+            return set(), [], "site indisponible"
+    elif donnees is not None and _dernier_choix(donnees, maintenant - timedelta(hours=1)) != cles:
+        try:                              # réécrit quand il change, et au moins une fois par heure (fraîcheur)
+            ecrire_json(donnees / PUSHOVER_CHOIX, {"lu": maintenant.isoformat(timespec="seconds"), "strategies": cles})
+        except OSError:
+            pass
     from cotes.alertes.promos import SPECIALES
-    return {c for c in cles if c in NOMS or c in SPECIALES}, [], "site"
+    return {c for c in cles if c in NOMS or c in SPECIALES}, [], source
 
 
-def poster_pushover(alertes: list[dict], env=None, ouvrir=urlopen, horloge=time.monotonic) -> dict:
-    """Une requête par alerte. Ne lève jamais ; ni le jeton ni la clé n'apparaissent dans le résultat."""
+def poster_pushover(alertes: list[dict], env=None, ouvrir=urlopen, horloge=time.monotonic, apres_envoi=None) -> dict:
+    """Une requête par alerte. Ne lève jamais ; ni le jeton ni la clé n'apparaissent dans le résultat. ``apres_envoi``
+    (id) : appelé après chaque envoi accepté (mémorisation immédiate : un processus coupé en route ne renvoie pas)."""
     env = os.environ if env is None else env
     jeton, cle = env.get("PUSHOVER_APP_TOKEN", "").strip(), env.get("PUSHOVER_USER_KEY", "").strip()
     bilan = {"envoyees": [], "echecs": 0, "erreurs": []}
@@ -183,6 +214,11 @@ def poster_pushover(alertes: list[dict], env=None, ouvrir=urlopen, horloge=time.
                 code, corps = getattr(r, "status", 200), json.load(r)
             if 200 <= code < 300 and corps.get("status") == 1:
                 bilan["envoyees"].append(a["id"])
+                if apres_envoi is not None:
+                    try:
+                        apres_envoi(a["id"])
+                    except Exception:  # noqa: BLE001 - la mémorisation finale reste faite par l'appelant
+                        pass
                 continue
             bilan["erreurs"].append(f"HTTP {code}")
         except HTTPError as e:
@@ -205,17 +241,20 @@ def pushover(donnees: Path, flux: dict, env=None, paris: list[dict] | None = Non
         actif = bool(env.get("PUSHOVER_APP_TOKEN", "").strip() and env.get("PUSHOVER_USER_KEY", "").strip())
         if not actif:                    # sans secrets, on n'interroge même pas le service
             return {"actif": False, "strategies": 0, "envoyees": 0, "echecs": 0, "source": "secrets absents"}
-        choisies, inconnues, source = choix_pushover(env)
+        choisies, inconnues, source = choix_pushover(env, donnees=donnees)
         base = {"actif": bool(choisies), "strategies": len(choisies), "source": source, "envoyees": 0, "echecs": 0}
         if inconnues:
             base["inconnues"] = inconnues
         if not base["actif"]:
             return base
         chemin = donnees / PUSHOVER_ENVOYES
-        amorcage = not chemin.exists()
+        amorcage, illisible = not chemin.exists(), False
         try:
             envoyes = json.loads(chemin.read_text()) if chemin.exists() else {}
+            illisible = not isinstance(envoyes, dict)
         except ValueError:
+            illisible = True
+        if illisible:
             envoyes, amorcage = {}, True
         maintenant = datetime.now(timezone.utc)
         limite = (maintenant - timedelta(days=3)).isoformat(timespec="seconds")
@@ -233,19 +272,31 @@ def pushover(donnees: Path, flux: dict, env=None, paris: list[dict] | None = Non
                 env = {**env, "PUSHOVER_BANKROLL": str(etat_bk["mise_sur"])}
             except Exception:  # noqa: BLE001 - sans bankroll calculée, les mises restent sur PUSHOVER_BANKROLL
                 etat_bk = None
-        bilan = poster_pushover(a_envoyer, env) if a_envoyer else {"envoyees": [], "echecs": 0, "erreurs": []}
+        def noter(pid):
+            recents[pid] = maintenant.isoformat(timespec="seconds")
+            ecrire_json(chemin, recents)
+
+        if illisible:
+            # Mémoire des envois illisible : tout ce qui est en cours est noté sans envoi plutôt que renvoyé en rafale.
+            for a in a_envoyer:
+                recents.setdefault(a["id"], "")
+            a_envoyer = []
+            base["erreurs"] = ["mémoire des envois illisible : alertes du moment notées sans envoi"]
+        bilan = (poster_pushover(a_envoyer, env, apres_envoi=noter) if a_envoyer
+                 else {"envoyees": [], "echecs": 0, "erreurs": []})
         for pid in bilan["envoyees"]:
             recents[pid] = maintenant.isoformat(timespec="seconds")
         # Statut vivant (cotes/alertes/statut.py) : une relance discrète quand la cote d'une alerte baisse ou disparaît.
         from cotes.alertes import statut as statut_mod
         relances = [{**s, "type": "statut", "id": f'{s["id"]}:{s["statut"]}'}
                     for s in statut_mod.relances(statut_mod.statuts(paris, recents, maintenant), recents)]
-        bilan_r = poster_pushover(relances, env) if relances else {"envoyees": [], "echecs": 0, "erreurs": []}
+        bilan_r = (poster_pushover(relances, env, apres_envoi=noter) if relances
+                   else {"envoyees": [], "echecs": 0, "erreurs": []})
         for pid in bilan_r["envoyees"]:
             recents[pid] = maintenant.isoformat(timespec="seconds")
         bilan["envoyees"] = bilan["envoyees"] + bilan_r["envoyees"]
         bilan["echecs"] += bilan_r["echecs"]
-        bilan["erreurs"] = sorted(set(bilan["erreurs"]) | set(bilan_r["erreurs"]))[:5]
+        bilan["erreurs"] = sorted(set(bilan["erreurs"]) | set(bilan_r["erreurs"]) | set(base.get("erreurs", [])))[:5]
         if bilan["envoyees"] or amorcage or len(recents) != len(envoyes):
             ecrire_json(chemin, recents)
         if etat_bk is not None:
