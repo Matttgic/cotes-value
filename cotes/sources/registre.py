@@ -51,7 +51,7 @@ class Source:
     reference: str | None = None              # nom de la table dans `references` (comparaison)
     hors_consensus: Callable[[], frozenset[str]] | None = None
     dans_controle: bool = True                # False : table hors du contrôle de conformité des intitulés
-    attend_radar: bool = False                # True : part après Pinnacle (radar du cycle)
+    attend_radar: bool = False                # True : lancé à part (Unibet : pause après refus, radar au 1er cycle)
     # lancement par le cycle (scripts/cycle.py › collecter_prematch), bookmakers français :
     module: ModuleType | None = None          # reçoit l'échéance du budget (module._echeance)
     avec_maintenant: bool = False             # collecter(..., maintenant=…)
@@ -116,7 +116,7 @@ def francais() -> list[Source]:
 
 def ordre_de_lancement() -> list[Source]:
     """Bookmakers français lancés dès le départ, dans l'ordre historique du cycle : PMU, Winamax, Betclic, puis les
-    lecteurs qui ont un mode (OlyBet, NetBet, Vbet). Unibet (radar) part plus tard."""
+    lecteurs qui ont un mode (OlyBet, NetBet, Vbet). Unibet est lancé à part (cotes/pipeline/collecte.py)."""
     sans_mode = [s for s in francais() if not s.attend_radar and s.mode is _toujours_direct]
     avec_mode = [s for s in francais() if not s.attend_radar and s.mode is not _toujours_direct]
     return sans_mode + avec_mode

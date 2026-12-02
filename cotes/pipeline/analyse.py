@@ -14,12 +14,13 @@ from cotes.pipeline.sauvegarde import lire_controle
 from cotes.sources import registre as registre_sources
 
 
-def analyser(ctx: Contexte) -> None:
+def analyser(ctx: Contexte, annexes_apres: bool = False) -> None:
     """Remplit ``ctx.index``, ``ctx.etat_controle`` et ``ctx.opportunites`` ; écrit props_joueurs.json et
-    props_papier.json."""
+    props_papier.json. ``annexes_apres`` : l'historique des références, les props, Euria et les défis (rien de ce
+    qui décide ou alerte un pari) sont laissés à ``annexes``, appelée après l'envoi des alertes (serveur)."""
     donnees, maintenant, journal = ctx.donnees, ctx.maintenant, ctx.journal
     francais, references, hors = ctx.francais, ctx.references, ctx.hors_consensus
-    pin, poly, sm_lignes = ctx.pinnacle, ctx.polymarket, ctx.smarkets
+    poly, sm_lignes = ctx.polymarket, ctx.smarkets
     # 3. contrôle de conformité des marchés (cumulé d'un cycle à l'autre), comparaison et paris simulés :
     #    seules les cotes dont l'intitulé est contrôlé conforme peuvent donner un pari.
     #    Le contrôle reste celui des références déjà en place : Smarkets a sa table,
@@ -27,11 +28,8 @@ def analyser(ctx: Contexte) -> None:
     index = etape("association", journal, comparaison.indexer, francais, references) or {}
     if comparaison.ERREURS_INDEX:          # une référence défaillante, les autres associées quand même
         journal["association_erreurs"] = dict(comparaison.ERREURS_INDEX)
-    try:            # historique des références, relevé des sources et rapprochements : jamais bloquant
-        journal["historique_references"] = historiques.enregistrer(donnees, francais, references, index,
-                                                                              maintenant)
-    except Exception as e:  # noqa: BLE001
-        journal["historique_references"] = {"erreur": echecs.noter(journal, "historique_references", e, maintenant)}
+    if not annexes_apres:
+        historique_references(ctx, index)
     index_controle = {n: v for n, v in index.items() if n not in registre_sources.hors_controle()}
     mesures = controle.mesurer(francais, index_controle)
     etat_controle = controle.mettre_a_jour(lire_controle(donnees), mesures, journal["debut"])
@@ -45,6 +43,48 @@ def analyser(ctx: Contexte) -> None:
     opportunites = etape("comparaison", journal, comparaison.comparer, francais, references,
                          index=index, controle=(etat_controle, suspects),
                          hors_consensus=hors) or []
+    if not annexes_apres:
+        props_du_cycle(ctx)
+    for o in opportunites:           # marqueur de cycle : sert à la persistance (Qwen) et au diagnostic
+        o["cycle_id"] = journal["debut"]
+    # Mouvement de la cote juste de Pinnacle (dropping odds), inscrit dans le pari. Garde-fou : une cote Pinnacle de
+    # référence inchangée depuis 10 min ou plus (copie de cache figée) rend l'opportunité suspecte, avant le placement.
+    from cotes import mouvement
+    journal["mouvement"] = mouvement.annoter(
+        opportunites, index,
+        ctx.reprise.with_name("ancres_mouvement.json.gz") if ctx.reprise else None, maintenant)
+    # Écarts d'affichage, y compris quand Smarkets ne décide pas. Avant le placement :
+    # le pari enregistre les trois champs.
+    # L'index de l'association contient déjà Polymarket et Smarkets (mêmes lignes) : pas de seconde association.
+    references_ecarts = {"Polymarket": poly, "Smarkets": sm_lignes}
+    comparaison.annoter_ecarts(opportunites, francais, references_ecarts,
+                               index={n: index[n] for n in references_ecarts
+                                      if n in index and references.get(n) is references_ecarts[n]})
+    # Surebets entre bookmakers français : mêmes cotes, même association, même contrôle des intitulés.
+    journal["surebets"] = surebets_du_cycle(donnees, francais, index, (etat_controle, suspects), journal)
+    # Cotes boostées comparées à la cote juste (cycle complet seulement : quelques demandes réseau de plus).
+    if ctx.mode == "complet" and os.environ.get("SOURCE_BOOSTS", "direct").strip().lower() != "off":
+        journal["boosts"] = boosts_du_cycle(donnees, francais, index, journal, controle=(etat_controle, suspects),
+                                            lire=ctx.boosts_lus.result if ctx.boosts_lus is not None else None)
+    ctx.index, ctx.etat_controle, ctx.opportunites, ctx.suspects = index, etat_controle, opportunites, suspects
+    if not annexes_apres:
+        euria_et_defis(ctx)
+
+
+def historique_references(ctx: Contexte, index: dict) -> None:
+    """Historique des références, relevé des sources et rapprochements : jamais bloquant."""
+    try:
+        ctx.journal["historique_references"] = historiques.enregistrer(ctx.donnees, ctx.francais, ctx.references,
+                                                                       index, ctx.maintenant)
+    except Exception as e:  # noqa: BLE001
+        ctx.journal["historique_references"] = {"erreur": echecs.noter(ctx.journal, "historique_references", e,
+                                                                       ctx.maintenant)}
+
+
+def props_du_cycle(ctx: Contexte) -> None:
+    """Props joueurs comparés aux références (props_joueurs.json) et suivi « papier » (props_papier.json)."""
+    donnees, maintenant, journal = ctx.donnees, ctx.maintenant, ctx.journal
+    francais, references, pin, poly = ctx.francais, ctx.references, ctx.pinnacle, ctx.polymarket
     from cotes import props as props_joueurs
     rapproches = props_joueurs.comparer(francais, references) or []
     journal["props_joueurs"] = {
@@ -68,35 +108,24 @@ def analyser(ctx: Contexte) -> None:
     papier["draftkings"] = {"props": journal.get("props_draftkings") or {}, "matchs": journal.get("matchs_draftkings") or {},
                             "lecture": journal.get("draftkings") or {}}
     props_papier.ecrire(donnees, papier)
-    for o in opportunites:           # marqueur de cycle : sert à la persistance (Qwen) et au diagnostic
-        o["cycle_id"] = journal["debut"]
-    # Mouvement de la cote juste de Pinnacle (dropping odds), inscrit dans le pari. Garde-fou : une cote Pinnacle de
-    # référence inchangée depuis 10 min ou plus (copie de cache figée) rend l'opportunité suspecte, avant le placement.
-    from cotes import mouvement
-    journal["mouvement"] = mouvement.annoter(
-        opportunites, index,
-        ctx.reprise.with_name("ancres_mouvement.json.gz") if ctx.reprise else None, maintenant)
-    # Écarts d'affichage, y compris quand Smarkets ne décide pas. Avant le placement :
-    # le pari enregistre les trois champs.
-    # L'index de l'association contient déjà Polymarket et Smarkets (mêmes lignes) : pas de seconde association.
-    references_ecarts = {"Polymarket": poly, "Smarkets": sm_lignes}
-    comparaison.annoter_ecarts(opportunites, francais, references_ecarts,
-                               index={n: index[n] for n in references_ecarts
-                                      if n in index and references.get(n) is references_ecarts[n]})
-    # Surebets entre bookmakers français : mêmes cotes, même association, même contrôle des intitulés.
-    journal["surebets"] = surebets_du_cycle(donnees, francais, index, (etat_controle, suspects), journal)
-    # Cotes boostées comparées à la cote juste (cycle complet seulement : quelques demandes réseau de plus).
-    if ctx.mode == "complet" and os.environ.get("SOURCE_BOOSTS", "direct").strip().lower() != "off":
-        journal["boosts"] = boosts_du_cycle(donnees, francais, index, journal, controle=(etat_controle, suspects),
-                                            lire=ctx.boosts_lus.result if ctx.boosts_lus is not None else None)
+
+
+def euria_et_defis(ctx: Contexte) -> None:
+    controle_du_cycle = (ctx.etat_controle, ctx.suspects)
     # Page Euria : milieux en value et meilleures conversions de freebets (cotes/euria.py).
-    journal["euria"] = euria_du_cycle(donnees, francais, index, (etat_controle, suspects), journal)
+    ctx.journal["euria"] = euria_du_cycle(ctx.donnees, ctx.francais, ctx.index, controle_du_cycle, ctx.journal)
     # Défis des bookmakers (page Défis) : défis relus au plus toutes les 30 min (cycle complet), réserve de paris à
     # chaque cycle (cotes/defis.py).
-    journal["defis"] = defis_du_cycle(donnees, francais, index, (etat_controle, suspects), journal,
-                                      relire=ctx.mode == "complet",
-                                      lire=ctx.defis_lus.result if ctx.defis_lus is not None else None)
-    ctx.index, ctx.etat_controle, ctx.opportunites = index, etat_controle, opportunites
+    ctx.journal["defis"] = defis_du_cycle(ctx.donnees, ctx.francais, ctx.index, controle_du_cycle, ctx.journal,
+                                          relire=ctx.mode == "complet",
+                                          lire=ctx.defis_lus.result if ctx.defis_lus is not None else None)
+
+
+def annexes(ctx: Contexte) -> None:
+    """Étapes d'analyse sans effet sur les paris ni les alertes, quand ``analyser`` les a laissées pour après."""
+    historique_references(ctx, ctx.index)
+    props_du_cycle(ctx)
+    euria_et_defis(ctx)
 
 
 def surebets_du_cycle(donnees: Path, francais: list[dict], index: dict, controle_du_cycle: tuple[dict, dict],

@@ -101,3 +101,15 @@ def sauvegarder(ctx: Contexte, reglement_seul: bool = False) -> None:
     ecrire_json(donnees / "etat.json", etat)
     from cotes import surveillance                                      # noqa: E402
     journal["surveillance"] = surveillance.surveiller(donnees, journal.get("etapes", {}))
+
+
+def reecrire_journal(ctx: Contexte, echecs_avant: int = 0) -> None:
+    """Après les étapes annexes (alertes envoyées dans le cycle) : leur journal et leurs échecs rejoignent etat.json,
+    déjà écrit par ``sauvegarder``. Le reste de l'état (règlement, échecs notés par les alertes) est relu tel quel."""
+    donnees, journal = ctx.donnees, ctx.journal
+    etat = lire_json(donnees / "etat.json", {})
+    if not isinstance(etat, dict):
+        return
+    etat["dernier_cycle"] = journal
+    echecs.fusionner(etat, journal.get("echecs", [])[echecs_avant:], ctx.maintenant)
+    ecrire_json(donnees / "etat.json", etat)

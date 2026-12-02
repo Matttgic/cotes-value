@@ -260,8 +260,12 @@ def test_le_serveur_appelle_le_point_d_entree(monkeypatch, tmp_path):
     SD.un_cycle(tmp_path, {"REPRISE_CHEMIN": "r.json.gz"})
     monkeypatch.setattr(SD, "enregistrer", lambda *a, **k: False)
     SD.publier(tmp_path, {}, "jeton", "branche", 0)
-    assert [c[1:4] for c in commandes] == [["-m", "cotes", "cycle"], ["-m", "cotes", "alertes"],
-                                          ["-m", "cotes", "reglement"]]
+    assert [c[1:4] for c in commandes] == [["-m", "cotes", "cycle"], ["-m", "cotes", "reglement"]]
+    assert commandes[0][-2:] == ["--alertes", "notifications-rapides.json"]       # alertes dans le cycle
+    commandes.clear()
+    monkeypatch.setattr(SD, "executer", lambda commande, **k: commandes.append(commande) or False)
+    SD.un_cycle(tmp_path, {"REPRISE_CHEMIN": "r.json.gz"})                        # cycle en échec : relance à part
+    assert [c[1:4] for c in commandes] == [["-m", "cotes", "cycle"], ["-m", "cotes", "alertes"]]
 
 
 # --- Solidité (audit du 02/12/2026) -------------------------------------------------------------------------------

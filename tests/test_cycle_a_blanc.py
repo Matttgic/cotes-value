@@ -107,3 +107,18 @@ def test_second_passage_sans_nouveau_pari(cycle_a_blanc):
     etat = json.loads((donnees / "etat.json").read_text(encoding="utf-8"))
     assert etat["dernier_cycle"]["nouveaux_paris"] == 0
     assert [h["nouveaux_paris"] for h in etat["historique"]] == [1, 0]
+
+
+def test_cycle_serveur_alertes_dans_le_cycle_puis_annexes(cycle_a_blanc, monkeypatch, tmp_path):
+    donnees = cycle_a_blanc
+    monkeypatch.setenv("SERVEUR_DIRECT", "oui")
+    flux = tmp_path / "rapides.json"
+    monkeypatch.setattr(sys, "argv", sys.argv + ["--alertes", str(flux)])
+    assert cycle.main() == 0
+    assert [p["bookmaker"] for p in _paris(donnees)] == ["PMU"]
+    assert "alertes" in json.loads(flux.read_text(encoding="utf-8"))            # flux écrit par le cycle lui-même
+    dernier = json.loads((donnees / "etat.json").read_text(encoding="utf-8"))["dernier_cycle"]
+    assert dernier["alertes_du_cycle"]["ok"] is True
+    for cle in ("historique_references", "props_joueurs", "euria", "defis"):      # annexes, après les alertes
+        assert cle in dernier, cle
+    assert (donnees / "props_joueurs.json").exists() and (donnees / "notifications_diagnostic.json").exists()

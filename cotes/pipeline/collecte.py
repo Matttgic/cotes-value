@@ -356,8 +356,9 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
     les 2 dernières heures (``sports_cycle.json`` à côté de la reprise), sans attendre Pinnacle (jusqu'à 45 s).
     Sans ce fichier (premier cycle, cache évincé, lecture locale) : ils attendent les références, comme avant.
     Compromis : un sport qui apparaît chez les références n'est lu chez ces bookmakers qu'au cycle suivant
-    (5 minutes plus tard), il est noté dans ``journal["sports_francais"]``. Unibet garde le radar Pinnacle du
-    cycle, il part donc toujours après Pinnacle avec les sports du cycle.
+    (5 minutes plus tard), il est noté dans ``journal["sports_francais"]``. Unibet aussi
+    depuis le 02/12/2026 (avec sa mémoire de lecture, le radar Pinnacle ne filtrait rien) ; au premier cycle seulement,
+    il part après Pinnacle avec les sports et le radar du cycle.
     """
     limite = maintenant + timedelta(hours=HORIZON_H)
 
@@ -454,9 +455,30 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
                     options["concurrence"] = s.concurrence
                 lancer(s.nom, s.module, BUDGETS[s.nom], s.module.collecter, sports_s, heures_directes, **options)
 
+        recus: dict = {}
+        refus_ub = memoire.lire(donnees, UNIBET_REFUS, {}) if donnees else {}
+        pause_ub = unibet_en_pause(refus_ub, maintenant)
+
+        def lancer_unibet(sports_ub, radar):
+            if pause_ub:
+                # Refus 403 répétés (DataDome a marqué l'IP fixe du serveur, 02/12/2026) : un seul essai toutes les
+                # PAUSE_UNIBET_MIN minutes ; les essais à chaque cycle (5 empreintes, ~45 refus par heure)
+                # entretenaient le blocage. Entre deux essais : la mémoire de lecture, filtrée comme un repli.
+                lues_ub, meta_ub = repli_reserve(_reserve("unibet"), maintenant)
+                recus["unibet_direct"] = (lues_ub, {**meta_ub, "erreurs": ["pause après refus répétés (HTTP 403)"]})
+                journal["unibet_pause"] = {"refus": refus_ub.get("refus"), "dernier_essai": refus_ub.get("essai")}
+                return
+            lancer("unibet_direct", unibet_direct, BUDGETS["unibet_direct"],
+                   unibet_direct.collecter, sports_ub, heures_directes, maintenant=maintenant,
+                   concurrence=3, radar=radar, reserve=_reserve("unibet"))
+
         precedents = sports_precedents(reprise_chemin, maintenant)
         if precedents:
             lancer_francais(precedents)
+            # Avec sa mémoire de lecture (le cycle), Unibet suit chaque sport jusqu'à l'horizon sans filtrer par le
+            # radar : il n'attendait Pinnacle (26 à 44 s) que pour la liste des sports. Il part donc tout de suite,
+            # avec les sports du cycle précédent comme les autres (02/12/2026 : Unibet revenu, il finissait le dernier).
+            lancer_unibet(precedents, None)
         pin, poly = fpin.result() or [], fpoly.result() or []
         # Fraîcheur de la lecture directe seule (avant le secours) : c'est elle que la page Santé affiche.
         ages = [l.get("age_cache_s") for l in pin
@@ -510,20 +532,8 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
             journal["sports_francais"] = {"source": "références du cycle", "sports": sorted(sports)}
             lancer_francais(sports)
         memoriser_sports(reprise_chemin, sports, maintenant)
-        recus: dict = {}
-        refus_ub = memoire.lire(donnees, UNIBET_REFUS, {}) if donnees else {}
-        pause_ub = unibet_en_pause(refus_ub, maintenant)
-        if pause_ub:
-            # Refus 403 répétés (DataDome a marqué l'IP fixe du serveur, 02/12/2026) : un seul essai toutes les
-            # PAUSE_UNIBET_MIN minutes ; les essais à chaque cycle (5 empreintes, ~45 refus par heure) entretenaient
-            # le blocage. Entre deux essais : la mémoire de lecture, filtrée comme un repli.
-            lues_ub, meta_ub = repli_reserve(_reserve("unibet"), maintenant)
-            recus["unibet_direct"] = (lues_ub, {**meta_ub, "erreurs": ["pause après refus répétés (HTTP 403)"]})
-            journal["unibet_pause"] = {"refus": refus_ub.get("refus"), "dernier_essai": refus_ub.get("essai")}
-        else:
-            lancer("unibet_direct", unibet_direct, BUDGETS["unibet_direct"],
-                   unibet_direct.collecter, sports, heures_directes, maintenant=maintenant,
-                   concurrence=3, radar=_radar_depuis(pin) or None, reserve=_reserve("unibet"))
+        if not precedents:                    # premier cycle : sports et radar de ce cycle, après Pinnacle
+            lancer_unibet(sports, _radar_depuis(pin) or None)
 
         def recevoir(nom):
             if nom in recus:
