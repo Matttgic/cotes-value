@@ -7,12 +7,24 @@ function etatVoyant(cycles, choix, maintenant) {
   if (!dernier) return {niveau: 'attention', texte: 'Pushover : aucun relevé du serveur pour le moment.'};
   const p = dernier.pushover, t = Date.parse(dernier.prepare_le);
   const age = Number.isFinite(t) ? Math.round((maintenant - t) / 60000) : null;
-  const heure = Number.isFinite(t) ? new Date(t).toLocaleTimeString('fr-FR', {timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit'}) : '?';
+  const heureDe = c => { const x = Date.parse(c && c.prepare_le);
+    return Number.isFinite(x) ? new Date(x).toLocaleTimeString('fr-FR', {timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit'}) : '?'; };
+  const heure = heureDe(dernier);
   const nombre = x => Array.isArray(x) ? x.length : (Number.isFinite(x) ? x : 0);
   const envoyees = liste.reduce((n, c) => n + nombre(c.pushover.envoyees), 0);
-  const echecs = nombre(p.echecs), erreurs = Array.isArray(p.erreurs) ? p.erreurs : [];
   if (!p.actif) return {niveau: 'erreur', texte: 'Pushover inactif : clés absentes ou aucune stratégie cochée. Rien n’est envoyé.'};
-  if (echecs || erreurs.length) return {niveau: 'erreur', texte: `Pushover : ${echecs || erreurs.length} échec d’envoi au dernier cycle (${heure}).${erreurs.length ? ' ' + erreurs[0] : ''}`};
+  // Panne en cours : un échec non suivi d'un envoi réussi reste rouge, même si les cycles suivants n'avaient rien à envoyer.
+  const erreursDe = c => Array.isArray(c.pushover.erreurs) ? c.pushover.erreurs : [];
+  const enEchec = c => nombre(c.pushover.echecs) > 0 || erreursDe(c).length > 0;
+  let iEchec = -1, iOk = -1;
+  liste.forEach((c, i) => { if (enEchec(c)) iEchec = i; else if (nombre(c.pushover.envoyees) > 0) iOk = i; });
+  if (iEchec > iOk) {
+    const enPanne = liste.slice(iOk + 1).filter(enEchec);
+    const n = enPanne.reduce((s, c) => s + (nombre(c.pushover.echecs) || erreursDe(c).length), 0);
+    const erreur = erreursDe(liste[iEchec])[0];
+    const reussi = iOk >= 0 ? `dernier envoi réussi à ${heureDe(liste[iOk])}` : `aucun envoi réussi depuis ${heureDe(liste[0])}`;
+    return {niveau: 'erreur', texte: `Pushover en panne : ${n} échec${n > 1 ? 's' : ''} d’envoi depuis ${heureDe(enPanne[0])}, ${reussi}. Regarde les alertes sur le site.${erreur ? ' ' + erreur : ''}`};
+  }
   if (age !== null && age > VOYANT_AGE_MAX_MIN) return {niveau: 'attention', texte: `Pushover : dernier cycle il y a ${age} min (${heure}), la collecte est en retard.`};
   const suivies = nombre(p.strategies);
   const coches = choix && Array.isArray(choix.strategies) ? choix.strategies.length : null;

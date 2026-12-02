@@ -31,6 +31,13 @@ test('Rouge : Pushover inactif, échec d’envoi',()=>{
   const v=etat([cyc(3,{echecs:2,erreurs:['HTTP 429']})],null,T);
   assert.equal(v.niveau,'erreur'); assert.match(v.texte,/2 échecs? d’envoi/); assert.match(v.texte,/HTTP 429/);
 });
+test('Rouge tant qu’aucun envoi n’a réussi après un échec, même si le dernier cycle n’avait rien à envoyer',()=>{
+  const v=etat([cyc(40,{envoyees:1}),cyc(30,{echecs:1,erreurs:['HTTP 400 : x']}),cyc(20,{echecs:1,erreurs:['HTTP 400 : y']}),cyc(3,{})],null,T);
+  assert.equal(v.niveau,'erreur'); assert.match(v.texte,/2 échecs d’envoi depuis/); assert.match(v.texte,/dernier envoi réussi/);
+  assert.match(v.texte,/HTTP 400 : y/);
+  assert.match(etat([cyc(20,{echecs:1}),cyc(3,{})],null,T).texte,/aucun envoi réussi/);
+  assert.equal(etat([cyc(30,{echecs:1}),cyc(20,{envoyees:1}),cyc(3,{})],null,T).niveau,'ok');   // réparé : vert
+});
 test('Sans relevé ou sans lecture du choix : pas de faux vert ni de plantage',()=>{
   assert.equal(etat([],null,T).niveau,'attention'); assert.equal(etat(undefined,null,T).niveau,'attention');
   assert.equal(etat([{prepare_le:'x'}],null,T).niveau,'attention');
