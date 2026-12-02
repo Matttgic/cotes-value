@@ -157,9 +157,10 @@ paris pris). Le catalogue des marchés est gardé sur disque (`memoire/betfair_c
 relu par cycle (~20 appels), au plus tôt 10 minutes après sa dernière lecture. Les prix (60 appels par cycle au plus,
 catalogue compris) lisent d'abord, pour tous les matchs, le résultat et les marchés que seules les bourses cotent
 (combinés, mi-temps / fin de match, score exact en sets), puis le reste pour les matchs les plus proches. Basket,
-hockey et volley : « Match Odds » seulement (vainqueur prolongation comprise ; avec le nul, 1N2 du temps
-réglementaire) ; leurs autres types de marché sont relevés dans `marches_inconnus.json` (« betfair ») pour être
-ajoutés d'après leurs vrais noms.
+hockey et volley : « Match Odds » (vainqueur prolongation comprise ; avec le nul, 1N2 du temps réglementaire) ;
+basket, en plus : « Handicap » et « Total Points » (toutes les lignes, prolongation comprise), lus après le
+résultat. Les autres types de marché sont relevés dans `marches_inconnus.json` (« betfair ») pour être ajoutés
+d'après leurs vrais noms.
 
 ## Alerte si plus rien ne collecte (Healthchecks)
 
