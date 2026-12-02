@@ -34,6 +34,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
+# Lancé comme script (systemd : scripts/serveur_direct.py), seul scripts/ est sur le chemin d'import : sans cette
+# ligne, « from cotes… » levait ModuleNotFoundError et le service redémarrait en boucle (02/12/2026, 3 h sans relevé).
+if str(RACINE) not in sys.path:
+    sys.path.insert(0, str(RACINE))
 DEPOT = os.environ.get("DEPOT", "Matttgic/cotes-value")
 PERIODE_S = float(os.environ.get("PERIODE_S", "60"))
 PUBLICATION_S = float(os.environ.get("PUBLICATION_S", "300"))
@@ -217,7 +221,11 @@ def fusion_envoyes(local: dict, origine: dict) -> dict:
 def completer_envoyes(donnees: Path, ref: str = "FETCH_HEAD") -> list[str]:
     """Après une reprise où le serveur gagne les conflits : les alertes envoyées par GitHub entre-temps (même fichier
     modifié des deux côtés) ne doivent pas repartir. Renvoie les fichiers complétés."""
-    from cotes.depot.json_io import ecrire_json
+    try:
+        from cotes.depot.json_io import ecrire_json
+    except Exception as e:  # noqa: BLE001 - jamais une raison d'arrêter le serveur
+        journal(f"fusion des alertes envoyées impossible : {type(e).__name__}")
+        return []
     completes = []
     for nom in ENVOYES:
         brut = sortie_git("show", f"{ref}:{nom}", cwd=donnees)

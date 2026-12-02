@@ -347,3 +347,15 @@ def test_alleger_garde_le_dernier_commit_seulement_quand_tout_est_pousse(tmp_pat
     assert SD.alleger(d) is True
     assert (d / "paris.json").read_text() == "[2]"
     assert _git("rev-list", "--count", "HEAD", cwd=d).strip() == "1"
+
+
+def test_lance_comme_script_les_modules_du_depot_sont_importables(tmp_path):
+    """02/12/2026 : systemd lance scripts/serveur_direct.py ; seul scripts/ était sur le chemin d'import, et
+    « from cotes… » (fusion des alertes envoyées après une reprise) faisait planter le service en boucle."""
+    import sys
+    (tmp_path / "pushover_envoyes.json").write_text("{}")
+    code = ("import runpy, sys; from pathlib import Path; "
+            f"m = runpy.run_path({str(SD.RACINE / 'scripts' / 'serveur_direct.py')!r}, run_name='essai'); "
+            f"from cotes.depot.json_io import ecrire_json; print('ok')")
+    r = subprocess.run([sys.executable, "-I", "-c", code], cwd=tmp_path, capture_output=True, text=True)
+    assert r.returncode == 0 and "ok" in r.stdout, r.stderr[-500:]
