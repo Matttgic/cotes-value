@@ -32,6 +32,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
+from cotes import memoire
 from cotes.temps import instant_utc
 
 NOM_SOURCE = "Betfair"
@@ -49,7 +50,11 @@ EVENEMENTS_PAR_APPEL = 10        # catalogue : ~50 marchés par match de footbal
 MARCHES_PAR_APPEL = 40           # prix : 100 refusés le 2/12/2026 (« TOO_MUCH_DATA ») ; divisé par deux à chaque refus
 MARCHES_PAR_APPEL_MIN = 5
 MARGE_S = 8                      # plus de nouvel appel sous 8 s du budget : les cotes déjà lues sont rendues
-APPELS_PRIX_MAX = 30             # par cycle ; les matchs les plus proches d'abord
+# Appels au relais par cycle, catalogue compris (avant le 02/12/2026 : ~40 de catalogue à chaque cycle, plus 30 de
+# prix par sport, 72 au total). Le catalogue, gardé sur disque, n'est relu que toutes les 10 min : les autres cycles
+# ont 60 appels de prix ; ~45 s au plus à ~0,7 s l'appel, sous le budget de 70 s.
+APPELS_MAX = 60
+MEMOIRE_CATALOGUE = "betfair_catalogue"
 ENTETES = {"Accept": "application/json, text/plain, */*", "Origin": "https://www.betfair.com", "Referer": PAGE}
 _MOTIFS_AK = (re.compile(r"""["']?appKey["']?\s*[:=]\s*["']([A-Za-z0-9]{16})["']"""),
               re.compile(r"""[?&]_ak=([A-Za-z0-9]{16})"""))
@@ -81,6 +86,13 @@ _TOTAUX = (  # OVER_UNDER_25 -> 2.5 ; FIRST_HALF_GOALS_15 -> 1.5 en 1re mi-temps
 )
 # « Set Betting » (02/12/2026) : score exact en sets, issues « 2 - 0 », « 1 - 2 »… (domicile en premier)
 TENNIS = {"MATCH_ODDS": ("VAINQUEUR", "MATCH", None), "SET_BETTING": ("CORRECT_SCORE", "MATCH", None)}
+# Prix lus en premier, pour tous les matchs du catalogue : le résultat (association des matchs) et les marchés que
+# seules les bourses cotent (cotes/controle.py, MARCHES_BOURSES_SEULES). Le reste (totaux, handicaps, score exact…),
+# que Pinnacle cote aussi, suit pour les matchs les plus proches, avec les appels restants (02/12/2026 : 70 matchs
+# par cycle, les combinés des matchs plus lointains n'étaient jamais lus).
+PRIORITAIRES = {"football": {"MATCH_ODDS", "MATCH_ODDS_AND_OU_25", "MATCH_ODDS_AND_OU_35", "MATCH_ODDS_AND_BTTS",
+                             "HALF_TIME_FULL_TIME"},
+                "tennis": {"MATCH_ODDS", "SET_BETTING"}}
 
 
 def relais(environ=None) -> tuple[str, str, str] | None:
@@ -291,7 +303,8 @@ def marches_du_catalogue(doc, sport: str, maintenant: datetime, heures: float) -
                 d = m.get("description") or {}
                 debut = instant_utc(d.get("marketTime"))
                 if regle(d.get("marketType"), sport) and debut and maintenant < debut <= horizon:
-                    out.append({"id": str(m.get("marketId")), "debut": debut, "sport": sport})
+                    prio = 0 if d.get("marketType") in PRIORITAIRES.get(sport, ()) else 1
+                    out.append({"id": str(m.get("marketId")), "debut": debut, "sport": sport, "prio": prio})
     return out
 
 
@@ -439,27 +452,74 @@ def _lire_catalogue(client: Client, sports: set[str] | None, maintenant: datetim
     return marches, ligues
 
 
+def catalogue_garde(maintenant_reel: datetime | None = None) -> dict:
+    """Catalogue gardé sur disque par le cycle précédent (mémoire ``betfair_catalogue``), s'il a moins de
+    ``CATALOGUE_S`` secondes ; {} sinon. Le serveur lance chaque cycle dans un nouveau processus : gardé en mémoire
+    seulement, le catalogue était relu à chaque cycle (~40 appels sur 72, 02/12/2026)."""
+    doc = memoire.lire(None, MEMOIRE_CATALOGUE, {}, ancien_aussi=False)
+    try:
+        age = ((maintenant_reel or datetime.now(timezone.utc)) - datetime.fromisoformat(doc["lu"])).total_seconds()
+        sports, heures = doc["cle"]
+        marches = [{**m, "debut": datetime.fromisoformat(m["debut"])} for m in doc["marches"]]
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return {}
+    if not 0 <= age < CATALOGUE_S or not marches:
+        return {}
+    garde = {"lu": time.monotonic() - age, "cle": (tuple(sports) if sports is not None else None, heures),
+             "marches": marches, "ligues": doc.get("ligues") or {}}
+    if isinstance(doc.get("taille_prix"), int):
+        garde["taille_prix"] = doc["taille_prix"]
+    return garde
+
+
+def garder_catalogue(cache: dict, maintenant_reel: datetime | None = None) -> None:
+    """Écrit le catalogue (et la taille d'appel retenue) dans la mémoire du cycle ; rien hors serveur."""
+    if not cache.get("marches") or memoire.dossier(None) is None:
+        return
+    lu = (maintenant_reel or datetime.now(timezone.utc)) - timedelta(seconds=time.monotonic() - cache.get("lu", 0.0))
+    sports, heures = cache.get("cle") or (None, None)
+    try:
+        memoire.ecrire(None, MEMOIRE_CATALOGUE, {
+            "lu": lu.isoformat(), "cle": [list(sports) if sports is not None else None, heures],
+            "marches": [{**m, "debut": m["debut"].isoformat()} for m in cache["marches"]],
+            "ligues": cache.get("ligues") or {}, "taille_prix": cache.get("taille_prix")})
+    except OSError:
+        pass                                    # disque : le prochain cycle relira le catalogue
+
+
 def collecter(sports: set[str] | None = None, heures: float = 36, session=None, maintenant: datetime | None = None,
               echeance=None, environ=None, pause=(0.2, 0.5), catalogue: dict | None = None):
-    """Catalogue relu toutes les ``CATALOGUE_S`` secondes, puis les prix, par paquets de 100 marchés."""
+    """Catalogue relu toutes les ``CATALOGUE_S`` secondes (gardé sur disque d'un cycle à l'autre), puis les prix
+    par paquets de ``MARCHES_PAR_APPEL`` : marchés ``PRIORITAIRES`` de tous les matchs d'abord, puis les autres."""
     from cotes.comparaison import reference_echange
     maintenant = maintenant or datetime.now(timezone.utc)
     actif = mode(environ)
     if actif == "off":
         return [], {"ok": True, "requetes": 0, "erreurs": [], "matchs": 0, "marches": 0, "mode": "off"}
+    persiste = catalogue is None
     cache = _catalogue if catalogue is None else catalogue
+    if persiste and not cache.get("marches"):
+        cache.update(catalogue_garde())
     client = Client(session, pause=pause, echeance=echeance if echeance is not None else _echeance)
     cle = (tuple(sorted(sports)) if sports is not None else None, heures)
     if cache.get("cle") != cle or time.monotonic() - cache.get("lu", 0.0) >= CATALOGUE_S or not cache.get("marches"):
         marches, ligues = _lire_catalogue(client, sports, maintenant, heures)
         if marches:
-            cache.update(lu=time.monotonic(), cle=cle, marches=marches, ligues=ligues)
+            # lu en partie (refus, budget) : servi à ce cycle, relu au suivant au lieu d'être gardé 10 min
+            lu = time.monotonic() - (CATALOGUE_S if client.erreurs or client.bloque else 0)
+            cache.update(lu=lu, cle=cle, marches=marches, ligues=ligues)
     marches = [m for m in cache.get("marches") or [] if m["debut"] > maintenant]
     bruts, taille = [], int(cache.get("taille_prix") or MARCHES_PAR_APPEL)
-    for sport in dict.fromkeys(m["sport"] for m in marches):
-        ids = [m["id"] for m in marches if m["sport"] == sport]
-        i, appels = 0, 0
-        while i < len(ids) and appels < APPELS_PRIX_MAX:
+    lots = []                                    # (sport, marchés) : prioritaires de chaque sport, puis le reste
+    for prio in (0, 1):
+        for sport in dict.fromkeys(m["sport"] for m in marches):
+            ids = [m["id"] for m in marches if m["sport"] == sport and m.get("prio", 1) == prio]
+            if ids:
+                lots.append((sport, ids))
+    appels, plafond = 0, APPELS_MAX - client.requetes
+    for sport, ids in lots:
+        i = 0
+        while i < len(ids) and appels < plafond:
             appels += 1
             doc = client.appel("GET", f"{LECTURE}/bymarket", {"currencyCode": "EUR", "locale": "en_GB",
                                                               "rollupLimit": 1, "rollupModel": "STAKE",
@@ -475,9 +535,11 @@ def collecter(sports: set[str] | None = None, heures: float = 36, session=None, 
                 break
             bruts += lignes_brutes(doc, sport, maintenant, heures, cache.get("ligues"))
             i += taille
-        if client.bloque:
+        if client.bloque or appels >= plafond:
             break
     cache["taille_prix"] = taille                                   # retenue d'un cycle à l'autre
+    if persiste:
+        garder_catalogue(cache)
     justes = reference_echange(bruts, NOM_SOURCE)
     return justes, {"ok": not client.erreurs or bool(justes), "requetes": client.requetes,
                     "erreurs": list(client.erreurs), "matchs": len({l["match_id"] for l in bruts}),
