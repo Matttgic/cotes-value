@@ -415,9 +415,12 @@ def signaler_vie(ouvrir=urllib.request.urlopen) -> bool:
 def un_cycle(donnees: Path, env: dict) -> bool:
     """True si le cycle de collecte a réussi (les alertes Pushover n'en décident pas)."""
     py = sys.executable
+    # Alertes envoyées dans le processus du cycle, juste après la sauvegarde (02/12/2026, ~8 s de gagnées). Cycle en
+    # échec (il a pu tomber avant) : les alertes sont relancées à part, comme avant ; les déjà envoyées ne repartent pas.
     reussi = executer([py, "-m", "cotes", "cycle", "--reglement", "non", "--sans-site", "--donnees", str(donnees),
-              "--site", str(RACINE / "site"), "--reprise", env["REPRISE_CHEMIN"]], timeout=420, env=env)
-    if not _arret:
+              "--site", str(RACINE / "site"), "--reprise", env["REPRISE_CHEMIN"],
+              "--alertes", "notifications-rapides.json"], timeout=420, env=env)
+    if not reussi and not _arret:
         executer([py, "-m", "cotes", "alertes", "--donnees", str(donnees),
                   "--flux", "notifications-rapides.json"], timeout=120, env=env)
     return reussi
