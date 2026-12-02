@@ -292,3 +292,14 @@ def test_envoi_memorise_un_par_un_et_memoire_illisible_sans_rafale(tmp_path, mon
     bilan = E.pushover(tmp_path, {"alertes": [alerte("3" * 64, ["eden"])]}, ENV)
     assert bilan["envoyees"] == 0 and vus == [] and "illisible" in " ".join(bilan["erreurs"])
     assert json.loads((tmp_path / E.PUSHOVER_ENVOYES).read_text())["3" * 64] == ""
+
+
+def test_raison_du_refus_pushover_gardee_sans_jeton_ni_cle():
+    corps = {"user": "invalid", "errors": ["message cannot be longer than 1024 characters",
+                                          f"jeton {ENV['PUSHOVER_APP_TOKEN']} refusé"], "status": 0}
+
+    def refus(req, timeout):
+        raise HTTPError(E.PUSHOVER_URL, 400, "Bad Request", {}, io.BytesIO(json.dumps(corps).encode()))
+    bilan = E.poster_pushover([alerte()], ENV, refus)
+    assert bilan["echecs"] == 1 and bilan["erreurs"][0].startswith("HTTP 400 : message cannot be longer than 1024")
+    assert ENV["PUSHOVER_APP_TOKEN"] not in json.dumps(bilan)
