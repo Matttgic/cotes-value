@@ -719,9 +719,11 @@ def _avec_reserve(lignes, meta, reserve):
     if reserve is None:
         return list(lignes or []), meta
     bloc = reserve if isinstance(reserve, dict) else {}
-    if lignes is None:
-        lignes = list(bloc.get("lignes") or [])
     meta = dict(meta)
+    if lignes is None:
+        # Lecture ratée : toute la mémoire, que le cycle filtre (âge, matchs commencés : collecte.repli_reserve).
+        lignes = list(bloc.get("lignes") or [])
+        meta["repli_brut"] = True
     meta["reserve"] = bloc
     meta["matchs"] = len({l.get("match_id") for l in lignes if isinstance(l, dict)})
     return lignes, meta

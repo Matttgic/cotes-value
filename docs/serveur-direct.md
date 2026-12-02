@@ -105,6 +105,23 @@ GitHub reprend à sa prochaine surveillance (30 minutes au plus). Pour reprendre
   `POLYMARKET_FLUX=non` le coupe. Sur GitHub Actions, rien ne change.
 - **Page Santé** : les seuils d'alerte sont ajustés aux cycles d'une minute : même durée qu'avant avant une
   alerte, environ 10 minutes.
+- **Publication en fond** (02/12/2026) : le commit se fait entre deux cycles ; le push, les références, le signal
+  Healthchecks et le site partent dans un fil à part, et le cycle suivant démarre sans les attendre. Un push refusé
+  (écriture faite ailleurs) est repris entre deux cycles.
+- **Push en échec** : après 14 minutes sans push réussi, le serveur suspend ses cycles et ses alertes (GitHub
+  reprend à 15 minutes, sans doublon). Il réessaie chaque minute ; si GitHub a écrit entre-temps, ses données font
+  foi (les commits du serveur restent sur la branche locale `secours-serveur`). Même règle au démarrage.
+- **Jeton** : lu dans `/etc/cotes-value.env` à chaque push, jamais écrit dans `donnees/.git/config`. Pour le
+  renouveler : modifier le fichier puis `systemctl restart cotes-value-direct`.
+- **Garde-fous git** : un commit en échec n'est plus compté comme enregistré ; un verrou ou un rebase restés après
+  un arrêt brutal sont retirés au démarrage ; un commit qui supprimerait plus de 20 fichiers est refusé ; un clone
+  interrompu est refait (dans `donnees.tmp`, renommé une fois complet).
+- **Dépendances** : si `requirements.txt` change avec le code, elles sont installées avant le redémarrage ; en cas
+  d'échec, le code revient à la version précédente.
+- **Disque** : une fois par jour, tout étant poussé, la copie locale de `donnees` ne garde que le dernier commit.
+- **Winamax** : lu sur deux connexions en parallèle (`WINAMAX_SOCKETS`, 1 à 3 ; 2 par défaut ; 1 = comme avant).
+- **Unibet** : après 3 cycles refusés de suite (HTTP 403), un seul essai toutes les 15 minutes ; entre-temps, ses
+  cotes de moins de 30 minutes servent de repli.
 
 ## Betfair par le relais (serveur aux États-Unis)
 
@@ -148,7 +165,8 @@ Un arrêt volontaire de plus de 30 minutes donne une alerte : mettre le check en
 - Les notifications Chrome ne partent pas du serveur : le service qui les envoie n'accepte que GitHub Actions.
   Les alertes arrivent par Pushover (stratégies du bloc « Alertes Pushover »). Elles reviennent dès que
   GitHub reprend la main.
-- Lancer « Collecte et comparaison » à la main pendant que le serveur tourne ferait écrire deux moteurs en même
-  temps. À éviter ; la surveillance et le règlement automatiques, eux, s'effacent d'eux-mêmes.
+- Un lancement à la main de « Collecte et comparaison » ou du règlement pendant que le serveur tourne est arrêté
+  par la garde du battement, comme la surveillance et le règlement automatiques.
 - Si le serveur reste joignable mais ne pousse plus (jeton expiré, par exemple), GitHub reprend 15 minutes après
-  le dernier battement. Le journal (`journalctl`) donne la cause.
+  le dernier battement, et le serveur suspend ses cycles. Le journal (`journalctl`) donne la cause.
+- Le règlement horaire (environ 76 s) se fait encore entre deux cycles : pendant ce temps, pas de collecte.

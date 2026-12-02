@@ -87,13 +87,15 @@ def analyser(ctx: Contexte) -> None:
     journal["surebets"] = surebets_du_cycle(donnees, francais, index, (etat_controle, suspects), journal)
     # Cotes boostées comparées à la cote juste (cycle complet seulement : quelques demandes réseau de plus).
     if ctx.mode == "complet" and os.environ.get("SOURCE_BOOSTS", "direct").strip().lower() != "off":
-        journal["boosts"] = boosts_du_cycle(donnees, francais, index, journal, controle=(etat_controle, suspects))
+        journal["boosts"] = boosts_du_cycle(donnees, francais, index, journal, controle=(etat_controle, suspects),
+                                            lire=ctx.boosts_lus.result if ctx.boosts_lus is not None else None)
     # Page Euria : milieux en value et meilleures conversions de freebets (cotes/euria.py).
     journal["euria"] = euria_du_cycle(donnees, francais, index, (etat_controle, suspects), journal)
     # Défis des bookmakers (page Défis) : défis relus au plus toutes les 30 min (cycle complet), réserve de paris à
     # chaque cycle (cotes/defis.py).
     journal["defis"] = defis_du_cycle(donnees, francais, index, (etat_controle, suspects), journal,
-                                      relire=ctx.mode == "complet")
+                                      relire=ctx.mode == "complet",
+                                      lire=ctx.defis_lus.result if ctx.defis_lus is not None else None)
     ctx.index, ctx.etat_controle, ctx.opportunites = index, etat_controle, opportunites
 
 

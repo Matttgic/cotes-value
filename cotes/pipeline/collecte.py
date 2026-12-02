@@ -265,6 +265,26 @@ def repli_reserve(bloc: dict, maintenant: datetime) -> tuple[list[dict], dict]:
     return lignes, meta
 
 
+UNIBET_REFUS = "unibet_refus"
+REFUS_UNIBET_AVANT_PAUSE = 3
+PAUSE_UNIBET_MIN = 15
+
+
+def unibet_en_pause(etat: dict, maintenant: datetime) -> bool:
+    """Après ``REFUS_UNIBET_AVANT_PAUSE`` cycles refusés de suite (accueil HTTP 403), un essai toutes les
+    ``PAUSE_UNIBET_MIN`` minutes seulement."""
+    if not isinstance(etat, dict) or (etat.get("refus") or 0) < REFUS_UNIBET_AVANT_PAUSE:
+        return False
+    essai = _instant(etat.get("essai"))
+    return essai is not None and maintenant - essai < timedelta(minutes=PAUSE_UNIBET_MIN)
+
+
+def noter_refus_unibet(etat: dict, meta: dict, maintenant: datetime) -> dict:
+    refus = isinstance(meta, dict) and any("accueil HTTP 403" in str(e) for e in meta.get("erreurs") or [])
+    avant = (etat.get("refus") or 0) if isinstance(etat, dict) else 0
+    return {"refus": avant + 1 if refus else 0, "essai": maintenant.isoformat(timespec="seconds")}
+
+
 def completer_par_reserve(lues: list, meta: dict, bloc: dict, maintenant: datetime) -> tuple[list, dict]:
     """Lecture vide en échec d'une source sans mémoire de lecture (Winamax) : ses lignes du passage précédent.
 
@@ -372,7 +392,8 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
         return bloc if isinstance(bloc, dict) else {}
 
     heures_directes = 12 if mode == "test" else HORIZON_H
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    # 12 places : 9 tâches partent d'emblée (Vbet attendait une place libre avec 8) ; chaque étape a déjà son propre fil.
+    with ThreadPoolExecutor(max_workers=12) as pool:
         journal["pinnacle_configuration"] = {"mode": "environnement" if os.environ.get("PINNACLE_API_KEY", "").strip()
                                                 else "guest_historique"}
 
@@ -489,11 +510,20 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
             journal["sports_francais"] = {"source": "références du cycle", "sports": sorted(sports)}
             lancer_francais(sports)
         memoriser_sports(reprise_chemin, sports, maintenant)
-        lancer("unibet_direct", unibet_direct, BUDGETS["unibet_direct"],
-               unibet_direct.collecter, sports, heures_directes, maintenant=maintenant,
-               concurrence=3, radar=_radar_depuis(pin) or None, reserve=_reserve("unibet"))
-
         recus: dict = {}
+        refus_ub = memoire.lire(donnees, UNIBET_REFUS, {}) if donnees else {}
+        pause_ub = unibet_en_pause(refus_ub, maintenant)
+        if pause_ub:
+            # Refus 403 répétés (DataDome a marqué l'IP fixe du serveur, 02/12/2026) : un seul essai toutes les
+            # PAUSE_UNIBET_MIN minutes ; les essais à chaque cycle (5 empreintes, ~45 refus par heure) entretenaient
+            # le blocage. Entre deux essais : la mémoire de lecture, filtrée comme un repli.
+            lues_ub, meta_ub = repli_reserve(_reserve("unibet"), maintenant)
+            recus["unibet_direct"] = (lues_ub, {**meta_ub, "erreurs": ["pause après refus répétés (HTTP 403)"]})
+            journal["unibet_pause"] = {"refus": refus_ub.get("refus"), "dernier_essai": refus_ub.get("essai")}
+        else:
+            lancer("unibet_direct", unibet_direct, BUDGETS["unibet_direct"],
+                   unibet_direct.collecter, sports, heures_directes, maintenant=maintenant,
+                   concurrence=3, radar=_radar_depuis(pin) or None, reserve=_reserve("unibet"))
 
         def recevoir(nom):
             if nom in recus:
@@ -514,6 +544,13 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
             lues, meta = recevoir(nom)
             if nom == "winamax_direct":
                 lues, meta = completer_par_reserve(lues, meta, _reserve("winamax"), maintenant)
+            if isinstance(meta, dict) and meta.pop("repli_brut", False):
+                # mémoire complète renvoyée par le lecteur en échec : mêmes règles que les autres replis (audit du
+                # 02/12/2026 : les cotes Unibet de 23:44 restaient comparées des heures, matchs commencés compris)
+                lues, repli_meta = repli_reserve(meta.get("reserve") or {}, maintenant)
+                meta = {**meta, "repli": repli_meta["repli"]}
+            if nom == "unibet_direct" and not pause_ub and donnees:
+                memoire.ecrire(donnees, UNIBET_REFUS, noter_refus_unibet(refus_ub, meta, maintenant))
             noter_lecture(journal, nom, meta)
             lignes += list(lues)
             metas[nom] = meta
@@ -620,12 +657,24 @@ def collecter(ctx: Contexte) -> None:
     # Matchbook ne dépend d'aucune autre source (sports fixes) : lu dès le départ, en parallèle de la collecte,
     # au lieu d'attendre Pinnacle, les bookmakers français puis Smarkets. Son résultat n'est lu qu'au même endroit.
     sports_mb = {"football"} if mode == "test" else {"football", "tennis"}
-    pool_mb = ThreadPoolExecutor(max_workers=2, thread_name_prefix="bourses")
+    pool_mb = ThreadPoolExecutor(max_workers=4, thread_name_prefix="bourses")
     futur_mb = pool_mb.submit(appliquer_matchbook, sports_mb, 12 if mode == "test" else HORIZON_H,
                               maintenant, journal)
     # Betfair, même logique (sports fixes, aucune dépendance) ; éteint hors serveur
     futur_bf = pool_mb.submit(appliquer_betfair, sports_mb, 12 if mode == "test" else HORIZON_H,
                               maintenant, journal)
+    # Cotes boostées et défis (lectures réseau sans lien avec les cotes) : lus pendant la collecte, l'analyse reprend
+    # leur résultat ; avant, ils étaient lus en série au milieu de l'analyse (jusqu'à 25 s, audit du 02/12/2026).
+    if mode == "complet":
+        try:
+            if os.environ.get("SOURCE_BOOSTS", "direct").strip().lower() != "off":
+                from cotes.direct import boosts_sites
+                ctx.boosts_lus = pool_mb.submit(boosts_sites.lire_tous, maintenant)
+            from cotes import defis
+            if defis.a_relire(lire_json(donnees / "defis.json", {}), maintenant):
+                ctx.defis_lus = pool_mb.submit(defis.lire_tous, maintenant)
+        except Exception as e:  # noqa: BLE001 - l'analyse relira elle-même, comme avant
+            echecs.noter(journal, "lectures_anticipees", e, maintenant)
     pool_mb.shutdown(wait=False)
     inconnus.vider()
     pin, poly, francais = collecter_prematch(mode, maintenant, journal, donnees, ctx.reprise)

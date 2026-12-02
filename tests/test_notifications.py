@@ -18,12 +18,15 @@ def selection(**kw):
 
 def test_flux_meme_prise_prix_et_plusieurs_strategies_sans_doublon():
     p=selection(); o=dict(p)
-    b=flux([o,{**o,"reference":"Betfair"}],[p],{"strategie":{id(p)},"claude_prudent":{id(p)}},NOW)
+    b=flux([o,{**o,"reference":"Matchbook"}],[p],{"strategie":{id(p)},"claude_prudent":{id(p)}},NOW)
     assert len(b['alertes'])==1
     a=b['alertes'][0]
     assert a['strategies']==['claude_prudent','strategie']
     assert a['validations']['strategie']==p['detecte']
-    assert a['sources']==['Betfair','Pinnacle']          # deux références sur la même cote : mise × 2
+    assert a['sources']==['Matchbook','Pinnacle']        # deux références sur la même cote : mise × 2
+    # Betfair (seulement observé) et une opportunité hors règle (écart < 3 %) ne comptent pas comme source
+    b=flux([o,{**o,"reference":"Betfair"},{**o,"reference":"Polymarket","ecart":0.021}],[p],{"strategie":{id(p)}},NOW)
+    assert b['alertes'][0]['sources']==['Pinnacle']
     assert not flux([{**o,'cote':2.01}],[p],{'strategie':{id(p)}},NOW)['alertes']
     assert not flux([o],[p],{'strategie':set()},NOW)['alertes']
 
@@ -107,6 +110,39 @@ def test_meme_prise_vue_par_deux_references_garde_les_valeurs_de_pinnacle():
     for ordre in ([dict(p), poly], [poly, dict(p)]):
         a = flux(ordre, [p], {PIN2: {id(p)}}, NOW)["alertes"][0]
         assert a["cote_juste"] == 1.835 and a["cote_pinnacle"] == 1.80
+
+
+def test_valeurs_de_la_reference_qui_a_decide_le_pari_pas_de_la_derniere_lue():
+    # Audit du 02/12/2026 : pari Matchbook à 8 %, puis Betfair à 2,1 % sur la même cote PMU (tri par écart décroissant).
+    p = {**selection(bookmaker="PMU", ecart=0.08, cote_juste=1.85), "reference": "Matchbook"}
+    bf = {**p, "reference": "Betfair", "ecart": 0.021, "cote_juste": 1.96}
+    a = flux([dict(p), bf], [p], {"strategie": {id(p)}}, NOW)["alertes"][0]
+    assert a["ecart"] == 0.08 and a["cote_juste"] == 1.85 and a["sources"] == ["Matchbook"]
+    # sans référence décideuse parmi les lues : Pinnacle, puis le plus grand écart
+    pin = {**p, "reference": "Pinnacle", "ecart": 0.05, "cote_juste": 1.90}
+    poly = {**p, "reference": "Polymarket", "ecart": 0.07, "cote_juste": 1.87}
+    q = {**p, "reference": "Smarkets"}
+    for ordre in ([poly, pin], [pin, poly]):
+        assert flux(ordre, [q], {"strategie": {id(q)}}, NOW)["alertes"][0]["cote_juste"] == 1.90
+
+
+def test_regle_de_jeu_reverifiee_a_l_envoi_sur_le_prix_du_moment():
+    maintenant = NOW.replace(month=12, day=2)
+    def prise(**kw):
+        return pari(**{"detecte": (maintenant-timedelta(minutes=2)).isoformat(), "debut": (maintenant+timedelta(hours=2)).isoformat(),
+                       "reference": "Pinnacle", "pari": "Paris Basketball vainqueur", "bookmaker": "PMU", "ecart": 0.06, **kw})
+    p = prise()
+    assert flux([dict(p)], [p], {"strategie": {id(p)}}, maintenant)["alertes"]
+    # le pari a été décidé à 6 %, mais l'écart du moment est retombé à 3 % : plus d'alerte
+    assert not flux([{**p, "ecart": 0.03}], [p], {"strategie": {id(p)}}, maintenant)["alertes"]
+    # Betclic sous 10 %, Winamax d'une seule source, référence observée : pas d'alerte
+    for kw in ({"bookmaker": "Betclic"}, {"bookmaker": "Winamax"}):
+        q = prise(**kw)
+        assert not flux([dict(q)], [q], {"strategie": {id(q)}}, maintenant)["alertes"]
+    w = prise(bookmaker="Winamax")
+    deux = [dict(w), {**w, "reference": "Matchbook"}]
+    assert flux(deux, [w], {"strategie": {id(w)}}, maintenant)["alertes"]
+    assert not flux([dict(w), {**w, "reference": "Betfair"}], [w], {"strategie": {id(w)}}, maintenant)["alertes"]
 
 
 def test_charge_utile_champs_convenus_et_debut_en_utc():
@@ -312,8 +348,11 @@ def test_webhook_envoie_tous_les_bookmakers(monkeypatch):
 
 
 def test_alerte_porte_equipes_sport_et_lien():
-    p = prise_pin2(match_id="winamax|68932762", bookmaker="Winamax", lien="/paris-sportifs/match/68932762")
-    a = flux([dict(p)], [p], {PIN2: {id(p)}}, NOW)["alertes"][0]
+    # Winamax repris le 01/12/2026 et joué à 2 sources : alerte de décembre, vue par Pinnacle et Matchbook.
+    dec = NOW.replace(month=12, day=2)
+    p = prise_pin2(match_id="winamax|68932762", bookmaker="Winamax", lien="/paris-sportifs/match/68932762",
+                   detecte=(dec-timedelta(minutes=3)).isoformat(), debut=(dec+timedelta(hours=2)).isoformat())
+    a = flux([dict(p), {**p, "reference": "Matchbook"}], [p], {PIN2: {id(p)}}, dec)["alertes"][0]
     assert a["lien"] == "https://www.winamax.fr/paris-sportifs/match/68932762"
     assert a["domicile"] == p["domicile"] and a["exterieur"] == p["exterieur"] and a["sport"] == p["sport"]
 
@@ -428,7 +467,7 @@ def test_alerte_d_une_base_sans_effet_sur_la_convergence():
 
 def test_preparer_ajoute_les_bases_aux_alertes(tmp_path):
     from scripts.envoyer_notifications import preparer
-    p = selection(bookmaker="Winamax", id="x1")
+    p = selection(bookmaker="PMU", id="x1")
     (tmp_path / "paris.json").write_text(json.dumps([p]))
     (tmp_path / "opportunites_actuelles.json").write_text(json.dumps([{**p, "collecte_recue": p["detecte"]}]))
     alertes = preparer(tmp_path, NOW)["alertes"]

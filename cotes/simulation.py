@@ -145,8 +145,9 @@ def observe(p: dict, sources: int | None = None) -> bool:
 
 
 def compteur_sources(paris: list[dict]):
-    """Fonction pari -> nombre de références qui repèrent sa cote française parmi ``paris`` (1 au moins)."""
-    sources = sources_par_selection(paris)
+    """Fonction pari -> nombre de références jouées qui repèrent sa cote française parmi ``paris`` (1 au moins). Une
+    référence seulement observée (``REFERENCES_OBSERVEES``) ne compte pas : elle ne doit pas rendre un Winamax jouable."""
+    sources = sources_par_selection([p for p in paris if p.get("reference") not in REFERENCES_OBSERVEES])
     return lambda p: max(1, len(sources.get(cle_selection_unique(p)) or ()))
 
 

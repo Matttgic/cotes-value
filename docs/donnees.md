@@ -38,6 +38,7 @@ chaque jour terminé dans la release GitHub `references-AAAA-MM`. Pour une étud
 | `notifications_diagnostic.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyer_notifications.py | scripts/site_web.py | derniers cycles d'alertes |
 | `pushover_envoyes.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyer_notifications.py | scripts/envoyer_notifications.py, scripts/envoyes_secours.py | dédoublonnage des alertes Pushover |
 | `webhook_envoyes.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyer_notifications.py | scripts/envoyer_notifications.py, scripts/envoyes_secours.py | dédoublonnage des alertes webhook |
+| `pushover_choix.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyer_notifications.py | scripts/envoyer_notifications.py | dernier choix des stratégies Pushover lu sur le site (repli s'il ne répond pas) |
 | `pushover_recap.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyer_notifications.py | cotes/recap_jouables.py | dernier récapitulatif envoyé |
 | `bankroll.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyer_notifications.py | scripts/envoyer_notifications.py | bankroll automatique des alertes Pushover |
 | `recommandees.json` | chaud | json compact (separators=(',', ':')), UTF-8 | cotes/recommandations.py | scripts/site_web.py, cotes/strategie_recommandee.py | revue tous les 7 jours |
@@ -57,6 +58,7 @@ chaque jour terminé dans la release GitHub `references-AAAA-MM`. Pour une étud
 | `memoire/horizon_direct.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | scripts/cycle.py | scripts/cycle.py | réserves des lecteurs directs, props, historique des cotes |
 | `memoire/controle.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | scripts/cycle.py | scripts/cycle.py | contrôle de chaque cycle |
 | `memoire/smarkets_cache.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | scripts/cycle.py | scripts/cycle.py | Smarkets relu toutes les 15 min |
+| `memoire/unibet_refus.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | scripts/cycle.py | scripts/cycle.py | refus 403 de suite de l'accueil Unibet (pause entre deux essais) |
 | `memoire/pinnacle_secours_cache.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/pinnacle_secours.py | cotes/pinnacle_secours.py | réécrit à chaque passage |
 | `memoire/derive_sources.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/derive.py | cotes/derive.py | réécrit à chaque passage |
 | `memoire/historique_references.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/historiques.py | cotes/historiques.py | dernières cotes de référence écrites |

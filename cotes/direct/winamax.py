@@ -14,9 +14,11 @@ vient d'annoncer, est un échec : l'étape du cycle est alors notée en échec.
 from __future__ import annotations
 
 import json
+import os
 import random
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from cotes import inconnus
@@ -585,88 +587,165 @@ def _fusionner(sac: dict, doc: dict | None) -> None:
             sac[cle].update(val)
 
 
-def _detail_du(match_id, sac: dict) -> dict:
+def _detail_du(match_id, sac: dict, index: dict | None = None) -> dict:
+    """Paris, issues et cotes d'un match. ``index`` (``_index_par_match``) : évite de reparcourir tout le sport pour
+    chaque match (quadratique : jusqu'à 1 s pour 340 matchs de football, audit du 02/12/2026)."""
     mid = str(match_id)
-    bets = {cle: offre for cle, offre in sac["bets"].items()
-            if isinstance(offre, dict) and str(offre.get("matchId")) == mid}
-    besoin = {str(oid) for offre in bets.values() for oid in (offre.get("outcomes") or [])}
+    if index is not None:
+        bets = index.get(mid, {})
+    else:
+        bets = {cle: offre for cle, offre in sac["bets"].items()
+                if isinstance(offre, dict) and str(offre.get("matchId")) == mid}
+    besoin = [str(oid) for offre in bets.values() for oid in (offre.get("outcomes") or [])]
+    issues, cotes = sac["outcomes"], sac["odds"]
+    if index is not None:
+        par_cle = index.get("\0cles") or {}
+        return {"bets": bets,
+                "outcomes": {par_cle["o"].get(o, o): issues[par_cle["o"].get(o, o)] for o in besoin
+                             if par_cle["o"].get(o, o) in issues},
+                "odds": {par_cle["c"].get(o, o): cotes[par_cle["c"].get(o, o)] for o in besoin
+                         if par_cle["c"].get(o, o) in cotes}}
+    besoin_set = set(besoin)
     return {
         "bets": bets,
-        "outcomes": {k: v for k, v in sac["outcomes"].items() if str(k) in besoin},
-        "odds": {k: v for k, v in sac["odds"].items() if str(k) in besoin},
+        "outcomes": {k: v for k, v in issues.items() if str(k) in besoin_set},
+        "odds": {k: v for k, v in cotes.items() if str(k) in besoin_set},
     }
+
+
+def _index_par_match(sac: dict) -> dict:
+    """matchId (texte) -> {clé: pari}, plus les clés d'origine des issues et des cotes par identifiant texte."""
+    index: dict = {}
+    for cle, offre in sac["bets"].items():
+        if isinstance(offre, dict):
+            index.setdefault(str(offre.get("matchId")), {})[cle] = offre
+    index["\0cles"] = {"o": {str(k): k for k in sac["outcomes"]}, "c": {str(k): k for k in sac["odds"]}}
+    return index
+
+
+# Lecture sur plusieurs sockets en parallèle (audit du 02/12/2026) : un seul socket, des demandes espacées de 0,35 à
+# 0,6 s, faisaient 76 s par cycle sur le serveur, le plus long des lecteurs (le cycle attend le dernier). Deux sockets,
+# chacun au même rythme qu'avant, se partagent les sports par nombre de demandes. ``WINAMAX_SOCKETS=1`` : comme avant.
+SOCKETS_DEFAUT = 2
+
+
+def nombre_sockets() -> int:
+    try:
+        return max(1, min(3, int(os.environ.get("WINAMAX_SOCKETS", SOCKETS_DEFAUT))))
+    except ValueError:
+        return SOCKETS_DEFAUT
+
+
+def repartir(demandes: list[tuple[int, str]], n: int) -> list[list[tuple[int, str]]]:
+    """Sports répartis en ``n`` files de poids voisins (une demande principale plus ses filtres), ordre stable."""
+    poids = {d: 1 + len(FILTRES.get(d[1], ())) + len(FILTRES_JOUEURS.get(d[1], ())) for d in demandes}
+    files: list[list[tuple[int, str]]] = [[] for _ in range(max(1, n))]
+    charges = [0] * len(files)
+    for d in sorted(demandes, key=lambda d: -poids[d]):
+        i = charges.index(min(charges))
+        files[i].append(d)
+        charges[i] += poids[d]
+    rang = {d: i for i, d in enumerate(demandes)}
+    return [sorted(f, key=rang.get) for f in files if f]
+
+
+def _lire_file(client, file: list, maintenant: datetime, heures: float, echeance, moment: str):
+    """(lignes, matchs vus, routes relancées) d'une file de sports sur un socket."""
+    lignes: list[dict] = []
+    relances: list[str] = []
+    matchs = 0
+    file = list(file)
+    relus: set = set()
+    while file:
+        ident, sport = file.pop(0)
+        if echeance is not None and not echeance.ok():
+            _noter_budget(client)
+            break
+        route = f"sport:{ident}"
+        doc = client.demander(route)
+        if not isinstance(doc, dict):
+            # Échec passager de la demande principale (« sport:1 : réseau (CurlError 22) », 134 cycles du 25/10 au
+            # 2/11) : sans seconde chance, tout le football Winamax manquait au cycle. Une seule reprise, en fin
+            # de file, si le socket n'est pas hors service ; le budget reste vérifié avant chaque demande.
+            if ident not in relus and not getattr(client, "hors_service", False):
+                relus.add(ident)
+                file.append((ident, sport))
+            continue
+        if ident in relus:
+            _oublier_erreurs(client, route)
+            relances.append(route)
+        sac = {"bets": {}, "outcomes": {}, "odds": {}}
+        _fusionner(sac, doc)
+        for filtre in (*FILTRES.get(sport, ()), *FILTRES_JOUEURS.get(sport, ())):
+            if echeance is not None and not echeance.ok():
+                _noter_budget(client)
+                break
+            _fusionner(sac, client.demander(f"sport:{ident}", filtre))
+        bruts = [m for m in (doc.get("matches") or {}).values()
+                 if isinstance(m, dict) and _a_venir(m, maintenant, heures)]
+        bruts.sort(key=lambda m: m.get("matchStart") or 0)
+        matchs += len(bruts)
+        index = _index_par_match(sac)
+        for match in bruts:
+            ev = evenement_depuis(match, _detail_du(match.get("matchId"), sac, index), sport)
+            if ev:
+                lignes += _retenir(traduire(ev, "winamax", sport, moment))
+    return lignes, matchs, relances
 
 
 def collecter(sports: set[str] | None = None, heures: float = 36, transport=None,
               pause: tuple[float, float] = (0.35, 0.6),
-              maintenant: datetime | None = None, echeance=None) -> tuple[list[dict], dict]:
-    """Lignes déjà passées par ``pulsescore.traduire`` (bookmaker ``winamax``)."""
+              maintenant: datetime | None = None, echeance=None, sockets: int | None = None) -> tuple[list[dict], dict]:
+    """Lignes déjà passées par ``pulsescore.traduire`` (bookmaker ``winamax``). ``transport`` (essais) : un seul
+    client, une seule file ; sinon ``sockets`` sockets en parallèle (``nombre_sockets``)."""
     maintenant = maintenant or datetime.now(timezone.utc)
     if echeance is None:
         echeance = _echeance
-    propre = transport is None
-    client = transport or Socket(pause=pause)
-    if hasattr(client, "echeance"):
-        client.echeance = echeance
+    demandes = sports_demandes(sports)
+    if not demandes:
+        return [], {"ok": True, "erreurs": [], "requetes": 0, "matchs": 0}
     moment = maintenant.isoformat(timespec="seconds")
-    lignes: list[dict] = []
-    relances: list[str] = []
-    matchs = 0
+    files = [demandes] if transport is not None else repartir(demandes, sockets or nombre_sockets())
+    clients = [transport] if transport is not None else [Socket(pause=pause) for _ in files]
+    for client in clients:
+        if hasattr(client, "echeance"):
+            client.echeance = echeance
     try:
-        demandes = sports_demandes(sports)
-        if not demandes:
-            return [], {"ok": True, "erreurs": [], "requetes": 0, "matchs": 0}
-        file = list(demandes)
-        relus: set = set()
-        while file:
-            ident, sport = file.pop(0)
-            if echeance is not None and not echeance.ok():
-                _noter_budget(client)
-                break
-            route = f"sport:{ident}"
-            doc = client.demander(route)
-            if not isinstance(doc, dict):
-                # Échec passager de la demande principale (« sport:1 : réseau (CurlError 22) », 134 cycles du 25/10 au
-                # 2/11) : sans seconde chance, tout le football Winamax manquait au cycle. Une seule reprise, en fin
-                # de file, si le socket n'est pas hors service ; le budget reste vérifié avant chaque demande.
-                if ident not in relus and not getattr(client, "hors_service", False):
-                    relus.add(ident)
-                    file.append((ident, sport))
-                continue
-            if ident in relus:
-                _oublier_erreurs(client, route)
-                relances.append(route)
-            sac = {"bets": {}, "outcomes": {}, "odds": {}}
-            _fusionner(sac, doc)
-            for filtre in (*FILTRES.get(sport, ()), *FILTRES_JOUEURS.get(sport, ())):
-                if echeance is not None and not echeance.ok():
-                    _noter_budget(client)
-                    break
-                _fusionner(sac, client.demander(f"sport:{ident}", filtre))
-            bruts = [m for m in (doc.get("matches") or {}).values()
-                     if isinstance(m, dict) and _a_venir(m, maintenant, heures)]
-            bruts.sort(key=lambda m: m.get("matchStart") or 0)
-            matchs += len(bruts)
-            for match in bruts:
-                ev = evenement_depuis(match, _detail_du(match.get("matchId"), sac), sport)
-                if ev:
-                    lignes += _retenir(traduire(ev, "winamax", sport, moment))
+        if len(files) == 1:
+            resultats = [_lire_file(clients[0], files[0], maintenant, heures, echeance, moment)]
+        else:
+            with ThreadPoolExecutor(max_workers=len(files), thread_name_prefix="winamax") as pool:
+                resultats = list(pool.map(lambda cf: _lire_file(cf[0], cf[1], maintenant, heures, echeance, moment),
+                                          zip(clients, files)))
+        lignes = [l for r in resultats for l in r[0]]
+        matchs = sum(r[1] for r in resultats)
+        relances = [route for r in resultats for route in r[2]]
+        erreurs: list[str] = []
+        for client in clients:
+            for e in getattr(client, "erreurs", None) or []:
+                if e not in erreurs:
+                    erreurs.append(e)
         couverts = len({l.get("match_id") for l in lignes})
         if not lignes:
-            client._noter("lecture vide")
+            erreurs.append("lecture vide")
             ok = False
         elif matchs >= _MIN_POUR_SEUIL and couverts < _SEUIL_LECTURE * matchs:
-            client._noter("lecture incomplète")
+            erreurs.append("lecture incomplète")
             ok = False
         else:
             ok = True
-        meta = {"ok": ok, "erreurs": list(client.erreurs), "requetes": client.requetes, "matchs": matchs}
+        meta = {"ok": ok, "erreurs": erreurs[:30], "requetes": sum(getattr(c, "requetes", 0) or 0 for c in clients),
+                "matchs": matchs}
+        if len(files) > 1:
+            meta["sockets"] = len(files)
         if relances:
             meta["relances"] = relances
         return lignes, meta
     finally:
-        if propre and hasattr(client, "fermer"):
-            client.fermer()
+        if transport is None:
+            for client in clients:
+                if hasattr(client, "fermer"):
+                    client.fermer()
 
 
 # --------------------------------------------------------------------------- cotes boostées
