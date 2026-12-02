@@ -120,3 +120,17 @@ def test_double_chance_et_combine_betclic_regle_et_libelle():
     assert marches.inverser(p)["issue"] == "DRAW_AWAY/PLUS"
     assert comparaison.libelle_pari({"marche": "HANDICAP", "periode": "MATCH", "issue": "DOM", "ligne": -1.5,
                                      "domicile": "Lyon", "exterieur": "Nice"}).startswith("Lyon -1,5")
+
+
+def test_formats_betclic_releves_le_2_12():
+    fr = _betclic("Double chance & nombre de buts", [("Young Boys / FC Bâle & + de 2,5", 2.1), ("Young Boys / Nul & - de 2,5", 2.4),
+                                                    ("Nul / FC Bâle & + de 3,5", 4.0)], "football", "Young Boys", "FC Bâle")
+    # une ligne à une seule issue (3,5) n'est pas un marché : écartée
+    assert {(l["ligne"], l["issue"]) for l in fr} == {(2.5, "HOME_AWAY/PLUS"), (2.5, "HOME_DRAW/MOINS")}
+    fr = _betclic("Double chance & les deux équipes marquent", [("Young Boys / FC Bâle & Oui", 2.0), ("Young Boys / Nul & Non", 2.4)],
+                  "football", "Young Boys", "FC Bâle")
+    assert {l["issue"] for l in fr} == {"HOME_AWAY/YES", "HOME_DRAW/NO"}
+    fr = _betclic("Résultat & les 2 équipes marquent", [("Victoire de Dortmund et les 2 équipes marquent (t. rég)", 3.5),
+                                                       ("Match nul et les 2 équipes marquent (t. rég)", 4.4),
+                                                       ("J. Burkardt décisif (t. rég)", 2.0)], "football", "Dortmund", "Mainz")
+    assert {l["issue"] for l in fr} == {"DOM/YES", "NUL/YES"}

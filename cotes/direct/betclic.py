@@ -738,14 +738,17 @@ def _issue_combinee(nom: str, canon: str, domicile: str, exterieur: str) -> tupl
             if cote == "AWAY":
                 a, b = b, a
         return (f"{a}-{b}", None) if a != b and max(a, b) >= 2 else None
+    # « Victoire de Dortmund et les 2 équipes marquent (t. rég) » (relevé du 02/12/2026)
+    texte = re.sub(r"\s*\(t\.?\s*r[ée]g\.?\)\s*$", "", texte, flags=re.I)
+    texte = re.sub(r"^victoire (?:de |d['’])", "", texte, flags=re.I)
     fin = (_FIN_TOTAL if canon == "MATCH_RESULT_TOTAL" else _FIN_BTTS).search(texte)
     if not fin or fin.start() == 0:
         return None
     reste = texte[:fin.start()]
     while (lien := _LIAISON.search(reste)) and lien.start() < len(reste):
         reste = reste[:lien.start()]
-    if re.search(r"\s+ou\s+", reste):                     # « Lyon ou Nul », « Lyon ou Nice » : double chance
-        qui = _double_chance(reste.strip(), domicile, exterieur)
+    if re.search(r"\s+(?:ou|/)\s+", reste):              # « Lyon ou Nul », « Young Boys / FC Bâle » : double chance
+        qui = _double_chance(re.sub(r"\s+/\s+", " ou ", reste.strip()), domicile, exterieur)
     else:
         qui = _issue(reste.strip(), domicile, exterieur)
         qui = qui if qui in ("HOME", "AWAY", "DRAW") else None
