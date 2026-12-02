@@ -49,6 +49,7 @@ def test_premier_cycle_sans_fichier_comportement_actuel(monkeypatch, tmp_path):
     # aucun sport perdu : Winamax a attendu Pinnacle et lit tous les sports du cycle
     assert vu["winamax_apres_pinnacle"] is True and vu["pinnacle_a_vu_winamax"] is False
     assert vu["winamax_sports"] == {"football", "tennis"}
+    assert vu["unibet_apres_pinnacle"] is True and vu["unibet_sports"] == {"football", "tennis"}
     assert j["sports_francais"]["source"] == "références du cycle"
     doc = json.loads((reprise.parent / "sports_cycle.json").read_text())
     assert set(doc["vus"]) == {"football", "tennis"}
@@ -62,8 +63,8 @@ def test_cycle_suivant_francais_lances_sans_attendre_pinnacle(monkeypatch, tmp_p
     cycle.collecter_prematch("complet", NOW, j, None, reprise)
     assert vu["pinnacle_a_vu_winamax"] is True and vu["winamax_apres_pinnacle"] is False
     assert vu["winamax_sports"] == {"football"}
-    # Unibet garde la dépendance au radar Pinnacle : il part après, avec les sports du cycle
-    assert vu["unibet_apres_pinnacle"] is True and vu["unibet_sports"] == {"football", "basket"}
+    # Unibet (avec sa mémoire, le radar ne filtre rien) part lui aussi sans attendre, avec les sports précédents
+    assert vu["unibet_sports"] == {"football"} and vu["unibet_radar"] is None
     # le sport apparu est noté et lu chez les autres au cycle suivant
     assert j["sports_francais"]["source"] == "cycle précédent"
     assert j["sports_francais"]["nouveaux_au_cycle_suivant"] == ["basket"]
