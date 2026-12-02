@@ -423,3 +423,37 @@ def test_types_non_lus_des_autres_sports_releves():
     assert inconnus.vider() == {"betfair": {"basket | TOTAL_POINTS | Total Points": 1}}
     bf.marches_du_catalogue(cat, "football", AVANT, 36)                       # football : rien de relevé
     assert inconnus.vider() == {}
+
+
+def test_basket_handicaps_et_totaux_de_points_toutes_les_lignes():
+    from cotes import inconnus
+    assert bf.regle("HANDICAP", "basket") == ("HANDICAP", "MATCH", None)
+    assert bf.regle("COMBINED_TOTAL", "basket") == ("TOTAL", "MATCH", None)
+    assert bf.regle("HANDICAP", "hockey") is None                             # rien relevé : pas ajouté
+
+    def marche(id_, type_, nom, coureurs):
+        return {"marketId": id_, "state": {"status": "OPEN", "inplay": False},
+                "description": {"marketType": type_, "marketName": nom, "bettingType": "ASIAN_HANDICAP_DOUBLE_LINE",
+                                "marketTime": "2026-11-08T18:00:00.000Z"},
+                "runners": [{"handicap": h, "description": {"runnerName": n}, "state": {"status": "ACTIVE"},
+                             "exchange": {"availableToBack": [{"price": 1.9, "size": 10}],
+                                          "availableToLay": [{"price": 1.95, "size": 10}]}} for n, h in coureurs]}
+    doc = {"eventTypes": [{"eventNodes": [{"eventId": 9, "event": {"eventName": "Boston Celtics @ Miami Heat"},
+           "marketNodes": [
+               marche("1.1", "HANDICAP", "Handicap", [("Miami Heat", -4.5), ("Boston Celtics", 4.5),
+                                                      ("Miami Heat", -5.5), ("Boston Celtics", 5.5)]),
+               marche("1.2", "COMBINED_TOTAL", "Total Points", [("Over", 220.5), ("Under", 220.5),
+                                                                ("Over", 221.5), ("Under", 221.5)])]}]}]}
+    lignes = bf.lignes_brutes(doc, "basket", AVANT)
+    assert {(l["issue"], l["ligne"]) for l in lignes if l["marche"] == "HANDICAP"} == {
+        ("DOM", -4.5), ("EXT", -4.5), ("DOM", -5.5), ("EXT", -5.5)}               # ligne du domicile (Miami)
+    assert {(l["issue"], l["ligne"]) for l in lignes if l["marche"] == "TOTAL"} == {
+        ("PLUS", 220.5), ("MOINS", 220.5), ("PLUS", 221.5), ("MOINS", 221.5)}     # x.5 gardés hors football
+    assert {l["periode"] for l in lignes} == {"MATCH"}
+    # format inattendu (aucune ligne par issue) : rien d'inventé, relevé
+    inconnus.vider()
+    for r in doc["eventTypes"][0]["eventNodes"][0]["marketNodes"][1]["runners"]:
+        r["handicap"] = 0
+    lignes = bf.lignes_brutes(doc, "basket", AVANT)
+    assert not [l for l in lignes if l["marche"] == "TOTAL"]
+    assert inconnus.vider() == {"betfair": {"basket | COMBINED_TOTAL | sans ligne": 1}}

@@ -43,7 +43,7 @@ RECHERCHE = "https://scan-inbf.betfair.com/www/sports/navigation/facet/v1/search
 LECTURE = "https://ero.betfair.com/www/sports/exchange/readonly/v1"
 TYPES_PRIX = "MARKET_STATE,MARKET_DESCRIPTION,EVENT,RUNNER_DESCRIPTION,RUNNER_STATE,RUNNER_EXCHANGE_PRICES_BEST"
 # Ordre = priorité de lecture des prix. Basket, hockey et volley ajoutés le 02/12/2026 (2e, 3e et 4e sports des
-# paris pris, devant le tennis) : leur « Match Odds » seulement.
+# paris pris, devant le tennis) : leur « Match Odds », puis (basket) handicaps et totaux de points.
 SPORTS = {1: "football", 7522: "basket", 7524: "hockey", 998917: "volley", 2: "tennis"}
 AUTRES_SPORTS = ("basket", "hockey", "volley")
 MODES = ("off", "shadow", "direct")
@@ -90,6 +90,10 @@ _TOTAUX = (  # OVER_UNDER_25 -> 2.5 ; FIRST_HALF_GOALS_15 -> 1.5 en 1re mi-temps
 )
 # « Set Betting » (02/12/2026) : score exact en sets, issues « 2 - 0 », « 1 - 2 »… (domicile en premier)
 TENNIS = {"MATCH_ODDS": ("VAINQUEUR", "MATCH", None), "SET_BETTING": ("CORRECT_SCORE", "MATCH", None)}
+# Basket (02/12/2026, noms relevés dans le catalogue) : « Handicap » et « Total Points », prolongation comprise comme
+# chez Pinnacle ; une ligne par issue, lue dans le champ ``handicap`` (celle du domicile pour le handicap). Hockey et
+# volley : rien d'autre que « Match Odds » relevé, rien d'ajouté à l'aveugle.
+LIGNES_AUTRES = {"basket": {"HANDICAP": ("HANDICAP", "MATCH", None), "COMBINED_TOTAL": ("TOTAL", "MATCH", None)}}
 # Prix lus en premier, pour tous les matchs du catalogue : le résultat (association des matchs) et les marchés que
 # seules les bourses cotent (cotes/controle.py, MARCHES_BOURSES_SEULES). Le reste (totaux, handicaps, score exact…),
 # que Pinnacle cote aussi, suit pour les matchs les plus proches, avec les appels restants (02/12/2026 : 70 matchs
@@ -124,7 +128,9 @@ def regle(type_marche: str, sport: str):
     if sport in AUTRES_SPORTS:
         # vainqueur, prolongation comprise ; « Match Odds » à trois issues (nul) : 1N2 du temps réglementaire,
         # reconnu à l'issue « The Draw » dans lignes_brutes
-        return ("VAINQUEUR", "MATCH", None) if type_marche == "MATCH_ODDS" else None
+        if type_marche == "MATCH_ODDS":
+            return "VAINQUEUR", "MATCH", None
+        return LIGNES_AUTRES.get(sport, {}).get(type_marche)
     if type_marche in FOOTBALL:
         return FOOTBALL[type_marche]
     for motif, interne, periode in _TOTAUX:
@@ -412,7 +418,13 @@ def lignes_brutes(doc, sport: str, maintenant: datetime, heures: float = 36, lig
                         "debut": debut.isoformat(), "collecte": moment, "joueur": None,
                         "cle_marche": f"betfair|{m.get('marketId')}", "marche": interne, "periode": periode,
                         "libelle": d.get("marketName")}
-                asiatique = d.get("bettingType") == "ASIAN_HANDICAP_DOUBLE_LINE"
+                asiatique = d.get("bettingType") == "ASIAN_HANDICAP_DOUBLE_LINE" \
+                    or (sport in AUTRES_SPORTS and interne in ("HANDICAP", "TOTAL"))
+                if asiatique and sport in AUTRES_SPORTS \
+                        and not any(_nombre(r.get("handicap")) for r in m.get("runners") or []):
+                    # aucune ligne donnée par issue : format inattendu, relevé au lieu d'une ligne 0 inventée
+                    inconnus.noter("betfair", f"{sport} | {d.get('marketType')} | sans ligne")
+                    continue
                 for runner in m.get("runners") or []:
                     if (runner.get("state") or {}).get("status", "ACTIVE") != "ACTIVE":
                         continue
@@ -426,7 +438,9 @@ def lignes_brutes(doc, sport: str, maintenant: datetime, heures: float = 36, lig
                             continue
                         if interne == "HANDICAP":
                             ligne = h if issue == "DOM" else -h
-                        elif h % 1 == 0.5:     # 2.5, 3.5… : déjà lus dans OVER_UNDER_xx, pas de doublon
+                        elif sport == "football" and h % 1 == 0.5:   # 2.5, 3.5… : déjà lus dans OVER_UNDER_xx
+                            continue
+                        elif h <= 0:
                             continue
                         else:
                             ligne = h
