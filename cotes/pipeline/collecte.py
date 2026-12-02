@@ -670,8 +670,9 @@ def collecter(ctx: Contexte) -> None:
     pool_mb = ThreadPoolExecutor(max_workers=4, thread_name_prefix="bourses")
     futur_mb = pool_mb.submit(appliquer_matchbook, sports_mb, 12 if mode == "test" else HORIZON_H,
                               maintenant, journal)
-    # Betfair, même logique (sports fixes, aucune dépendance) ; éteint hors serveur
-    futur_bf = pool_mb.submit(appliquer_betfair, sports_mb, 12 if mode == "test" else HORIZON_H,
+    # Betfair, même logique (sports fixes, aucune dépendance) ; éteint hors serveur. Basket, hockey et volley en plus.
+    sports_bf = {"football"} if mode == "test" else set(betfair_direct.SPORTS.values())
+    futur_bf = pool_mb.submit(appliquer_betfair, sports_bf, 12 if mode == "test" else HORIZON_H,
                               maintenant, journal)
     # Cotes boostées et défis (lectures réseau sans lien avec les cotes) : lus pendant la collecte, l'analyse reprend
     # leur résultat ; avant, ils étaient lus en série au milieu de l'analyse (jusqu'à 25 s, audit du 02/12/2026).
