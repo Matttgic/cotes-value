@@ -75,9 +75,10 @@ SOURCES: tuple[Source, ...] = (
     _source("unibet_direct", "francais", 80, unibet, memoire="unibet", attend_radar=True, avec_maintenant=True,
             concurrence=3),
     _source("olybet", "francais", 40, olybet, mode=_appel(olybet, "mode"), sports_test=frozenset({"football"})),
-    # coupé par son budget à chaque cycle jusqu'au 2/11 (lecture tournante incomplète) ; lu en parallèle, et le cycle
-    # attend déjà Winamax (~60 s) et Unibet (~75 s après le départ) : 55 s ne rallongent pas la collecte
-    _source("netbet", "francais", 55, netbet, mode=_appel(netbet, "mode"), memoire="netbet",
+    # coupé par son budget à chaque cycle jusqu'au 2/11 (lecture tournante incomplète). Sa rotation remplit tout son
+    # budget : 55 s en faisaient le plancher de la collecte une fois Winamax lu sur deux sockets (02/12/2026). 40 s :
+    # moins de pages par cycle, mais des cycles plus courts, donc le même débit de pages par minute.
+    _source("netbet", "francais", 40, netbet, mode=_appel(netbet, "mode"), memoire="netbet",
             sports_test=frozenset({"football"})),
     # même plateforme swarm qu'OlyBet (cotes/direct/vbet.py) : mêmes réglages, lancé après NetBet
     _source("vbet", "francais", 40, vbet, mode=_appel(vbet, "mode"), sports_test=frozenset({"football"})),

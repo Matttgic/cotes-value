@@ -372,7 +372,8 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
         return bloc if isinstance(bloc, dict) else {}
 
     heures_directes = 12 if mode == "test" else HORIZON_H
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    # 12 places : 9 tâches partent d'emblée (Vbet attendait une place libre avec 8) ; chaque étape a déjà son propre fil.
+    with ThreadPoolExecutor(max_workers=12) as pool:
         journal["pinnacle_configuration"] = {"mode": "environnement" if os.environ.get("PINNACLE_API_KEY", "").strip()
                                                 else "guest_historique"}
 

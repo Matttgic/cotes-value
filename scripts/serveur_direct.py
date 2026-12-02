@@ -26,6 +26,7 @@ import signal
 import re
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -43,6 +44,9 @@ WORKFLOWS_ECRIVAINS = (".github/workflows/collecte.yml", ".github/workflows/regl
 ATTENTE_GITHUB_MAX_S = 900
 
 _arret = False
+_PUBLICATION = None                       # fil de publication de la boucle (publier synchrone : note le push réussi)
+BAIL_S = 14 * 60                          # GitHub tient le battement pour périmé à 15 min (scripts/serveur_actif.py)
+CYCLE_FRAIS_S = 15 * 60
 
 
 def journal(message: str) -> None:
@@ -260,8 +264,10 @@ def ecrire_battement(donnees: Path, maintenant: datetime, actif: bool = True, cy
 SUPPRESSIONS_MAX = 20
 
 
-def enregistrer(donnees: Path, message: str, essais: int = 3, delai_push: float = 300, ceder: bool = False) -> bool:
-    """Comme l'étape « Enregistrer les données » de collecte.yml : un commit, trois essais de push.
+def enregistrer(donnees: Path, message: str, essais: int = 3, delai_push: float = 300, ceder: bool = False,
+                pousser_aussi: bool = True) -> bool:
+    """Comme l'étape « Enregistrer les données » de collecte.yml : un commit, trois essais de push (``pousser_aussi`` :
+    faux, le commit seul ; le push part alors en fond, ``Publication``).
 
     Chaque étape est vérifiée (audit du 02/12/2026 : un verrou ou un disque plein faisait échouer le commit, le push
     répondait « à jour » et l'enregistrement passait pour réussi). Un commit qui supprimerait plus de
@@ -283,6 +289,11 @@ def enregistrer(donnees: Path, message: str, essais: int = 3, delai_push: float 
         return False
     if a_ecrire and not git("commit", "-qm", message, cwd=donnees):
         return False
+    return pousser(donnees, essais, delai_push, ceder) if pousser_aussi else True
+
+
+def pousser(donnees: Path, essais: int = 3, delai_push: float = 300, ceder: bool = False) -> bool:
+    """Push de « donnees » ; refusé, reprise des écritures faites ailleurs (``tirer``) puis nouvel essai."""
     for _ in range(essais):
         if git("push", "-q", "origin", "donnees", cwd=donnees, timeout=delai_push):
             return True
@@ -406,27 +417,109 @@ def un_cycle(donnees: Path, env: dict) -> bool:
     py = sys.executable
     reussi = executer([py, "-m", "cotes", "cycle", "--reglement", "non", "--sans-site", "--donnees", str(donnees),
               "--site", str(RACINE / "site"), "--reprise", env["REPRISE_CHEMIN"]], timeout=420, env=env)
-    executer([py, "-m", "cotes", "alertes", "--donnees", str(donnees),
-              "--flux", "notifications-rapides.json"], timeout=120, env=env)
+    if not _arret:
+        executer([py, "-m", "cotes", "alertes", "--donnees", str(donnees),
+                  "--flux", "notifications-rapides.json"], timeout=120, env=env)
     return reussi
 
 
-def publier(donnees: Path, env: dict, jeton: str, branche: str, cycles: int, vivant: bool = False) -> bool:
-    """``vivant`` : au moins un cycle réussi depuis le dernier enregistrement ; le signal de vie part alors après le push."""
-    py = sys.executable
-    executer([py, "-m", "cotes", "reglement", "--reglement", "auto", "--sans-site",
-              "--donnees", str(donnees), "--site", str(RACINE / "site")], timeout=1500, env=env)
-    ecrire_battement(donnees, datetime.now(timezone.utc), True, cycles)
-    if not enregistrer(donnees, f"Serveur {datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"):
-        journal("push de « donnees » en échec : nouvel essai au prochain enregistrement")
-        return False
-    # Jours terminés de references/ (mémoire de travail) en release, comme sur GitHub (cotes/depot/references.py).
-    executer([py, "-m", "cotes", "references", "--publier", "--donnees", str(donnees)], timeout=300,
+def suite_publication(donnees: Path, env: dict, jeton: str, branche: str, vivant: bool) -> None:
+    """Après un push réussi : jours terminés de references/ en release (comme sur GitHub, cotes/depot/references.py),
+    signal de vie si un cycle a réussi, publication du site."""
+    executer([sys.executable, "-m", "cotes", "references", "--publier", "--donnees", str(donnees)], timeout=300,
              env={**env, "GH_TOKEN": jeton, "DEPOT": DEPOT})
     if vivant:
         signaler_vie()
     declencher_site(jeton, branche)
+
+
+class Publication:
+    """Push et suite de la publication dans un fil, un seul à la fois : le cycle suivant part sans les attendre (6 à 8 s
+    toutes les ~6 min, audit du 02/12/2026). Ce fil ne réécrit jamais l'arbre de travail : un push refusé (écriture
+    faite ailleurs) est repris entre deux cycles par ``reprendre`` (rebase, puis nouvel essai)."""
+
+    def __init__(self, horloge=time.monotonic):
+        self.horloge = horloge
+        self.dernier_ok = horloge()
+        self.a_reprendre = False
+        self.fil: threading.Thread | None = None
+
+    def occupe(self) -> bool:
+        return self.fil is not None and self.fil.is_alive()
+
+    def attendre(self, delai: float | None = None) -> None:
+        if self.fil is not None:
+            self.fil.join(delai)
+
+    def reussi(self) -> None:
+        self.dernier_ok, self.a_reprendre = self.horloge(), False
+
+    def lancer(self, donnees: Path, env: dict, jeton: str, branche: str, vivant: bool) -> None:
+        self.attendre()
+
+        def tache():
+            try:
+                if git("push", "-q", "origin", "donnees", cwd=donnees, timeout=300):
+                    self.reussi()
+                    suite_publication(donnees, env, jeton, branche, vivant)
+                else:
+                    self.a_reprendre = True
+            except Exception as e:  # noqa: BLE001 - le fil ne doit jamais emporter la boucle
+                self.a_reprendre = True
+                journal(f"publication en fond : {type(e).__name__}")
+
+        self.fil = threading.Thread(target=tache, name="publication", daemon=True)
+        self.fil.start()
+
+    def reprendre(self, donnees: Path, env: dict, jeton: str, branche: str, vivant: bool, ceder: bool) -> bool:
+        """Entre deux cycles : push refusé en fond, rebase et nouvel essai (``pousser``)."""
+        if self.occupe() or not pousser(donnees, ceder=ceder):
+            return False
+        self.reussi()
+        suite_publication(donnees, env, jeton, branche, vivant)
+        return True
+
+
+def publier(donnees: Path, env: dict, jeton: str, branche: str, cycles: int, vivant: bool = False,
+            actif: bool = True, ceder: bool = False, fond: Publication | None = None) -> bool:
+    """``vivant`` : au moins un cycle réussi depuis le dernier enregistrement ; le signal de vie part alors après le push.
+    ``fond`` : commit ici, push et suite dans le fil de publication. ``actif`` : faux si aucun cycle n'a réussi depuis
+    ``CYCLE_FRAIS_S`` (GitHub reprend au lieu d'attendre un serveur qui tourne à vide)."""
+    py = sys.executable
+    if not _arret:                         # arrêt demandé : pas de règlement (jusqu'à 25 min) avant de rendre la main
+        executer([py, "-m", "cotes", "reglement", "--reglement", "auto", "--sans-site",
+                  "--donnees", str(donnees), "--site", str(RACINE / "site")], timeout=1500, env=env)
+    ecrire_battement(donnees, datetime.now(timezone.utc), actif, cycles)
+    message = f"Serveur {datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+    if fond is not None:
+        fond.attendre()
+        if not enregistrer(donnees, message, pousser_aussi=False):
+            journal("commit de « donnees » en échec : nouvel essai au prochain enregistrement")
+            return False
+        fond.lancer(donnees, env, jeton, branche, vivant)
+        return True
+    if not enregistrer(donnees, message, ceder=ceder):
+        journal("push de « donnees » en échec : nouvel essai au prochain enregistrement")
+        return False
+    if _PUBLICATION is not None:
+        _PUBLICATION.reussi()
+    suite_publication(donnees, env, jeton, branche, vivant)
     return True
+
+
+ALLEGER_S = 24 * 3600
+
+
+def alleger(donnees: Path) -> bool:
+    """Une fois par jour, tout étant poussé : la copie locale ne garde que le dernier commit (paris.json et le fichier
+    du jour, réécrits toutes les 5 min, laissaient 1 à 1,5 Go d'objets par jour ; audit du 02/12/2026)."""
+    if not git("fetch", "-q", "--depth", "1", "origin", "donnees", cwd=donnees, timeout=300):
+        return False
+    tete, distante = sortie_git("rev-parse", "HEAD", cwd=donnees), sortie_git("rev-parse", "FETCH_HEAD", cwd=donnees)
+    if not tete or tete != distante:       # quelque chose n'est pas encore poussé : on ne touche à rien
+        return False
+    git("reflog", "expire", "--expire=now", "--all", cwd=donnees)
+    return git("gc", "-q", "--prune=now", cwd=donnees, timeout=900)
 
 
 def _arreter(*_):
@@ -449,32 +542,61 @@ def main() -> int:
         return 1
     env = environnement(donnees)
     jour = rafraichir_extraction(donnees, datetime.now(timezone.utc), None)
-    tirer(donnees)
+    tirer(donnees, ceder=True)            # GitHub a tourné pendant l'arrêt : ses données font foi
     ecrire_battement(donnees, datetime.now(timezone.utc))
     enregistrer(donnees, "Serveur en direct : démarrage")         # GitHub cesse de relancer sa chaîne
-    debut_attente = time.monotonic()
-    while github_ecrit_encore(jeton) and time.monotonic() - debut_attente < ATTENTE_GITHUB_MAX_S and not _arret:
-        journal("cycle GitHub en cours : attente de sa fin")
-        time.sleep(20)
-    tirer(donnees)
+    attendre_github(jeton)
+    tirer(donnees, ceder=True)
     journal(f"démarrage : cycle toutes les {PERIODE_S:g} s, enregistrement toutes les {PUBLICATION_S:g} s")
-    cycles, reussis, derniere_publication, derniere_maj = 0, 0, time.monotonic(), time.monotonic()
+    global _PUBLICATION
+    pub = _PUBLICATION = Publication()
+    cycles, reussis = 0, 0
+    derniere_publication = derniere_maj = dernier_cycle_ok = time.monotonic()
+    dernier_allegement = time.monotonic()
+    suspendu = False
     flux = None
     while not _arret:
         t0 = time.monotonic()
         flux = flux_polymarket(flux)
         try:
             jour = rafraichir_extraction(donnees, datetime.now(timezone.utc), jour)
-            reussis += un_cycle(donnees, env)
-            cycles += 1
-            if time.monotonic() - derniere_publication >= PUBLICATION_S:
-                if publier(donnees, env, jeton, branche, cycles, vivant=reussis > 0):
-                    reussis = 0
-                derniere_publication = time.monotonic()
-            if time.monotonic() - derniere_maj >= MAJ_CODE_S:
+            bail = time.monotonic() - pub.dernier_ok > BAIL_S
+            if pub.a_reprendre and not pub.occupe() and pub.reprendre(donnees, env, jeton, branche, reussis > 0, bail):
+                reussis, bail = 0, False
+            if bail:
+                # Push en échec depuis 14 min : GitHub reprend à 15 min. Plus de cycle ni d'alerte (doublons, données
+                # divergentes) ; le serveur réessaie d'enregistrer, en cédant à GitHub s'il a écrit entre-temps.
+                if not suspendu:
+                    journal(f"push en échec depuis plus de {BAIL_S // 60:g} min : cycles suspendus, GitHub reprend")
+                    suspendu = True
+                if not pub.occupe() and publier(donnees, env, jeton, branche, cycles, actif=False, ceder=True):
+                    journal("push rétabli : attente de la fin des cycles GitHub, puis reprise")
+                    attendre_github(jeton)
+                    tirer(donnees, ceder=True)
+                    suspendu = False
+            else:
+                reussi = un_cycle(donnees, env)
+                reussis += reussi
+                cycles += 1
+                if reussi:
+                    dernier_cycle_ok = time.monotonic()
+                if _arret:
+                    break
+                if time.monotonic() - derniere_publication >= PUBLICATION_S:
+                    actif = time.monotonic() - dernier_cycle_ok < CYCLE_FRAIS_S
+                    if publier(donnees, env, jeton, branche, cycles, vivant=reussis > 0, actif=actif, fond=pub):
+                        reussis = 0
+                    derniere_publication = time.monotonic()
+            if (time.monotonic() - dernier_allegement >= ALLEGER_S and not pub.occupe() and not pub.a_reprendre
+                    and not _arret):
+                dernier_allegement = time.monotonic()
+                if alleger(donnees):
+                    journal("« donnees » allégé : seul le dernier commit est gardé en local")
+            if time.monotonic() - derniere_maj >= MAJ_CODE_S and not _arret:
                 derniere_maj = time.monotonic()
                 if code_a_change():
                     journal("nouveau code : enregistrement puis redémarrage")
+                    pub.attendre(120)
                     publier(donnees, env, jeton, branche, cycles)
                     if flux is not None:
                         flux.terminate()
@@ -488,10 +610,19 @@ def main() -> int:
     if flux is not None:
         flux.terminate()
     journal("arrêt demandé : la main est rendue à GitHub")
+    pub.attendre(60)
     ecrire_battement(donnees, datetime.now(timezone.utc), actif=False, cycles=cycles)
-    enregistrer(donnees, "Serveur en direct : arrêt")
+    # un seul essai court : systemd tue le service au bout de 300 s (un SIGKILL en plein commit laisse un verrou)
+    enregistrer(donnees, "Serveur en direct : arrêt", essais=1, delai_push=90)
     return 0
 
+
+def attendre_github(jeton: str) -> None:
+    """Attend la fin d'un cycle ou d'un règlement GitHub en cours (au plus ``ATTENTE_GITHUB_MAX_S``)."""
+    debut = time.monotonic()
+    while github_ecrit_encore(jeton) and time.monotonic() - debut < ATTENTE_GITHUB_MAX_S and not _arret:
+        journal("cycle GitHub en cours : attente de sa fin")
+        time.sleep(20)
 
 if __name__ == "__main__":
     raise SystemExit(main())

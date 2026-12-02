@@ -587,16 +587,40 @@ def _fusionner(sac: dict, doc: dict | None) -> None:
             sac[cle].update(val)
 
 
-def _detail_du(match_id, sac: dict) -> dict:
+def _detail_du(match_id, sac: dict, index: dict | None = None) -> dict:
+    """Paris, issues et cotes d'un match. ``index`` (``_index_par_match``) : évite de reparcourir tout le sport pour
+    chaque match (quadratique : jusqu'à 1 s pour 340 matchs de football, audit du 02/12/2026)."""
     mid = str(match_id)
-    bets = {cle: offre for cle, offre in sac["bets"].items()
-            if isinstance(offre, dict) and str(offre.get("matchId")) == mid}
-    besoin = {str(oid) for offre in bets.values() for oid in (offre.get("outcomes") or [])}
+    if index is not None:
+        bets = index.get(mid, {})
+    else:
+        bets = {cle: offre for cle, offre in sac["bets"].items()
+                if isinstance(offre, dict) and str(offre.get("matchId")) == mid}
+    besoin = [str(oid) for offre in bets.values() for oid in (offre.get("outcomes") or [])]
+    issues, cotes = sac["outcomes"], sac["odds"]
+    if index is not None:
+        par_cle = index.get("\0cles") or {}
+        return {"bets": bets,
+                "outcomes": {par_cle["o"].get(o, o): issues[par_cle["o"].get(o, o)] for o in besoin
+                             if par_cle["o"].get(o, o) in issues},
+                "odds": {par_cle["c"].get(o, o): cotes[par_cle["c"].get(o, o)] for o in besoin
+                         if par_cle["c"].get(o, o) in cotes}}
+    besoin_set = set(besoin)
     return {
         "bets": bets,
-        "outcomes": {k: v for k, v in sac["outcomes"].items() if str(k) in besoin},
-        "odds": {k: v for k, v in sac["odds"].items() if str(k) in besoin},
+        "outcomes": {k: v for k, v in issues.items() if str(k) in besoin_set},
+        "odds": {k: v for k, v in cotes.items() if str(k) in besoin_set},
     }
+
+
+def _index_par_match(sac: dict) -> dict:
+    """matchId (texte) -> {clé: pari}, plus les clés d'origine des issues et des cotes par identifiant texte."""
+    index: dict = {}
+    for cle, offre in sac["bets"].items():
+        if isinstance(offre, dict):
+            index.setdefault(str(offre.get("matchId")), {})[cle] = offre
+    index["\0cles"] = {"o": {str(k): k for k in sac["outcomes"]}, "c": {str(k): k for k in sac["odds"]}}
+    return index
 
 
 # Lecture sur plusieurs sockets en parallèle (audit du 02/12/2026) : un seul socket, des demandes espacées de 0,35 à
@@ -661,8 +685,9 @@ def _lire_file(client, file: list, maintenant: datetime, heures: float, echeance
                  if isinstance(m, dict) and _a_venir(m, maintenant, heures)]
         bruts.sort(key=lambda m: m.get("matchStart") or 0)
         matchs += len(bruts)
+        index = _index_par_match(sac)
         for match in bruts:
-            ev = evenement_depuis(match, _detail_du(match.get("matchId"), sac), sport)
+            ev = evenement_depuis(match, _detail_du(match.get("matchId"), sac, index), sport)
             if ev:
                 lignes += _retenir(traduire(ev, "winamax", sport, moment))
     return lignes, matchs, relances

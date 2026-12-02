@@ -259,3 +259,36 @@ def test_pari_repere_par_plusieurs_sources_mise_multipliee_trois_au_plus():
     assert "Repéré par 2 sources : Pinnacle, Polymarket" in m and "(2 × 9 €)" in m
     cinq = {"alertes": [alerte(strategies=("eden",), labels=["Eden"], sources=list("ABCDE"))]}
     assert E.alertes_pushover(cinq, [], {}, {"eden"}, NOW)[0]["mises"] == 3
+
+
+def test_site_injoignable_dernier_choix_connu_de_moins_de_7_jours(tmp_path, monkeypatch):
+    t = datetime(2026, 12, 2, 10, tzinfo=timezone.utc)
+    secrets = {"PUSHOVER_APP_TOKEN": "t", "PUSHOVER_USER_KEY": "u"}
+    monkeypatch.setattr(E, "strategies_du_site", lambda env=None, ouvrir=None: ["eden"])
+    assert E.choix_pushover(secrets, donnees=tmp_path, maintenant=t) == ({"eden"}, [], "site")
+    monkeypatch.setattr(E, "strategies_du_site", lambda env=None, ouvrir=None: None)
+    assert E.choix_pushover(secrets, donnees=tmp_path, maintenant=t + timedelta(days=1)) == (
+        {"eden"}, [], "dernier choix connu")
+    assert E.choix_pushover(secrets, donnees=tmp_path, maintenant=t + timedelta(days=8))[2] == "site indisponible"
+    assert E.choix_pushover(secrets, maintenant=t)[2] == "site indisponible"            # sans dossier : comme avant
+
+
+def test_envoi_memorise_un_par_un_et_memoire_illisible_sans_rafale(tmp_path, monkeypatch):
+    (tmp_path / "paris.json").write_text("[]")
+    vus = []
+
+    def poster(al, env=None, ouvrir=None, horloge=None, apres_envoi=None):
+        for a in al:
+            apres_envoi(a["id"])
+            vus.append(json.loads((tmp_path / E.PUSHOVER_ENVOYES).read_text()))
+        return {"envoyees": [a["id"] for a in al], "echecs": 0, "erreurs": [], "actif": True}
+
+    monkeypatch.setattr(E, "poster_pushover", poster)
+    flux = {"alertes": [alerte(strategies=["eden"]), alerte("2" * 64, ["eden"])]}
+    assert E.pushover(tmp_path, flux, ENV)["envoyees"] == 2
+    assert "a" * 64 in vus[0] and "2" * 64 in vus[1]          # écrit après chaque envoi, pas seulement à la fin
+    (tmp_path / E.PUSHOVER_ENVOYES).write_text("{illisible")
+    vus.clear()
+    bilan = E.pushover(tmp_path, {"alertes": [alerte("3" * 64, ["eden"])]}, ENV)
+    assert bilan["envoyees"] == 0 and vus == [] and "illisible" in " ".join(bilan["erreurs"])
+    assert json.loads((tmp_path / E.PUSHOVER_ENVOYES).read_text())["3" * 64] == ""

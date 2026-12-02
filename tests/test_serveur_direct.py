@@ -262,3 +262,84 @@ def test_le_serveur_appelle_le_point_d_entree(monkeypatch, tmp_path):
     SD.publier(tmp_path, {}, "jeton", "branche", 0)
     assert [c[1:4] for c in commandes] == [["-m", "cotes", "cycle"], ["-m", "cotes", "alertes"],
                                           ["-m", "cotes", "reglement"]]
+
+
+# --- Solidité (audit du 02/12/2026) -------------------------------------------------------------------------------
+
+def test_commit_en_echec_n_est_pas_un_enregistrement_reussi_et_le_verrou_est_retire_au_demarrage(tmp_path):
+    nu, d = _depot(tmp_path)
+    (d / "paris.json").write_text("[9]")
+    (d / ".git" / "index.lock").write_text("")            # arrêt brutal pendant un commit
+    assert SD.enregistrer(d, "test") is False
+    assert _git("--git-dir", str(nu), "show", "donnees:paris.json") == "[1]"
+    assert SD.preparer(d, "jeton-inutile") and not (d / ".git" / "index.lock").exists()
+    assert SD.enregistrer(d, "test") is True
+    assert _git("--git-dir", str(nu), "show", "donnees:paris.json") == "[9]"
+
+
+def test_commit_qui_viderait_la_branche_refuse(tmp_path, monkeypatch):
+    nu, d = _depot(tmp_path)
+    monkeypatch.setattr(SD, "SUPPRESSIONS_MAX", 1)
+    for f in ("paris.json", "cotes/2026-11-03.jsonl.gz"):
+        (d / f).unlink()
+    assert SD.enregistrer(d, "vide") is False
+    assert _git("--git-dir", str(nu), "show", "donnees:paris.json") == "[1]"
+
+
+def test_clone_incomplet_reconnu():
+    import pathlib
+    assert not SD.clone_complet(pathlib.Path("/nexiste/pas"))
+
+
+def test_alertes_envoyees_par_github_gardees_apres_une_reprise_ou_le_serveur_gagne(tmp_path):
+    nu, d = _depot(tmp_path)
+    autre = tmp_path / "autre"
+    _git("clone", "-q", "--branch", "donnees", f"file://{nu}", str(autre))
+    (autre / "pushover_envoyes.json").write_text(json.dumps({"a": "2026-11-03T10:00:00+00:00"}))
+    _git("add", "-A", cwd=autre)
+    _git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "github", cwd=autre)
+    _git("push", "-q", "origin", "donnees", cwd=autre)
+    (d / "pushover_envoyes.json").write_text(json.dumps({"b": "2026-11-03T10:01:00+00:00"}))
+    assert SD.enregistrer(d, "serveur")
+    assert set(json.loads((d / "pushover_envoyes.json").read_text())) == {"a", "b"}
+
+
+def test_github_a_repris_pendant_la_coupure_ses_donnees_font_foi(tmp_path):
+    nu, d = _depot(tmp_path)
+    (d / "paris.json").write_text("[serveur]")
+    _git("add", "-A", cwd=d)
+    _git("-c", "user.name=s", "-c", "user.email=s@s", "commit", "-qm", "serveur", cwd=d)
+    autre = tmp_path / "autre"
+    _git("clone", "-q", "--branch", "donnees", f"file://{nu}", str(autre))
+    (autre / "paris.json").write_text("[github]")
+    _git("add", "-A", cwd=autre)
+    _git("-c", "user.name=github-actions[bot]", "-c", "user.email=g@g", "commit", "-qm", "cycle", cwd=autre)
+    _git("push", "-q", "origin", "donnees", cwd=autre)
+    assert SD.tirer(d, ceder=True)
+    assert (d / "paris.json").read_text() == "[github]"
+    assert _git("show", "secours-serveur:paris.json", cwd=d) == "[serveur]"      # rien n'est perdu
+
+
+def test_publication_en_fond_push_refuse_repris_entre_deux_cycles(tmp_path, monkeypatch):
+    appels = []
+    monkeypatch.setattr(SD, "git", lambda *a, **k: appels.append(a) or False)
+    monkeypatch.setattr(SD, "suite_publication", lambda *a, **k: appels.append("suite"))
+    pub = SD.Publication(horloge=lambda: 100.0)
+    pub.lancer(tmp_path, {}, "j", "b", True)
+    pub.attendre(5)
+    assert pub.a_reprendre and "suite" not in appels
+    monkeypatch.setattr(SD, "pousser", lambda *a, **k: True)
+    assert pub.reprendre(tmp_path, {}, "j", "b", True, ceder=False)
+    assert not pub.a_reprendre and appels[-1] == "suite"
+
+
+def test_alleger_garde_le_dernier_commit_seulement_quand_tout_est_pousse(tmp_path):
+    nu, d = _depot(tmp_path)
+    (d / "paris.json").write_text("[2]")
+    _git("add", "-A", cwd=d)
+    _git("-c", "user.name=s", "-c", "user.email=s@s", "commit", "-qm", "local", cwd=d)
+    assert SD.alleger(d) is False                          # commit pas encore poussé : rien n'est touché
+    assert SD.enregistrer(d, "pousse")
+    assert SD.alleger(d) is True
+    assert (d / "paris.json").read_text() == "[2]"
+    assert _git("rev-list", "--count", "HEAD", cwd=d).strip() == "1"
