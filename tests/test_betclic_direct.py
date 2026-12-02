@@ -229,10 +229,11 @@ def test_classement_des_marches_par_periode():
     assert c("1ère mi-temps - Vainqueur", "A", "B") == "MATCH_RESULT"
     assert c("Résultat du match (remboursé si match nul)", "A", "B") == "DRAW_NO_BET"
     assert c("Nombre de sets", "A", "B") == "TOTAL_SETS"
+    assert c("Nombre total de sets", "A", "B") == "TOTAL_SETS"         # Polymarket le cote au tennis (02/12/2026)
     assert c("2ème période - Vainqueur avec handicap", "A", "B") == "ECART"
     for exclu in ("Nombre total de tirs", "Mi-temps avec le plus de buts", "Nombre total de points - Intervalle",
                   "1ère mi-temps (seule) - Cage inviolée pour A",
-                  "Vainqueur du 1er set / Vainqueur du match", "Nombre total de sets"):
+                  "Vainqueur du 1er set / Vainqueur du match"):
         assert c(exclu, "A", "B") is None, exclu
     libelle = betclic.marches_pulse({"nom": "1er QT - Nombre total de points", "selections": [
         {"nom": "+ de 41,5", "cote": 1.7}, {"nom": "- de 41,5", "cote": 1.7}]}, "A", "B")[0]["rawName"]
