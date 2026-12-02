@@ -657,12 +657,24 @@ def collecter(ctx: Contexte) -> None:
     # Matchbook ne dépend d'aucune autre source (sports fixes) : lu dès le départ, en parallèle de la collecte,
     # au lieu d'attendre Pinnacle, les bookmakers français puis Smarkets. Son résultat n'est lu qu'au même endroit.
     sports_mb = {"football"} if mode == "test" else {"football", "tennis"}
-    pool_mb = ThreadPoolExecutor(max_workers=2, thread_name_prefix="bourses")
+    pool_mb = ThreadPoolExecutor(max_workers=4, thread_name_prefix="bourses")
     futur_mb = pool_mb.submit(appliquer_matchbook, sports_mb, 12 if mode == "test" else HORIZON_H,
                               maintenant, journal)
     # Betfair, même logique (sports fixes, aucune dépendance) ; éteint hors serveur
     futur_bf = pool_mb.submit(appliquer_betfair, sports_mb, 12 if mode == "test" else HORIZON_H,
                               maintenant, journal)
+    # Cotes boostées et défis (lectures réseau sans lien avec les cotes) : lus pendant la collecte, l'analyse reprend
+    # leur résultat ; avant, ils étaient lus en série au milieu de l'analyse (jusqu'à 25 s, audit du 02/12/2026).
+    if mode == "complet":
+        try:
+            if os.environ.get("SOURCE_BOOSTS", "direct").strip().lower() != "off":
+                from cotes.direct import boosts_sites
+                ctx.boosts_lus = pool_mb.submit(boosts_sites.lire_tous, maintenant)
+            from cotes import defis
+            if defis.a_relire(lire_json(donnees / "defis.json", {}), maintenant):
+                ctx.defis_lus = pool_mb.submit(defis.lire_tous, maintenant)
+        except Exception as e:  # noqa: BLE001 - l'analyse relira elle-même, comme avant
+            echecs.noter(journal, "lectures_anticipees", e, maintenant)
     pool_mb.shutdown(wait=False)
     inconnus.vider()
     pin, poly, francais = collecter_prematch(mode, maintenant, journal, donnees, ctx.reprise)

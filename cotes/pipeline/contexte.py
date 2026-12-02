@@ -22,6 +22,8 @@ class Contexte:
     betfair: list = field(default_factory=list)
     references: dict = field(default_factory=dict)       # nom de la référence -> ses lignes (mêmes objets)
     hors_consensus: frozenset = frozenset()
+    boosts_lus: object = None                  # lecture des boosts lancée pendant la collecte (Future), ou None
+    defis_lus: object = None                   # relecture des défis lancée pendant la collecte (Future), ou None
     # analyse
     index: dict = field(default_factory=dict)             # association : référence -> match français -> lignes
     etat_controle: dict = field(default_factory=dict)
