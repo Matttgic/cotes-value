@@ -467,3 +467,11 @@ def test_ecart_de_points_nfl_et_rugby_est_un_handicap():
         traduits = betclic.marches_pulse(marche, "A", "B", sport)
         assert [m["canonicalMarket"] for m in traduits] == ["ASIAN_HANDICAP"]
         assert [s["line"] for s in traduits[0]["selections"]] == [-3.5, 3.5]
+
+
+def test_double_chance_combinee_avec_initiale_abregee():
+    from cotes.direct import betclic as b
+    assert b._issue_combinee("B. Leverkusen / RB Leipzig & + de 2,5", "MATCH_RESULT_TOTAL", "Bayer Leverkusen",
+                             "RB Leipzig") == ("HOME_AWAY/OVER", 2.5)
+    assert b._issue("B. Dortmund", "Bayer Leverkusen", "Borussia Dortmund") == "AWAY"
+    assert b._issue("B. Munich", "Bayer Leverkusen", "Borussia Dortmund") is None

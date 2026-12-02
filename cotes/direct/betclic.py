@@ -524,7 +524,15 @@ def _equipe_proche(bas: str, equipe: str) -> bool:
     if bas == equipe:
         return True
     court, long_ = sorted((bas, equipe), key=len)
-    return len(court) >= 4 and f" {court} " in f" {long_} "
+    if len(court) >= 4 and f" {court} " in f" {long_} ":
+        return True
+    # initiale abrégée : « B. Leverkusen » / « Bayer Leverkusen » (relevé du 02/12/2026)
+    mots = bas.split()
+    if any(len(m) == 2 and m.endswith(".") for m in mots) and any(len(m) >= 4 for m in mots):
+        motif = " ".join(re.escape(m[0]) + r"\w*\.?" if len(m) == 2 and m.endswith(".") else re.escape(m)
+                         for m in mots)
+        return re.search(rf"(?:^| ){motif}(?: |$)", equipe) is not None
+    return False
 
 
 def _issue(nom: str, domicile: str, exterieur: str) -> str | None:
