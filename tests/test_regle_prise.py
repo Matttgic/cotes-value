@@ -84,3 +84,13 @@ def test_placer_reprend_winamax_apres_le_1_12():
          "debut": "2026-12-02T18:00:00+00:00", "match_id": "winamax|1", "domicile": "A", "exterieur": "B",
          "periode": "MATCH", "ligne": None, "issue": "1", "pari": "A", "cote_juste": 2.2 / 1.05, "ecart": 0.05}
     assert [p["bookmaker"] for p in placer([o], [], maintenant)] == ["Winamax"]
+
+
+def test_betfair_reference_observee_apres_le_30_11():
+    from cotes.simulation import motif_hors_jeu, observe
+    apres = {**BASE, "detecte": "2026-12-02T10:00:00+00:00", "debut": "2026-12-02T18:00:00+00:00", "ecart": 0.05}
+    assert motif_hors_jeu({**apres, "reference": "Betfair"}) == "référence Betfair (observé)"
+    assert observe({**apres, "reference": "Betfair"}) and motif_hors_jeu(apres) is None
+    octobre = {**BASE, "reference": "Betfair", "detecte": "2026-10-10T10:00:00+00:00",
+               "debut": "2026-10-10T18:00:00+00:00"}
+    assert motif_hors_jeu(octobre) is None                                   # anciens paris Betfair : inchangés
