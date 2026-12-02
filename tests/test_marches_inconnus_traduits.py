@@ -34,3 +34,29 @@ def test_netbet_vainqueur_et_set():
     ev = {"eventId": "1", "home": "Jones", "away": "Aspinall", "startTime": "2026-11-14T18:00:00Z", "markets": [m]}
     assert {(l["marche"], l["periode"]) for l in traduire(ev, "netbet", "mma", "2026-11-13T00:00:00Z")} == {
         ("VAINQUEUR", "MATCH")}
+
+
+def _betclic(nom, sels, sport="tennis", dom="Sinner", ext="Alcaraz"):
+    ms = betclic.marches_pulse({"nom": nom, "selections": [{"nom": n, "cote": c} for n, c in sels]}, dom, ext, sport)
+    ev = {"eventId": "1", "home": dom, "away": ext, "startTime": "2026-12-03T18:00:00Z", "markets": ms}
+    return sorted((l["marche"], l["periode"], l["ligne"], l["issue"], l["cote"])
+                  for l in traduire(ev, "betclic", sport, "2026-12-02T00:00:00Z"))
+
+
+def test_betclic_marches_cotes_par_polymarket_ou_betfair():
+    # Relevé du 02/12/2026 : sans équivalent chez Pinnacle, mais cotés par Polymarket (total de sets au tennis) ou
+    # Betfair (mi-temps / fin de match).
+    sets = [("SETS_TOTAL", "MATCH", 2.5, "MOINS", 1.7), ("SETS_TOTAL", "MATCH", 2.5, "PLUS", 2.1)]
+    assert _betclic("Nombre total de sets", [("Plus de 2,5", 2.1), ("Moins de 2,5", 1.7)]) == sets
+    assert _betclic("Nombre exact de sets", [("2 sets", 1.7), ("3 sets", 2.1)]) == sets
+    assert _betclic("Nombre total de sets", [("2 sets", 1.7), ("3 sets", 2.1)]) == sets
+    assert _betclic("3ème Set (Oui/Non)", [("Oui", 2.1), ("Non", 1.7)]) == sets
+    assert _betclic("Nombre exact de sets", [("3", 2.6), ("4", 3.1), ("5", 3.5)]) == []     # meilleur des 5
+    assert _betclic("4ème Set (Oui/Non)", [("Oui", 2.4), ("Non", 1.5)], "volley") == [
+        ("SETS_TOTAL", "MATCH", 3.5, "MOINS", 1.5), ("SETS_TOTAL", "MATCH", 3.5, "PLUS", 2.4)]
+    assert _betclic("Mi-temps / Fin de match", [("Lyon / Lyon", 2.5), ("Lyon / Nul", 15.0), ("Nul / Nice", 9.0)],
+                    "football", "Lyon", "Nice") == [
+        ("HALF_TIME_FULL_TIME", "MATCH", None, "DOM/DOM", 2.5), ("HALF_TIME_FULL_TIME", "MATCH", None, "DOM/NUL", 15.0),
+        ("HALF_TIME_FULL_TIME", "MATCH", None, "NUL/EXT", 9.0)]
+    assert betclic._classe("Mi-temps / Fin match", "Lyon", "Nice") == "HALF_TIME_FULL_TIME"
+    assert betclic._classe("1ère mi-temps - Mi-temps / Fin de match", "Lyon", "Nice") is None

@@ -450,6 +450,16 @@ def _classe(nom: str, domicile: str, exterieur: str) -> str | None:
     # « L'équipe possède 2 buts d'avance ou gagne » : gagné si l'équipe gagne, ou si elle mène un jour de 2.
     if re.match(r"l['’]équipe possède \d+ (?:buts?|points?) d['’]avance ou gagne\b", bas) and not m:
         return "AVANCE_OU_GAGNE"
+    # Marchés cotés par Polymarket ou Betfair, pas par Pinnacle (02/12/2026) : mi-temps / fin de match (Betfair),
+    # nombre de sets, nombre exact de sets et « Nème set (Oui/Non) » (total de sets, Polymarket au tennis).
+    if re.match(r"mi-temps\s*/\s*fin (?:de )?match\s*$", bas) and not m:
+        return "HALF_TIME_FULL_TIME"
+    if re.match(r"nombre exact de sets\s*$", bas) and not m:
+        return "SETS_EXACTS"
+    if re.match(r"nombre total de sets\s*$", bas) and not m:
+        return "TOTAL_SETS"
+    if re.match(r"[2-5]\s*(?:e|è|ème|eme)\s+set\s*\(oui\s*/\s*non\)\s*$", bas) and not m:
+        return "SET_JOUE"
     # « prolong. & pen. inclus » n'est pas une combinaison de marchés.
     sans_abrege = re.sub(r"prolong\w*\.?\s*&\s*pen\w*\.?", "prolongations", bas)
     # « (prolongations et penaltys inclus) » : règle du marché, pas un marché de tirs au but.
@@ -621,6 +631,8 @@ def marches_pulse(marche: dict, domicile: str, exterieur: str, sport: str | None
         return []
     if canon == "ECART":
         return _marches_handicap(marche, domicile, exterieur, sport)
+    if canon in ("SETS_EXACTS", "SET_JOUE"):
+        return _marches_sets(marche, canon)
     selections = []
     for offre in marche.get("selections") or []:
         nom = str(offre.get("nom") or "")
@@ -640,6 +652,9 @@ def marches_pulse(marche: dict, domicile: str, exterieur: str, sport: str | None
             issue, ligne = _issue(nom, domicile, exterieur), None
             if issue not in ("YES", "NO"):
                 issue = None
+        elif canon == "HALF_TIME_FULL_TIME":
+            # « Lyon / Nul » : traduire lit les deux moitiés dans le nom de l'issue
+            issue, ligne = ("HTFT" if "/" in nom else None), None
         else:
             issue, ligne = _issue(nom, domicile, exterieur), None
         if not issue or (canon in TOTAUX and ligne is None):
@@ -652,10 +667,39 @@ def marches_pulse(marche: dict, domicile: str, exterieur: str, sport: str | None
         groupes = [(f"{marche.get('nom')}|{ligne:g}", sels) for ligne, sels in par_ligne.items()]
     else:
         groupes = [(marche.get("nom"), selections)]
+    if canon == "TOTAL_SETS" and not selections:
+        return _marches_sets(marche, "SETS_EXACTS")      # issues « 2 sets » / « 3 sets » : nombre exact
     libelle = _libelle_pulse(marche.get("nom") or "")
     return [{"marketId": ident, "canonicalMarket": canon, "rawName": libelle,
              "period": "FULL_TIME", "selections": sels}
             for ident, sels in groupes if len(sels) >= 2]
+
+
+def _marches_sets(marche: dict, canon: str) -> list[dict]:
+    """Total de sets déduit de deux marchés Betclic, au même format que « Nombre total de sets ».
+
+    « Nème set (Oui/Non) » : le Nème set est joué si le match a plus de N−0,5 sets (Oui = plus, Non = moins).
+    « Nombre exact de sets » à deux issues consécutives (« 2 sets », « 3 sets » au meilleur des 3) : moins / plus de
+    N+0,5. Au-delà de deux issues (meilleur des 5), ce n'est pas un marché à deux issues : ignoré."""
+    offres = [(str(o.get("nom") or ""), o.get("cote")) for o in marche.get("selections") or []]
+    paires: list[tuple[str, float, object, str]] = []
+    if canon == "SET_JOUE":
+        n = int(re.match(r"\s*([2-5])", marche.get("nom") or "").group(1))
+        for nom, cote in offres:
+            sens = {"oui": "OVER", "non": "UNDER"}.get(nom.strip().lower())
+            if sens:
+                paires.append((sens, n - 0.5, cote, nom))
+    else:
+        nombres = [(int(x.group(1)), nom, cote) for nom, cote in offres
+                   if (x := re.match(r"^\s*(\d)\s*(?:sets?)?\s*$", nom, re.I))]
+        if len(nombres) == len(offres) == 2 and abs(nombres[0][0] - nombres[1][0]) == 1:
+            bas_n = min(nombres[0][0], nombres[1][0])
+            paires = [("UNDER" if n == bas_n else "OVER", bas_n + 0.5, cote, nom) for n, nom, cote in nombres]
+    if {p[0] for p in paires} != {"OVER", "UNDER"} or len(paires) != 2:
+        return []
+    return [{"marketId": f"{marche.get('nom')}|sets", "canonicalMarket": "TOTAL_SETS", "rawName": "Nombre total de sets",
+             "period": "FULL_TIME", "selections": [{"canonicalOutcome": sens, "rawName": nom, "odds": cote, "line": ligne}
+                                                   for sens, ligne, cote, nom in paires]}]
 
 
 def marche_pulse(marche: dict, domicile: str, exterieur: str) -> dict | None:
