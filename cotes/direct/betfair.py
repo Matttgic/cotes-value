@@ -32,7 +32,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
-from cotes import memoire
+from cotes import inconnus, memoire
 from cotes.temps import instant_utc
 
 NOM_SOURCE = "Betfair"
@@ -42,9 +42,13 @@ PAGE = "https://www.betfair.com/exchange/plus/"
 RECHERCHE = "https://scan-inbf.betfair.com/www/sports/navigation/facet/v1/search"
 LECTURE = "https://ero.betfair.com/www/sports/exchange/readonly/v1"
 TYPES_PRIX = "MARKET_STATE,MARKET_DESCRIPTION,EVENT,RUNNER_DESCRIPTION,RUNNER_STATE,RUNNER_EXCHANGE_PRICES_BEST"
-SPORTS = {1: "football", 2: "tennis"}
+# Ordre = priorité de lecture des prix. Basket, hockey et volley ajoutés le 02/12/2026 (2e, 3e et 4e sports des
+# paris pris, devant le tennis) : leur « Match Odds » seulement.
+SPORTS = {1: "football", 7522: "basket", 7524: "hockey", 998917: "volley", 2: "tennis"}
+AUTRES_SPORTS = ("basket", "hockey", "volley")
 MODES = ("off", "shadow", "direct")
-CATALOGUE_S = 600
+CATALOGUE_S = 600                # catalogue d'un sport relu au plus tôt après 10 min, un seul sport par cycle
+CATALOGUE_GARDE_MAX_S = 3600     # au-delà, un catalogue gardé sur disque est jeté
 MATCHS_MAX = 200                 # par sport, du premier qui commence au suivant
 EVENEMENTS_PAR_APPEL = 10        # catalogue : ~50 marchés par match de football
 MARCHES_PAR_APPEL = 40           # prix : 100 refusés le 2/12/2026 (« TOO_MUCH_DATA ») ; divisé par deux à chaque refus
@@ -59,7 +63,7 @@ ENTETES = {"Accept": "application/json, text/plain, */*", "Origin": "https://www
 _MOTIFS_AK = (re.compile(r"""["']?appKey["']?\s*[:=]\s*["']([A-Za-z0-9]{16})["']"""),
               re.compile(r"""[?&]_ak=([A-Za-z0-9]{16})"""))
 _echeance = None
-_catalogue: dict = {"lu": 0.0, "cle": None, "marches": []}
+_catalogue: dict = {}
 
 # type Betfair -> (marché interne, période, ligne fixe) ; les lignes des marchés asiatiques sont lues par issue
 FOOTBALL = {
@@ -92,7 +96,8 @@ TENNIS = {"MATCH_ODDS": ("VAINQUEUR", "MATCH", None), "SET_BETTING": ("CORRECT_S
 # par cycle, les combinés des matchs plus lointains n'étaient jamais lus).
 PRIORITAIRES = {"football": {"MATCH_ODDS", "MATCH_ODDS_AND_OU_25", "MATCH_ODDS_AND_OU_35", "MATCH_ODDS_AND_BTTS",
                              "HALF_TIME_FULL_TIME"},
-                "tennis": {"MATCH_ODDS", "SET_BETTING"}}
+                "tennis": {"MATCH_ODDS", "SET_BETTING"},
+                **{sp: {"MATCH_ODDS"} for sp in AUTRES_SPORTS}}
 
 
 def relais(environ=None) -> tuple[str, str, str] | None:
@@ -116,6 +121,10 @@ def regle(type_marche: str, sport: str):
     """(marché interne, période, ligne) d'un type Betfair, ou None s'il n'est pas lu."""
     if sport == "tennis":
         return TENNIS.get(type_marche)
+    if sport in AUTRES_SPORTS:
+        # vainqueur, prolongation comprise ; « Match Odds » à trois issues (nul) : 1N2 du temps réglementaire,
+        # reconnu à l'issue « The Draw » dans lignes_brutes
+        return ("VAINQUEUR", "MATCH", None) if type_marche == "MATCH_ODDS" else None
     if type_marche in FOOTBALL:
         return FOOTBALL[type_marche]
     for motif, interne, periode in _TOTAUX:
@@ -302,6 +311,9 @@ def marches_du_catalogue(doc, sport: str, maintenant: datetime, heures: float) -
             for m in noeud.get("marketNodes") or []:
                 d = m.get("description") or {}
                 debut = instant_utc(d.get("marketTime"))
+                if sport in AUTRES_SPORTS and not regle(d.get("marketType"), sport):
+                    # types pas encore lus (totaux, handicaps…) : relevés pour les ajouter d'après les vrais noms
+                    inconnus.noter("betfair", f"{sport} | {d.get('marketType')} | {d.get('marketName')}")
                 if regle(d.get("marketType"), sport) and debut and maintenant < debut <= horizon:
                     prio = 0 if d.get("marketType") in PRIORITAIRES.get(sport, ()) else 1
                     out.append({"id": str(m.get("marketId")), "debut": debut, "sport": sport, "prio": prio})
@@ -309,8 +321,16 @@ def marches_du_catalogue(doc, sport: str, maintenant: datetime, heures: float) -
 
 
 def _equipes(nom: str):
+    """« Domicile v Extérieur » ; sports américains : « Extérieur @ Domicile »."""
     a, sep, b = str(nom or "").partition(" v ")
+    if not sep:
+        b, sep, a = str(nom or "").partition(" @ ")
     return (a.strip() or None, b.strip() or None) if sep else (None, None)
+
+
+def _avec_nul(marche: dict) -> bool:
+    return any(str((r.get("description") or {}).get("runnerName") or "").strip().lower() in ("the draw", "draw")
+               for r in marche.get("runners") or [])
 
 
 def _meme(a, b) -> bool:
@@ -384,6 +404,8 @@ def lignes_brutes(doc, sport: str, maintenant: datetime, heures: float = 36, lig
                         or not (maintenant < debut <= horizon):
                     continue
                 interne, periode, ligne_fixe = r
+                if sport in AUTRES_SPORTS and interne == "VAINQUEUR" and _avec_nul(m):
+                    interne, periode = "RESULTAT_1N2", "TEMPS_REG"
                 base = {"source": NOM_SOURCE, "bookmaker": "betfair", "sport": sport,
                         "ligue": (ligues or {}).get(str(noeud.get("eventId"))),
                         "match_id": f"betfair|{noeud.get('eventId')}", "domicile": dom, "exterieur": ext,
@@ -429,68 +451,87 @@ def _ligues(doc) -> dict:
     return out
 
 
-def _lire_catalogue(client: Client, sports: set[str] | None, maintenant: datetime, heures: float):
+def _lire_catalogue(client: Client, sport: str, maintenant: datetime, heures: float):
+    """Catalogue d'un sport : (marchés, ligues, complet). ``complet`` faux si un appel a échoué en route."""
+    sid = next(k for k, v in SPORTS.items() if v == sport)
     marches, ligues = [], {}
-    for sid, sport in SPORTS.items():
-        if sports is not None and sport not in sports:
-            continue
-        doc = client.appel("POST", RECHERCHE, json_corps=corps_recherche(sid))
-        if doc is None:
-            if client.bloque:
-                break
-            continue
-        ligues.update(_ligues(doc))
-        ids = evenements_trouves(doc)
-        for i in range(0, len(ids), EVENEMENTS_PAR_APPEL):
-            cat = client.appel("GET", f"{LECTURE}/byevent", {"currencyCode": "EUR", "locale": "en_GB",
-                                                            "types": "MARKET_DESCRIPTION",
-                                                            "eventIds": ",".join(ids[i:i + EVENEMENTS_PAR_APPEL])})
-            if cat is None:
-                break
-            marches += marches_du_catalogue(cat, sport, maintenant, heures)
-    marches.sort(key=lambda m: m["debut"])
-    return marches, ligues
+    doc = client.appel("POST", RECHERCHE, json_corps=corps_recherche(sid))
+    if doc is None:
+        return [], {}, False
+    ligues.update(_ligues(doc))
+    ids = evenements_trouves(doc)
+    for i in range(0, len(ids), EVENEMENTS_PAR_APPEL):
+        cat = client.appel("GET", f"{LECTURE}/byevent", {"currencyCode": "EUR", "locale": "en_GB",
+                                                        "types": "MARKET_DESCRIPTION",
+                                                        "eventIds": ",".join(ids[i:i + EVENEMENTS_PAR_APPEL])})
+        if cat is None:
+            return marches, ligues, False
+        marches += marches_du_catalogue(cat, sport, maintenant, heures)
+    return marches, ligues, True
 
 
 def catalogue_garde(maintenant_reel: datetime | None = None) -> dict:
-    """Catalogue gardé sur disque par le cycle précédent (mémoire ``betfair_catalogue``), s'il a moins de
-    ``CATALOGUE_S`` secondes ; {} sinon. Le serveur lance chaque cycle dans un nouveau processus : gardé en mémoire
-    seulement, le catalogue était relu à chaque cycle (~40 appels sur 72, 02/12/2026)."""
+    """Catalogue gardé sur disque par les cycles précédents (mémoire ``betfair_catalogue``) : marchés de chaque
+    sport et heure de leur lecture ; {} s'il est absent, illisible ou trop vieux. Le serveur lance chaque cycle dans
+    un nouveau processus : gardé en mémoire seulement, le catalogue était relu à chaque cycle (~40 appels sur 72,
+    02/12/2026). Un sport lu il y a plus de ``CATALOGUE_S`` reste servi en attendant d'être relu."""
     doc = memoire.lire(None, MEMOIRE_CATALOGUE, {}, ancien_aussi=False)
+    maintenant_reel = maintenant_reel or datetime.now(timezone.utc)
     try:
-        age = ((maintenant_reel or datetime.now(timezone.utc)) - datetime.fromisoformat(doc["lu"])).total_seconds()
-        sports, heures = doc["cle"]
+        ages = {sp: (maintenant_reel - datetime.fromisoformat(lu)).total_seconds() for sp, lu in doc["lus"].items()}
         marches = [{**m, "debut": datetime.fromisoformat(m["debut"])} for m in doc["marches"]]
+        heures = doc["heures"]
     except (KeyError, TypeError, ValueError, AttributeError):
         return {}
-    if not 0 <= age < CATALOGUE_S or not marches:
-        return {}
-    garde = {"lu": time.monotonic() - age, "cle": (tuple(sports) if sports is not None else None, heures),
-             "marches": marches, "ligues": doc.get("ligues") or {}}
+    ages = {sp: a for sp, a in ages.items() if 0 <= a < CATALOGUE_GARDE_MAX_S}
+    garde = {"lus": {sp: time.monotonic() - a for sp, a in ages.items()}, "heures": heures,
+             "marches": [m for m in marches if m.get("sport") in ages], "ligues": doc.get("ligues") or {}}
     if isinstance(doc.get("taille_prix"), int):
         garde["taille_prix"] = doc["taille_prix"]
-    return garde
+    return garde if garde["lus"] else {}
 
 
 def garder_catalogue(cache: dict, maintenant_reel: datetime | None = None) -> None:
     """Écrit le catalogue (et la taille d'appel retenue) dans la mémoire du cycle ; rien hors serveur."""
-    if not cache.get("marches") or memoire.dossier(None) is None:
+    if not cache.get("lus") or memoire.dossier(None) is None:
         return
-    lu = (maintenant_reel or datetime.now(timezone.utc)) - timedelta(seconds=time.monotonic() - cache.get("lu", 0.0))
-    sports, heures = cache.get("cle") or (None, None)
+    maintenant_reel = maintenant_reel or datetime.now(timezone.utc)
+    lus = {sp: (maintenant_reel - timedelta(seconds=time.monotonic() - t)).isoformat()
+           for sp, t in cache["lus"].items()}
     try:
         memoire.ecrire(None, MEMOIRE_CATALOGUE, {
-            "lu": lu.isoformat(), "cle": [list(sports) if sports is not None else None, heures],
-            "marches": [{**m, "debut": m["debut"].isoformat()} for m in cache["marches"]],
+            "lus": lus, "heures": cache.get("heures"),
+            "marches": [{**m, "debut": m["debut"].isoformat()} for m in cache.get("marches") or []],
             "ligues": cache.get("ligues") or {}, "taille_prix": cache.get("taille_prix")})
     except OSError:
         pass                                    # disque : le prochain cycle relira le catalogue
 
 
+def rafraichir_catalogue(cache: dict, client: Client, voulus: list[str], maintenant: datetime, heures: float):
+    """Relit le catalogue d'un seul sport par cycle (~20 appels) : jamais lu d'abord, puis le plus ancien de plus
+    de ``CATALOGUE_S``. Lu en partie (refus, budget) : ses marchés servent, il sera relu au cycle suivant."""
+    if cache.get("heures") != heures:
+        for cle in ("lus", "marches", "ligues"):
+            cache.pop(cle, None)
+        cache["heures"] = heures
+    lus = cache.setdefault("lus", {})
+    perimes = [sp for sp in voulus if time.monotonic() - lus.get(sp, float("-inf")) >= CATALOGUE_S]
+    if not perimes:
+        return
+    sport = min(perimes, key=lambda sp: lus.get(sp, float("-inf")))
+    nouveaux, ligues, complet = _lire_catalogue(client, sport, maintenant, heures)
+    if not nouveaux and not complet:
+        return                                  # rien lu : les marchés gardés servent, nouvel essai au cycle suivant
+    cache["marches"] = [m for m in cache.get("marches") or [] if m["sport"] != sport] + nouveaux
+    cache.setdefault("ligues", {}).update(ligues)
+    lus[sport] = time.monotonic() - (0 if complet else CATALOGUE_S)
+
+
 def collecter(sports: set[str] | None = None, heures: float = 36, session=None, maintenant: datetime | None = None,
               echeance=None, environ=None, pause=(0.2, 0.5), catalogue: dict | None = None):
-    """Catalogue relu toutes les ``CATALOGUE_S`` secondes (gardé sur disque d'un cycle à l'autre), puis les prix
-    par paquets de ``MARCHES_PAR_APPEL`` : marchés ``PRIORITAIRES`` de tous les matchs d'abord, puis les autres."""
+    """Catalogue d'un sport relu par cycle (gardé sur disque d'un cycle à l'autre), puis les prix par paquets de
+    ``MARCHES_PAR_APPEL`` : marchés ``PRIORITAIRES`` de tous les matchs d'abord (sports dans l'ordre de
+    ``SPORTS``), puis les autres."""
     from cotes.comparaison import reference_echange
     maintenant = maintenant or datetime.now(timezone.utc)
     actif = mode(environ)
@@ -498,21 +539,17 @@ def collecter(sports: set[str] | None = None, heures: float = 36, session=None, 
         return [], {"ok": True, "requetes": 0, "erreurs": [], "matchs": 0, "marches": 0, "mode": "off"}
     persiste = catalogue is None
     cache = _catalogue if catalogue is None else catalogue
-    if persiste and not cache.get("marches"):
+    if persiste and not cache.get("lus"):
         cache.update(catalogue_garde())
     client = Client(session, pause=pause, echeance=echeance if echeance is not None else _echeance)
-    cle = (tuple(sorted(sports)) if sports is not None else None, heures)
-    if cache.get("cle") != cle or time.monotonic() - cache.get("lu", 0.0) >= CATALOGUE_S or not cache.get("marches"):
-        marches, ligues = _lire_catalogue(client, sports, maintenant, heures)
-        if marches:
-            # lu en partie (refus, budget) : servi à ce cycle, relu au suivant au lieu d'être gardé 10 min
-            lu = time.monotonic() - (CATALOGUE_S if client.erreurs or client.bloque else 0)
-            cache.update(lu=lu, cle=cle, marches=marches, ligues=ligues)
-    marches = [m for m in cache.get("marches") or [] if m["debut"] > maintenant]
+    voulus = [sp for sp in SPORTS.values() if sports is None or sp in sports]
+    rafraichir_catalogue(cache, client, voulus, maintenant, heures)
+    marches = sorted((m for m in cache.get("marches") or [] if m["debut"] > maintenant and m["sport"] in voulus),
+                     key=lambda m: m["debut"])
     bruts, taille = [], int(cache.get("taille_prix") or MARCHES_PAR_APPEL)
     lots = []                                    # (sport, marchés) : prioritaires de chaque sport, puis le reste
     for prio in (0, 1):
-        for sport in dict.fromkeys(m["sport"] for m in marches):
+        for sport in voulus:
             ids = [m["id"] for m in marches if m["sport"] == sport and m.get("prio", 1) == prio]
             if ids:
                 lots.append((sport, ids))

@@ -57,6 +57,11 @@ def _session():
     return Session({"/search": Rep(200, RECHERCHE), "/byevent": Rep(200, CATALOGUE), "/bymarket": _prix_demandes})
 
 
+def _tous_lus():
+    """Catalogue de chaque sport lu à l'instant : aucun relu au cycle."""
+    return {sp: __import__("time").monotonic() for sp in bf.SPORTS.values()}
+
+
 def _collecter(session, cache=None, maintenant=AVANT, **kw):
     return bf.collecter({"football"}, session=session, maintenant=maintenant, pause=(0, 0),
                         environ={"SOURCE_BETFAIR": "direct"}, catalogue={} if cache is None else cache, **kw)
@@ -277,7 +282,7 @@ def test_trop_de_marches_redecoupe_et_retient_la_taille():
     session = Session({"/search": Rep(200, RECHERCHE), "/byevent": Rep(200, CATALOGUE), "/bymarket": prix})
     cache = {}
     marches = [{"id": f"1.{i}", "debut": AVANT + timedelta(hours=1), "sport": "football"} for i in range(25)]
-    cache.update(lu=__import__("time").monotonic(), cle=(None, 36), marches=marches, ligues={})
+    cache.update(lus=_tous_lus(), heures=36, marches=marches, ligues={})
     lignes, info = bf.collecter(session=session, maintenant=AVANT, environ={"SOURCE_BETFAIR": "direct"},
                                 catalogue=cache, pause=(0, 0))
     assert tailles[:3] == [25, 20, 10] and cache["taille_prix"] == 10
@@ -297,12 +302,13 @@ def test_marches_prioritaires_lus_d_abord_pour_tous_les_matchs():
 
     session = Session({"/bymarket": prix})
     t0 = AVANT + timedelta(hours=1)
-    cache = {"lu": __import__("time").monotonic(), "cle": (("football",), 36), "ligues": {}, "taille_prix": 2,
+    cache = {"lus": _tous_lus(), "heures": 36, "ligues": {}, "taille_prix": 2,
              "marches": [{"id": "1.proche-ah", "debut": t0, "sport": "football", "prio": 1},
                          {"id": "1.proche-1n2", "debut": t0, "sport": "football", "prio": 0},
                          {"id": "1.loin-combi", "debut": t0 + timedelta(hours=9), "sport": "football", "prio": 0},
                          {"id": "1.set", "debut": t0 + timedelta(hours=2), "sport": "tennis", "prio": 0}]}
-    _collecter(session, cache)
+    bf.collecter(None, session=session, maintenant=AVANT, pause=(0, 0), environ={"SOURCE_BETFAIR": "direct"},
+                 catalogue=cache)
     assert demandes == [["1.proche-1n2", "1.loin-combi"], ["1.set"], ["1.proche-ah"]]
 
 
@@ -313,10 +319,11 @@ def test_appels_plafonnes_par_cycle_catalogue_compris(monkeypatch):
     assert [a[1].rsplit("/", 1)[1] for a in s.appels] == ["search", "byevent", "bymarket"]
     session = Session({"/bymarket": Rep(200, PRIX)})
     t0 = AVANT + timedelta(hours=1)
-    cache = {"lu": __import__("time").monotonic(), "cle": (("football",), 36), "ligues": {}, "taille_prix": 1,
+    cache = {"lus": _tous_lus(), "heures": 36, "ligues": {}, "taille_prix": 1,
              "marches": [{"id": f"1.{s}{i}", "debut": t0, "sport": s, "prio": 0}
                          for s in ("football", "tennis") for i in range(3)]}
-    _collecter(session, cache)
+    bf.collecter(None, session=session, maintenant=AVANT, pause=(0, 0), environ={"SOURCE_BETFAIR": "direct"},
+                 catalogue=cache)
     assert len(session.appels) == 3                                         # 30 par sport avant
 
 
@@ -332,16 +339,20 @@ def test_catalogue_garde_sur_disque_d_un_processus_a_l_autre(monkeypatch, tmp_pa
     s2 = _session()
     lignes, info = bf.collecter({"football"}, session=s2, maintenant=AVANT, pause=(0, 0), environ=env)
     assert [a[1].rsplit("/", 1)[1] for a in s2.appels] == ["bymarket", "bymarket"] and lignes and info["ok"]
-    # plus vieux que CATALOGUE_S : relu
+    # plus vieux que CATALOGUE_S : servi, mais à relire ; plus vieux que CATALOGUE_GARDE_MAX_S : jeté
     plus_tard = datetime.now(timezone.utc) + timedelta(seconds=bf.CATALOGUE_S + 1)
-    assert bf.catalogue_garde(plus_tard) == {}
-    assert bf.catalogue_garde()["cle"] == (("football",), 36)
+    t = __import__("time").monotonic()
+    assert t - bf.catalogue_garde(plus_tard)["lus"]["football"] >= bf.CATALOGUE_S
+    assert bf.catalogue_garde(plus_tard + timedelta(seconds=bf.CATALOGUE_GARDE_MAX_S)) == {}
+    garde = bf.catalogue_garde()
+    assert garde["heures"] == 36 and list(garde["lus"]) == ["football"] and garde["marches"]
 
 
 def test_catalogue_garde_absent_ou_illisible(monkeypatch, tmp_path):
     monkeypatch.delenv("MEMOIRE_CHEMIN", raising=False)
     assert bf.catalogue_garde() == {}
-    bf.garder_catalogue({"marches": [{"id": "1", "debut": AVANT}], "lu": 0.0, "cle": (None, 36)})   # hors serveur
+    bf.garder_catalogue({"marches": [{"id": "1", "debut": AVANT, "sport": "football"}], "lus": {"football": 0.0},
+                     "heures": 36})                                     # hors serveur : rien écrit
     monkeypatch.setenv("MEMOIRE_CHEMIN", str(tmp_path))
     (tmp_path / "betfair_catalogue.json.gz").write_bytes(b"pas du gzip")
     assert bf.catalogue_garde() == {}
@@ -362,3 +373,53 @@ def test_catalogue_lu_en_partie_relu_au_cycle_suivant():
     s2 = _session()
     _collecter(s2, cache)
     assert [a[1].rsplit("/", 1)[1] for a in s2.appels][:2] == ["search", "byevent"]
+
+
+def test_un_seul_sport_relu_par_cycle_le_plus_ancien_d_abord():
+    s, cache = _session(), {}
+    bf.collecter(None, session=s, maintenant=AVANT, pause=(0, 0), environ={"SOURCE_BETFAIR": "direct"}, catalogue=cache)
+    recherches = [a for a in s.appels if a[1].endswith("/search")]
+    assert len(recherches) == 1 and list(cache["lus"]) == ["football"]          # jamais lu : dans l'ordre de SPORTS
+    s2 = _session()
+    bf.collecter(None, session=s2, maintenant=AVANT, pause=(0, 0), environ={"SOURCE_BETFAIR": "direct"},
+                 catalogue=cache)
+    assert list(cache["lus"]) == ["football", "basket"]                        # football gardé, basket lu
+    assert {m["sport"] for m in cache["marches"]} == {"football", "basket"}
+
+
+def test_autres_sports_vainqueur_ou_1n2_du_temps_reglementaire():
+    assert bf.regle("MATCH_ODDS", "hockey") == ("VAINQUEUR", "MATCH", None)
+    assert bf.regle("OVER_UNDER_25", "basket") is None
+    assert bf._equipes("Boston Celtics @ Miami Heat") == ("Miami Heat", "Boston Celtics")
+    assert bf._equipes("Lyon v Paris") == ("Lyon", "Paris")
+
+    def doc(nom, coureurs):
+        return {"eventTypes": [{"eventNodes": [{"eventId": 9, "event": {"eventName": nom},
+                "marketNodes": [{"marketId": "1.9", "state": {"status": "OPEN", "inplay": False},
+                                 "description": {"marketType": "MATCH_ODDS", "marketName": "Match Odds",
+                                                 "marketTime": "2026-11-08T18:00:00.000Z"},
+                                 "runners": [{"description": {"runnerName": c}, "state": {"status": "ACTIVE"},
+                                              "exchange": {"availableToBack": [{"price": 2.0, "size": 10}],
+                                                           "availableToLay": [{"price": 2.1, "size": 10}]}}
+                                             for c in coureurs]}]}]}]}
+    trois = bf.lignes_brutes(doc("Rouen v Grenoble", ["Rouen", "Grenoble", "The Draw"]), "hockey", AVANT)
+    assert {(l["marche"], l["periode"], l["issue"]) for l in trois} == {
+        ("RESULTAT_1N2", "TEMPS_REG", "DOM"), ("RESULTAT_1N2", "TEMPS_REG", "EXT"), ("RESULTAT_1N2", "TEMPS_REG", "NUL")}
+    deux = bf.lignes_brutes(doc("Boston Celtics @ Miami Heat", ["Boston Celtics", "Miami Heat"]), "basket", AVANT)
+    assert {(l["marche"], l["periode"], l["issue"], l["domicile"]) for l in deux} == {
+        ("VAINQUEUR", "MATCH", "DOM", "Miami Heat"), ("VAINQUEUR", "MATCH", "EXT", "Miami Heat")}
+
+
+def test_types_non_lus_des_autres_sports_releves():
+    from cotes import inconnus
+    inconnus.vider()
+    cat = {"eventTypes": [{"eventNodes": [{"marketNodes": [
+        {"marketId": "1.1", "description": {"marketType": "MATCH_ODDS", "marketName": "Match Odds",
+                                            "marketTime": "2026-11-08T18:00:00.000Z"}},
+        {"marketId": "1.2", "description": {"marketType": "TOTAL_POINTS", "marketName": "Total Points",
+                                            "marketTime": "2026-11-08T18:00:00.000Z"}}]}]}]}
+    marches = bf.marches_du_catalogue(cat, "basket", AVANT, 36)
+    assert [m["id"] for m in marches] == ["1.1"] and marches[0]["prio"] == 0
+    assert inconnus.vider() == {"betfair": {"basket | TOTAL_POINTS | Total Points": 1}}
+    bf.marches_du_catalogue(cat, "football", AVANT, 36)                       # football : rien de relevé
+    assert inconnus.vider() == {}

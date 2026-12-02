@@ -152,10 +152,14 @@ Sets ». Les bourses servent alors aussi au contrôle des intitulés, pour ces s
 inattendu n'est pas devinée : elle est notée dans `marches_inconnus.json` (« betclic-issues »). Comme tous les paris
 Betfair, ces paris restent observés tant que la référence n'est pas validée.
 
-**Matchs lus** (02/12/2026) : le catalogue des marchés (~40 appels) est gardé sur disque 10 minutes
-(`memoire/betfair_catalogue.json.gz`) au lieu d'être relu à chaque cycle. Les prix (60 appels par cycle au plus, catalogue
-compris) lisent d'abord, pour tous les matchs du catalogue, le résultat et les marchés que seules les bourses cotent
-(combinés, mi-temps / fin de match, score exact en sets), puis le reste pour les matchs les plus proches.
+**Matchs lus** (02/12/2026) : football, basket, hockey, volley et tennis, dans cet ordre de priorité (sports des
+paris pris). Le catalogue des marchés est gardé sur disque (`memoire/betfair_catalogue.json.gz`) ; un seul sport est
+relu par cycle (~20 appels), au plus tôt 10 minutes après sa dernière lecture. Les prix (60 appels par cycle au plus,
+catalogue compris) lisent d'abord, pour tous les matchs, le résultat et les marchés que seules les bourses cotent
+(combinés, mi-temps / fin de match, score exact en sets), puis le reste pour les matchs les plus proches. Basket,
+hockey et volley : « Match Odds » seulement (vainqueur prolongation comprise ; avec le nul, 1N2 du temps
+réglementaire) ; leurs autres types de marché sont relevés dans `marches_inconnus.json` (« betfair ») pour être
+ajoutés d'après leurs vrais noms.
 
 ## Alerte si plus rien ne collecte (Healthchecks)
 

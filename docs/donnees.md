@@ -59,7 +59,7 @@ chaque jour terminé dans la release GitHub `references-AAAA-MM`. Pour une étud
 | `memoire/controle.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | scripts/cycle.py | scripts/cycle.py | contrôle de chaque cycle |
 | `memoire/smarkets_cache.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | scripts/cycle.py | scripts/cycle.py | Smarkets relu toutes les 15 min |
 | `memoire/unibet_refus.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | scripts/cycle.py | scripts/cycle.py | refus 403 de suite de l'accueil Unibet (pause entre deux essais) |
-| `memoire/betfair_catalogue.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/direct/betfair.py | cotes/direct/betfair.py | catalogue Betfair relu toutes les 10 min |
+| `memoire/betfair_catalogue.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/direct/betfair.py | cotes/direct/betfair.py | catalogue Betfair, un sport relu par cycle |
 | `memoire/pinnacle_secours_cache.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/pinnacle_secours.py | cotes/pinnacle_secours.py | réécrit à chaque passage |
 | `memoire/derive_sources.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/derive.py | cotes/derive.py | réécrit à chaque passage |
 | `memoire/historique_references.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/historiques.py | cotes/historiques.py | dernières cotes de référence écrites |
