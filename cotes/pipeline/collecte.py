@@ -15,7 +15,7 @@ from pathlib import Path
 
 from cotes import (comparaison, derive, echecs, historiques, inconnus, memoire, pinnacle, pinnacle_secours,
                    polymarket, reprise, smarkets)
-from cotes.delai import Echeance
+from cotes.delai import Echeance, Reduite
 from cotes.depot.json_io import ecrire_json, lire_json
 from cotes.direct import betfair as betfair_direct
 from cotes.direct import draftkings as draftkings_direct
@@ -40,6 +40,7 @@ SMARKETS_FRAIS_MIN = 15
 # direct ; leurs lignes rejoignent les autres après un contrôle de quelques 1N2 contre Pinnacle et le PMU.
 AVEC_CONTROLE = (("olybet", olybet_direct), ("netbet", netbet_direct), ("vbet", vbet_direct))
 _journal_lock = threading.Lock()
+MARGE_PINNACLE_S = 8.0            # temps de traduire les lignes lues avant que etape_bornee ne coupe
 
 
 
@@ -399,7 +400,9 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
                                                 else "guest_historique"}
 
         def _lire_pinnacle():
-            pinnacle._echeance = Echeance(BUDGETS["pinnacle"])
+            # Lecture arrêtée MARGE_PINNACLE_S avant la coupure : les sports déjà lus sont gardés. Le 02/12/2026, 22 cycles
+            # ont dépassé 45 s (refus 403 et leurs reprises) et le cycle jetait tout Pinnacle (0 cote fraîche).
+            pinnacle._echeance = Reduite(Echeance(BUDGETS["pinnacle"]), MARGE_PINNACLE_S)
             try:
                 return harmoniser_pinnacle(pinnacle.collecter())
             finally:

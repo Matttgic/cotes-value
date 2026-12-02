@@ -122,3 +122,24 @@ def test_budgets_winamax_et_unibet_sous_celui_de_betclic():
     # 2/12/2026 (lu de loin par le serveur américain, joué depuis le 1/12 à 2 sources) ; jamais plus.
     assert cycle.BUDGETS["winamax_direct"] <= cycle.BUDGETS["betclic_direct"] + 20
     assert cycle.BUDGETS["unibet_direct"] <= cycle.BUDGETS["betclic_direct"]
+
+
+def test_pinnacle_lent_garde_les_sports_deja_lus():
+    """02/12/2026 : Pinnacle dépassait 45 s (refus 403) et le cycle jetait toutes ses cotes. Avec la marge, la
+    lecture s'arrête avant la coupure et rend les sports déjà lus ; l'étape reste « ok »."""
+    import time
+
+    from cotes.delai import Echeance, Reduite
+    from cotes.pipeline import collecte
+    budget, marge = 0.6, 0.3
+    assert collecte.MARGE_PINNACLE_S >= 5
+
+    def lecture():
+        echeance, lus = Reduite(Echeance(budget), marge), []
+        while echeance.ok():
+            lus.append(len(lus))
+            time.sleep(0.05)
+        return lus
+    journal = {"etapes": {}}
+    lus = collecte.etape_bornee("pinnacle", journal, budget, lecture)
+    assert lus and journal["etapes"]["pinnacle"]["ok"]
