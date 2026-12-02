@@ -52,7 +52,8 @@ def contemporaines(l: dict, r: dict) -> bool:
 MESURES_MIN = 8
 MEDIANE_MIN, MEDIANE_MAX = 0.70, 1.02
 # marchés à beaucoup d'issues : les bookmakers français y prennent 25 à 40 % de marge
-MEDIANE_MIN_PAR_MARCHE = {"CORRECT_SCORE": 0.55, "HALF_TIME_FULL_TIME": 0.55}
+MEDIANE_MIN_PAR_MARCHE = {"CORRECT_SCORE": 0.55, "HALF_TIME_FULL_TIME": 0.55, "RESULTAT_TOTAL": 0.55,
+                          "RESULTAT_BTTS": 0.55}
 HAUT, PART_HAUTE_MAX = 1.12, 0.10
 GARDER = 300                       # mesures conservées par groupe (les plus récentes)
 # par match : seules des cotes françaises systématiquement AU-DESSUS du juste trahissent une mauvaise
@@ -97,7 +98,18 @@ def cle_groupe(l: dict) -> str:
                                      type_intitule(l.get("libelle"), l.get("domicile"), l.get("exterieur"))))
 
 
-def mesurer(francais: list[dict], index: dict[str, dict]) -> list[tuple]:
+# Marchés que seules les bourses cotent (02/12/2026) : sans elles, leur contrôle restait « à vérifier » pour
+# toujours et aucune cote ne pouvait donner de pari. Elles ne servent qu'en secours, pour ces marchés seulement.
+MARCHES_BOURSES_SEULES = {"HALF_TIME_FULL_TIME", "RESULTAT_TOTAL", "RESULTAT_BTTS"}
+ORDRE_SECOURS = ("Betfair", "Matchbook", "Smarkets")
+
+
+def secours_permis(l: dict) -> bool:
+    return l.get("marche") in MARCHES_BOURSES_SEULES or (l.get("marche") == "CORRECT_SCORE"
+                                                          and l.get("sport") == "tennis")
+
+
+def mesurer(francais: list[dict], index: dict[str, dict], secours: dict[str, dict] | None = None) -> list[tuple]:
     """(ligne française, référence, cote juste, rapport cote / cote juste, rapport avec l'autre version
     temps réglementaire / prolongation de Pinnacle ou None) pour chaque cote française qui a une cote juste
     en face (Pinnacle de préférence), lue au même moment (même règle de fraîcheur que la comparaison)."""
@@ -111,8 +123,12 @@ def mesurer(francais: list[dict], index: dict[str, dict]) -> list[tuple]:
         if t_fr and debut and debut <= t_fr:           # match commencé : pas une cote d'avant-match
             continue
         k = cle(l)
-        for nom in ORDRE_REFERENCES:                   # la première référence lue au même moment
-            r = index.get(nom, {}).get(l["match_id"], {}).get(k)
+        ordre = list(ORDRE_REFERENCES)
+        if secours and secours_permis(l):
+            ordre += [n for n in ORDRE_SECOURS if n in secours]
+        sources = {**(secours or {}), **index}
+        for nom in ordre:                              # la première référence lue au même moment
+            r = sources.get(nom, {}).get(l["match_id"], {}).get(k)
             if r and r.get("proba_juste") and contemporaines(l, r):
                 alt = None
                 if nom == "Pinnacle" and l["periode"] in AUTRE_PERIODE:

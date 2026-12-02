@@ -6,7 +6,7 @@ Vocabulaire commun (clé de comparaison = marché, période, ligne, issue) :
 - HANDICAP (ligne = handicap du domicile ; DOM, EXT), HANDICAP_3 (handicap européen : DOM, NUL, EXT)
 - TOTAL, TOTAL_DOM, TOTAL_EXT (PLUS, MOINS) ; préfixes CORNERS_, JEUX_, SETS_
 - BOTH_TEAMS_TO_SCORE (YES, NO), CORRECT_SCORE (« 2-1 », domicile en premier),
-  HALF_TIME_FULL_TIME (« DOM/NUL »…)
+  HALF_TIME_FULL_TIME (« DOM/NUL »…), RESULTAT_TOTAL (ligne ; « DOM/PLUS »…), RESULTAT_BTTS (« NUL/YES »…)
 Périodes : MATCH, MT1, MT2, P1-P3 et TEMPS_REG (hockey), QT1-QT4, SET1, SET2.
 """
 from __future__ import annotations
@@ -127,6 +127,9 @@ def inverser(l: dict) -> dict:
         issue = f"{b}-{a}"
     elif l["marche"] == "HALF_TIME_FULL_TIME" and "/" in issue:
         issue = "/".join(swap.get(x, x) for x in issue.split("/"))
+    elif l["marche"] in ("RESULTAT_TOTAL", "RESULTAT_BTTS") and "/" in issue:
+        a, b = issue.split("/", 1)
+        issue = f"{swap.get(a, a)}/{b}"
     else:
         issue = swap.get(issue, issue)
     marche = l["marche"]

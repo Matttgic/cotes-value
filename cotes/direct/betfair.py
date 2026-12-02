@@ -67,6 +67,11 @@ FOOTBALL = {
     "HALF_TIME_FULL_TIME": ("HALF_TIME_FULL_TIME", "MATCH", None),
     "ASIAN_HANDICAP": ("HANDICAP", "MATCH", None),
     "ALT_TOTAL_GOALS": ("TOTAL", "MATCH", None),
+    # Combinés (02/12/2026) : « Match Odds and Over/Under 2.5 / 3.5 Goals », « Match Odds and Both Teams To Score ».
+    # Issues « Arsenal/Over 2.5 Goals », « The Draw/Yes » : équipe ou nul, puis plus/moins ou oui/non.
+    "MATCH_ODDS_AND_OU_25": ("RESULTAT_TOTAL", "MATCH", 2.5),
+    "MATCH_ODDS_AND_OU_35": ("RESULTAT_TOTAL", "MATCH", 3.5),
+    "MATCH_ODDS_AND_BTTS": ("RESULTAT_BTTS", "MATCH", None),
 }
 _TOTAUX = (  # OVER_UNDER_25 -> 2.5 ; FIRST_HALF_GOALS_15 -> 1.5 en 1re mi-temps ; TEAM_A_OVER_UNDER_05 -> domicile
     (re.compile(r"^OVER_UNDER_(\d)5$"), "TOTAL", "MATCH"),
@@ -74,7 +79,8 @@ _TOTAUX = (  # OVER_UNDER_25 -> 2.5 ; FIRST_HALF_GOALS_15 -> 1.5 en 1re mi-temps
     (re.compile(r"^TEAM_A_OVER_UNDER_(\d)5$"), "TOTAL_DOM", "MATCH"),
     (re.compile(r"^TEAM_B_OVER_UNDER_(\d)5$"), "TOTAL_EXT", "MATCH"),
 )
-TENNIS = {"MATCH_ODDS": ("VAINQUEUR", "MATCH", None)}
+# « Set Betting » (02/12/2026) : score exact en sets, issues « 2 - 0 », « 1 - 2 »… (domicile en premier)
+TENNIS = {"MATCH_ODDS": ("VAINQUEUR", "MATCH", None), "SET_BETTING": ("CORRECT_SCORE", "MATCH", None)}
 
 
 def relais(environ=None) -> tuple[str, str, str] | None:
@@ -319,6 +325,14 @@ def _issue(interne: str, nom: str, dom: str, ext: str):
     if interne == "HALF_TIME_FULL_TIME":
         a, _, b = n.partition("/")
         x, y = _cote(a, dom, ext), _cote(b, dom, ext)
+        return f"{x}/{y}" if x and y else None
+    if interne in ("RESULTAT_TOTAL", "RESULTAT_BTTS"):
+        a, sep, b = n.rpartition("/")
+        x, fin = _cote(a, dom, ext) if sep else None, b.strip().lower()
+        if interne == "RESULTAT_TOTAL":
+            y = "PLUS" if fin.startswith("over") else "MOINS" if fin.startswith("under") else None
+        else:
+            y = {"yes": "YES", "no": "NO"}.get(fin)
         return f"{x}/{y}" if x and y else None
     if interne.startswith("TOTAL"):
         return "PLUS" if bas.startswith("over") else "MOINS" if bas.startswith("under") else None

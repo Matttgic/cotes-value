@@ -144,6 +144,14 @@ Vérification : dans le journal du cycle (`etat.json`, étape `betfair`), « rel
 « relais HTTP 404 » = fonction absente, « HTTP 403 » = Betfair refuse aussi la région du relais : essayer
 `BETFAIR_RELAIS_REGION=eu-north-1` (Stockholm). Seuls les hôtes de Betfair sont joignables par la fonction.
 
+**Marchés lus** (02/12/2026) : en plus du résultat, des totaux, des handicaps, des deux équipes marquent, du score
+exact et de mi-temps / fin de match, Betfair donne trois marchés que Pinnacle ne cote pas : « résultat et plus/moins de
+2,5 ou 3,5 buts », « résultat et les deux équipes marquent » (football) et le score exact en sets (tennis). Ils sont
+comparés aux marchés Betclic « Résultat & Nombre total de buts », « Résultat & les 2 équipes marquent » et « Score Final
+Sets ». Les bourses servent alors aussi au contrôle des intitulés, pour ces seuls marchés. Une issue Betclic au format
+inattendu n'est pas devinée : elle est notée dans `marches_inconnus.json` (« betclic-issues »). Comme tous les paris
+Betfair, ces paris restent observés tant que la référence n'est pas validée.
+
 ## Alerte si plus rien ne collecte (Healthchecks)
 
 La page Santé et la relance GitHub tournent sur GitHub ou sur le serveur. Si les deux s'arrêtent, ou si la boucle

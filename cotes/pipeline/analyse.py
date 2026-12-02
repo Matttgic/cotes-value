@@ -31,7 +31,9 @@ def analyser(ctx: Contexte, annexes_apres: bool = False) -> None:
     if not annexes_apres:
         historique_references(ctx, index)
     index_controle = {n: v for n, v in index.items() if n not in registre_sources.hors_controle()}
-    mesures = controle.mesurer(francais, index_controle)
+    # bourses en secours, pour les seuls marchés qu'elles sont seules à coter (controle.MARCHES_BOURSES_SEULES)
+    mesures = controle.mesurer(francais, index_controle,
+                               secours={n: v for n, v in index.items() if n in registre_sources.hors_controle()})
     etat_controle = controle.mettre_a_jour(lire_controle(donnees), mesures, journal["debut"])
     suspects = controle.matchs_suspects(mesures)
     etat_controle["matchs_suspects"] = [

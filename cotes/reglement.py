@@ -333,6 +333,17 @@ def _regler(p: dict, scores: dict[str, tuple[int, int]]) -> str | None:
             return None
         r = lambda a, b: "DOM" if a > b else "EXT" if b > a else "NUL"  # noqa: E731
         return "gagne" if f"{r(*mt)}/{r(d, e)}" == i else "perdu"
+    if m in ("RESULTAT_TOTAL", "RESULTAT_BTTS") and "/" in i:
+        # combinés : les deux conditions à la fois (lignes en ,5 : jamais de remboursement)
+        qui, cond = i.split("/", 1)
+        gagnant = "DOM" if d > e else "EXT" if e > d else "NUL"
+        if m == "RESULTAT_TOTAL":
+            if ligne is None:
+                return None
+            ok = (d + e > ligne) if cond == "PLUS" else (d + e < ligne)
+        else:
+            ok = (d > 0 and e > 0) == (cond == "YES")
+        return "gagne" if gagnant == qui and ok else "perdu"
     return None
 
 
