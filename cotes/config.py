@@ -98,6 +98,7 @@ VARIABLES: dict[str, Variable] = {
     # serveur en direct
     "SERVEUR_DIRECT": Variable("", str, "« oui » sur le serveur en direct"),
     "PERIODE_S": Variable("60", float, "serveur : secondes entre deux cycles"),
+    "WINAMAX_SOCKETS": Variable("2", int, "Winamax : sockets lus en parallèle (1 à 3 ; 1 = un seul, comme avant le 02/12/2026)"),
     "PUBLICATION_S": Variable("300", float, "serveur : secondes entre deux push"),
     "DEPOT": Variable("Matttgic/cotes-value", str, "serveur : dépôt GitHub"),
     "BRANCHE_CODE": Variable("", str, "serveur : branche du code ; vide : branche courante"),
