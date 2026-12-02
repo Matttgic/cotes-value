@@ -460,6 +460,11 @@ def _classe(nom: str, domicile: str, exterieur: str) -> str | None:
         return "MATCH_RESULT_TOTAL"
     if re.match(r"r[ée]sultat\s*&\s*les (?:2|deux) [ée]quipes marquent\s*$", bas) and not m:
         return "MATCH_RESULT_BTTS"
+    # « Double chance & … » : calculés chez la référence depuis ses combinés à six issues (somme de deux issues)
+    if re.match(r"double chance\s*&\s*les (?:2|deux) [ée]quipes marquent\s*$", bas) and not m:
+        return "MATCH_RESULT_BTTS"
+    if re.match(r"double chance\s*&\s*nombre (?:total )?de buts\s*$", bas) and not m:
+        return "MATCH_RESULT_TOTAL"
     if re.match(r"score final sets\s*$", bas) and not m:
         return "SET_SCORE"
     if re.match(r"nombre exact de sets\s*$", bas) and not m:
@@ -739,8 +744,12 @@ def _issue_combinee(nom: str, canon: str, domicile: str, exterieur: str) -> tupl
     reste = texte[:fin.start()]
     while (lien := _LIAISON.search(reste)) and lien.start() < len(reste):
         reste = reste[:lien.start()]
-    qui = _issue(reste.strip(), domicile, exterieur)
-    if qui not in ("HOME", "AWAY", "DRAW"):
+    if re.search(r"\s+ou\s+", reste):                     # « Lyon ou Nul », « Lyon ou Nice » : double chance
+        qui = _double_chance(reste.strip(), domicile, exterieur)
+    else:
+        qui = _issue(reste.strip(), domicile, exterieur)
+        qui = qui if qui in ("HOME", "AWAY", "DRAW") else None
+    if not qui:
         return None
     if canon == "MATCH_RESULT_TOTAL":
         sens = "OVER" if fin.group(1).lower() in ("plus", "+") else "UNDER"

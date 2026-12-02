@@ -343,7 +343,8 @@ def _regler(p: dict, scores: dict[str, tuple[int, int]]) -> str | None:
             ok = (d + e > ligne) if cond == "PLUS" else (d + e < ligne)
         else:
             ok = (d > 0 and e > 0) == (cond == "YES")
-        return "gagne" if gagnant == qui and ok else "perdu"
+        doubles = {"HOME_DRAW": ("DOM", "NUL"), "HOME_AWAY": ("DOM", "EXT"), "DRAW_AWAY": ("NUL", "EXT")}
+        return "gagne" if gagnant in doubles.get(qui, (qui,)) and ok else "perdu"
     return None
 
 

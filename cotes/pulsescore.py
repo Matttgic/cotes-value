@@ -405,7 +405,8 @@ def _marche(canon, libelle, sels, sport, dom, ext, nul_annonce=False):
         # Betfair) : issue « HOME/OVER », « DRAW/YES »… ; ligne du total pour le premier.
         for s in sels:
             r, _, b = str(s.get("canonicalOutcome") or "").partition("/")
-            i = {"HOME": "DOM", "AWAY": "EXT", "DRAW": "NUL"}.get(r)
+            i = {"HOME": "DOM", "AWAY": "EXT", "DRAW": "NUL", "HOME_DRAW": "HOME_DRAW", "HOME_AWAY": "HOME_AWAY",
+                 "DRAW_AWAY": "DRAW_AWAY"}.get(r)
             if canon == "MATCH_RESULT_TOTAL":
                 sens, ligne = {"OVER": "PLUS", "UNDER": "MOINS"}.get(b), s.get("line")
                 if i and sens and ligne is not None:

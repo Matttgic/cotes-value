@@ -468,12 +468,13 @@ def libelle_pari(l: dict) -> str:
     elif m == "HALF_TIME_FULL_TIME":
         a, b = i.split("/")
         s = f"Mi-temps/fin : {eq[a]} / {eq[b]}"
-    elif m == "RESULTAT_TOTAL":
+    elif m in ("RESULTAT_TOTAL", "RESULTAT_BTTS"):
+        eq = {**eq, "HOME_DRAW": f"{dom} ou nul", "HOME_AWAY": f"{dom} ou {ext}", "DRAW_AWAY": f"Nul ou {ext}"}
         a, b = i.split("/")
-        s = f"{eq[a]} et {'plus' if b == 'PLUS' else 'moins'} de {str(ligne).replace('.', ',')} buts"
-    elif m == "RESULTAT_BTTS":
-        a, b = i.split("/")
-        s = f"{eq[a]} et les deux équipes marquent : {'oui' if b == 'YES' else 'non'}"
+        if m == "RESULTAT_TOTAL":
+            s = f"{eq[a]} et {'plus' if b == 'PLUS' else 'moins'} de {str(ligne).replace('.', ',')} buts"
+        else:
+            s = f"{eq[a]} et les deux équipes marquent : {'oui' if b == 'YES' else 'non'}"
     else:
         s = f"{m} {i} {ligne or ''}".strip()
     return re.sub(r"\s+", " ", s + PERIODES.get(l["periode"], f" ({l['periode']})")).strip()
