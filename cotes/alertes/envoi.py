@@ -194,6 +194,22 @@ def choix_pushover(env=None, ouvrir=urlopen, donnees: Path | None = None,
     return {c for c in cles if c in NOMS or c in SPECIALES}, [], source
 
 
+def _raison_pushover(e: HTTPError, jeton: str, cle: str) -> str:
+    """Raison donnée par Pushover (champ ``errors`` de la réponse JSON), sans jeton ni clé ; vide si illisible.
+    Audit du 02/12/2026 : des « HTTP 400 » à chaque cycle, sans moyen de savoir quel champ était refusé."""
+    try:
+        erreurs = json.loads(e.read().decode("utf-8", "replace")).get("errors")
+    except Exception:  # noqa: BLE001 - corps absent, non JSON ou déjà lu
+        return ""
+    if not isinstance(erreurs, list):
+        return ""
+    texte = " ; ".join(str(x) for x in erreurs)
+    for secret in (jeton, cle):
+        if secret:
+            texte = texte.replace(secret, "…")
+    return f" : {texte[:200]}" if texte else ""
+
+
 def poster_pushover(alertes: list[dict], env=None, ouvrir=urlopen, horloge=time.monotonic, apres_envoi=None) -> dict:
     """Une requête par alerte. Ne lève jamais ; ni le jeton ni la clé n'apparaissent dans le résultat. ``apres_envoi``
     (id) : appelé après chaque envoi accepté (mémorisation immédiate : un processus coupé en route ne renvoie pas)."""
@@ -222,7 +238,7 @@ def poster_pushover(alertes: list[dict], env=None, ouvrir=urlopen, horloge=time.
                 continue
             bilan["erreurs"].append(f"HTTP {code}")
         except HTTPError as e:
-            bilan["erreurs"].append(f"HTTP {e.code}")
+            bilan["erreurs"].append(f"HTTP {e.code}" + _raison_pushover(e, jeton, cle))
             if e.code == 429:                   # quota mensuel : inutile d'insister
                 bilan["echecs"] += 1
                 break
