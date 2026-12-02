@@ -50,7 +50,10 @@ def test_resultat_et_total_de_bout_en_bout():
 def test_resultat_et_les_deux_equipes_marquent():
     ref = _betfair("MATCH_ODDS_AND_BTTS", [("Lyon/Yes", 4.0, 4.2), ("Lyon/No", 3.2, 3.3), ("The Draw/Yes", 5.0, 5.2),
                                            ("The Draw/No", 9.0, 9.4), ("Nice/Yes", 7.0, 7.4), ("Nice/No", 8.0, 8.6)])
-    assert {l["issue"] for l in ref} == {"DOM/YES", "DOM/NO", "NUL/YES", "NUL/NO", "EXT/YES", "EXT/NO"}
+    p = {l["issue"]: l["proba_juste"] for l in ref}
+    assert {"DOM/YES", "DOM/NO", "NUL/YES", "NUL/NO", "EXT/YES", "EXT/NO"} <= set(p)
+    # « Lyon ou nul et les deux équipes marquent » = Lyon/oui + nul/oui (PMU, Betclic double chance)
+    assert abs(p["HOME_DRAW/YES"] - (p["DOM/YES"] + p["NUL/YES"])) < 1e-6 and "HOME_AWAY/NO" in p
     fr = _betclic("Résultat & les 2 équipes marquent", [("Lyon & Oui", 5.2), ("Lyon & Non", 3.0),
                                                        ("Nice et les 2 équipes ne marquent pas", 7.0)])
     assert {l["issue"] for l in fr} == {"DOM/YES", "DOM/NO", "EXT/NO"}
@@ -82,3 +85,38 @@ def test_controle_des_intitules_par_les_bourses_pour_ces_seuls_marches():
     assert controle.mesurer(fr, {}, secours=index) and not controle.mesurer(fr, {})
     autre = [{**fr[0], "marche": "RESULTAT_1N2", "issue": "DOM"}]          # marché coté par Pinnacle : pas de secours
     assert not controle.mesurer(autre, {}, secours=index)
+
+
+def _pmu(libelle, dom="Arsenal", ext="Brighton"):
+    from cotes.direct import pmu
+    off = {"eventId": 1, "criterion": {"label": libelle, "englishLabel": ""}, "betOfferType": {"englishName": "Yes/No"},
+           "outcomes": [{"label": "Oui", "type": "OT_YES", "odds": 2600, "status": "OPEN"},
+                        {"label": "Non", "type": "OT_NO", "odds": 1450, "status": "OPEN"}]}
+    e = pmu.evenement_depuis({"id": 1, "homeName": dom, "awayName": ext}, [off])
+    ev = {"eventId": "1", "home": dom, "away": ext, "startTime": DEBUT, "markets": e["markets"] if e else []}
+    return [(l["marche"], l["ligne"], l["issue"]) for l in traduire(ev, "pmu", "football", T)]
+
+
+def test_combines_pmu_seul_le_oui_a_son_equivalent():
+    assert _pmu("Arsenal gagne et les deux équipes marquent") == [("RESULTAT_BTTS", None, "DOM/YES")]
+    assert _pmu("Brighton gagne ou match nul et plus de 2,5 buts dans le match") == [
+        ("RESULTAT_TOTAL", 2.5, "DRAW_AWAY/PLUS")]
+    assert _pmu("L'une des équipes gagne et les deux équipes marquent") == [("RESULTAT_BTTS", None, "HOME_AWAY/YES")]
+    assert _pmu("L'une des équipes gagne et plus de 3,5 buts dans le match") == [("RESULTAT_TOTAL", 3.5, "HOME_AWAY/PLUS")]
+    assert _pmu("Chelsea gagne et les deux équipes marquent") == []                # autre équipe : ignoré
+    assert _pmu("Arsenal gagne au moins l'une des mi-temps") == []
+
+
+def test_double_chance_et_combine_betclic_regle_et_libelle():
+    fr = _betclic("Double chance & les deux équipes marquent", [("Lyon ou Nul & Oui", 2.9), ("Lyon ou Nice & Non", 2.2)])
+    assert {l["issue"] for l in fr} == {"HOME_DRAW/YES", "HOME_AWAY/NO"}
+    fr = _betclic("Double chance & nombre de buts", [("Lyon ou Nul & Plus de 2,5 buts", 2.4), ("Nul ou Nice & Moins de 2,5", 2.6)])
+    assert {(l["ligne"], l["issue"]) for l in fr} == {(2.5, "HOME_DRAW/PLUS"), (2.5, "DRAW_AWAY/MOINS")}
+    p = {"marche": "RESULTAT_TOTAL", "periode": "MATCH", "issue": "HOME_DRAW/PLUS", "ligne": 2.5,
+         "domicile": "Lyon", "exterieur": "Nice"}
+    assert reglement.regler(p, {"MATCH": (2, 2)}) == "gagne" and reglement.regler(p, {"MATCH": (1, 2)}) == "perdu"
+    assert reglement.regler({**p, "issue": "HOME_AWAY/PLUS"}, {"MATCH": (2, 2)}) == "perdu"
+    assert comparaison.libelle_pari(p).startswith("Lyon ou nul et plus de 2,5 buts")
+    assert marches.inverser(p)["issue"] == "DRAW_AWAY/PLUS"
+    assert comparaison.libelle_pari({"marche": "HANDICAP", "periode": "MATCH", "issue": "DOM", "ligne": -1.5,
+                                     "domicile": "Lyon", "exterieur": "Nice"}).startswith("Lyon -1,5")

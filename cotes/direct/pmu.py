@@ -470,9 +470,58 @@ def _score(libelle: str) -> str | None:
     return f"{m.group(1)}-{m.group(2)}" if m else None
 
 
+_COMBI_EQUIPE = re.compile(r"^(?P<qui>.+?) gagne(?P<nul> ou match nul)? et (?:(?P<btts>les deux [ée]quipes marquent)|"
+                           r"plus de (?P<ligne>\d+(?:[.,]5)) buts? dans le match)\s*$", re.I)
+_COMBI_UNE = re.compile(r"^l['’]une des (?:deux )?[ée]quipes gagne et (?:(?P<btts>les deux [ée]quipes marquent)|"
+                        r"plus de (?P<ligne>\d+(?:[.,]5)) buts? dans le match)\s*$", re.I)
+
+
+def _combine(libelle: str, domicile: str, exterieur: str) -> tuple[str, str, str, float | None] | None:
+    """Combinés PMU à deux issues (oui/non) cotés par Betfair (02/12/2026) : « Arsenal gagne et les deux équipes
+    marquent », « Arsenal gagne ou match nul et plus de 2,5 buts dans le match », « L'une des équipes gagne et… ».
+    (marché PulseScore, premier terme, condition, ligne) ; seul le « oui » a son équivalent chez la référence."""
+    texte = (libelle or "").strip()
+    m = _COMBI_UNE.match(texte)
+    if m:
+        qui = "HOME_AWAY"
+    else:
+        m = _COMBI_EQUIPE.match(texte)
+        cote = _cote_equipe(m["qui"], domicile, exterieur) if m else None
+        if not cote:
+            return None
+        qui = {"DOM": "HOME", "EXT": "AWAY"}[cote]
+        if m["nul"]:
+            qui = "HOME_DRAW" if qui == "HOME" else "DRAW_AWAY"
+    if m["btts"]:
+        return "MATCH_RESULT_BTTS", qui, "YES", None
+    return "MATCH_RESULT_TOTAL", qui, "OVER", float(m["ligne"].replace(",", "."))
+
+
+def _marche_combine(offre: dict, combi: tuple, libelle: str) -> dict | None:
+    canon, qui, cond, ligne = combi
+    selections = []
+    for issue in offre.get("outcomes") or []:
+        if not isinstance(issue, dict) or issue.get("status") not in (None, "OPEN"):
+            continue
+        cote, type_issue = _cote(issue.get("odds")), _ISSUES.get(str(issue.get("type") or ""))
+        if cote is None or type_issue not in ("YES", "NO"):
+            continue
+        # « non » : le contraire du combiné, sans équivalent chez la référence (gardé pour un marché à deux issues)
+        selections.append({"canonicalOutcome": f"{qui}/{cond}" if type_issue == "YES" else "CONTRAIRE",
+                           "rawName": str(issue.get("label") or ""), "odds": cote, "line": ligne})
+    if len(selections) < 2:
+        return None
+    return {"marketId": offre.get("id"), "canonicalMarket": canon, "rawName": libelle, "period": "FULL_TIME",
+            "selections": selections}
+
+
 def marche_depuis(offre: dict, domicile: str, exterieur: str) -> dict | None:
     if not isinstance(offre, dict) or _exclu(offre):
         return None
+    libelle_fr = str((offre.get("criterion") or {}).get("label") or "")
+    combi = _combine(libelle_fr, domicile, exterieur)
+    if combi:
+        return _marche_combine(offre, combi, libelle_fr)
     classe = _canonique(offre, domicile, exterieur)
     if not classe:
         crit = offre.get("criterion") or {}

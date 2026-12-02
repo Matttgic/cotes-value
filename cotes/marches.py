@@ -101,6 +101,34 @@ def deriver_double_chance(lignes: list[dict]) -> list[dict]:
             if "liquidite" in base:
                 nv["liquidite"] = min(g[a].get("liquidite") or 0, g[b].get("liquidite") or 0)
             out.append(nv)
+    return out + deriver_combines_double_chance(lignes)
+
+
+def deriver_combines_double_chance(lignes: list[dict]) -> list[dict]:
+    """« Lyon ou nul et plus de 2,5 buts », « l'une des équipes gagne et les deux équipes marquent »… (PMU, Betclic),
+    calculés depuis les combinés à six issues de la référence (Betfair) : somme de deux issues, comme la double
+    chance depuis le 1N2 (02/12/2026). Issue « HOME_DRAW/PLUS », « HOME_AWAY/YES »…"""
+    groupes: dict[tuple, dict[str, dict]] = {}
+    for l in lignes:
+        if l["marche"] in ("RESULTAT_TOTAL", "RESULTAT_BTTS") and l.get("proba_juste") and "/" in str(l["issue"]):
+            qui, cond = l["issue"].split("/", 1)
+            groupes.setdefault((l["match_id"], l["marche"], l["periode"], l.get("ligne"), l.get("cle_marche"), cond),
+                               {})[qui] = l
+    out = []
+    for (_, _, _, _, cm, cond), g in groupes.items():
+        if not {"DOM", "NUL", "EXT"} <= set(g):
+            continue
+        for issue, (a, b) in DOUBLE_CHANCE.items():
+            p = g[a]["proba_juste"] + g[b]["proba_juste"]
+            if not 0 < p < 1:
+                continue
+            nv = {**g[a], "issue": f"{issue}/{cond}", "proba_juste": round(p, 6), "cote_juste": round(1 / p, 4),
+                  "cote": None, "cle_marche": f"{cm}|dc"}
+            if "ecart_achat_vente" in g[a]:
+                nv["ecart_achat_vente"] = max(g[a].get("ecart_achat_vente") or 0, g[b].get("ecart_achat_vente") or 0)
+            if "liquidite" in g[a]:
+                nv["liquidite"] = min(g[a].get("liquidite") or 0, g[b].get("liquidite") or 0)
+            out.append(nv)
     return out
 
 
