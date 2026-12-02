@@ -454,6 +454,14 @@ def _classe(nom: str, domicile: str, exterieur: str) -> str | None:
     # nombre de sets, nombre exact de sets et « Nème set (Oui/Non) » (total de sets, Polymarket au tennis).
     if re.match(r"mi-temps\s*/\s*fin (?:de )?match\s*$", bas) and not m:
         return "HALF_TIME_FULL_TIME"
+    # Combinés cotés par Betfair (« Match Odds and Over/Under », « Match Odds and BTTS ») et score en sets (« Set
+    # Betting ») : lus issue par issue (_marches_combines) ; une issue au format inattendu est notée, jamais devinée.
+    if re.match(r"r[ée]sultat\s*&\s*nombre total de buts\s*$", bas) and not m:
+        return "MATCH_RESULT_TOTAL"
+    if re.match(r"r[ée]sultat\s*&\s*les (?:2|deux) [ée]quipes marquent\s*$", bas) and not m:
+        return "MATCH_RESULT_BTTS"
+    if re.match(r"score final sets\s*$", bas) and not m:
+        return "SET_SCORE"
     if re.match(r"nombre exact de sets\s*$", bas) and not m:
         return "SETS_EXACTS"
     if re.match(r"nombre total de sets\s*$", bas) and not m:
@@ -633,6 +641,8 @@ def marches_pulse(marche: dict, domicile: str, exterieur: str, sport: str | None
         return _marches_handicap(marche, domicile, exterieur, sport)
     if canon in ("SETS_EXACTS", "SET_JOUE"):
         return _marches_sets(marche, canon)
+    if canon in ("MATCH_RESULT_TOTAL", "MATCH_RESULT_BTTS", "SET_SCORE"):
+        return _marches_combines(marche, canon, domicile, exterieur)
     selections = []
     for offre in marche.get("selections") or []:
         nom = str(offre.get("nom") or "")
@@ -700,6 +710,61 @@ def _marches_sets(marche: dict, canon: str) -> list[dict]:
     return [{"marketId": f"{marche.get('nom')}|sets", "canonicalMarket": "TOTAL_SETS", "rawName": "Nombre total de sets",
              "period": "FULL_TIME", "selections": [{"canonicalOutcome": sens, "rawName": nom, "odds": cote, "line": ligne}
                                                    for sens, ligne, cote, nom in paires]}]
+
+
+_FIN_TOTAL = re.compile(r"(plus|moins|\+|-)\s*(?:de\s*)?(\d+(?:[.,]5))\s*(?:buts?)?\s*$", re.I)
+_FIN_BTTS = re.compile(r"(oui|non|ne marquent pas|marquent)\s*$", re.I)
+_SCORE_SETS = re.compile(r"^(.*?)\s*([0-3])\s*(?:-|:|à|sets? à)\s*([0-3])\s*(?:sets?)?\s*$", re.I)
+_LIAISON = re.compile(r"\s*(?:&|/|,|-|\bet\b|les (?:2|deux) [ée]quipes)\s*$", re.I)
+
+
+def _issue_combinee(nom: str, canon: str, domicile: str, exterieur: str) -> tuple[str, float | None] | None:
+    """(issue PulseScore, ligne) d'une issue de combiné ou de score en sets ; None si le format n'est pas reconnu."""
+    texte = nom.strip()
+    if canon == "SET_SCORE":
+        m = _SCORE_SETS.match(texte)
+        if not m:
+            return None
+        a, b, qui = int(m.group(2)), int(m.group(3)), m.group(1).strip(" &-:")
+        if qui:                                   # « Alcaraz 2-1 » : score du joueur nommé
+            cote = _issue(qui, domicile, exterieur)
+            if cote not in ("HOME", "AWAY"):
+                return None
+            if cote == "AWAY":
+                a, b = b, a
+        return (f"{a}-{b}", None) if a != b and max(a, b) >= 2 else None
+    fin = (_FIN_TOTAL if canon == "MATCH_RESULT_TOTAL" else _FIN_BTTS).search(texte)
+    if not fin or fin.start() == 0:
+        return None
+    reste = texte[:fin.start()]
+    while (lien := _LIAISON.search(reste)) and lien.start() < len(reste):
+        reste = reste[:lien.start()]
+    qui = _issue(reste.strip(), domicile, exterieur)
+    if qui not in ("HOME", "AWAY", "DRAW"):
+        return None
+    if canon == "MATCH_RESULT_TOTAL":
+        sens = "OVER" if fin.group(1).lower() in ("plus", "+") else "UNDER"
+        return f"{qui}/{sens}", float(fin.group(2).replace(",", "."))
+    oui = fin.group(1).lower() in ("oui", "marquent")
+    return f"{qui}/{'YES' if oui else 'NO'}", None
+
+
+def _marches_combines(marche: dict, canon: str, domicile: str, exterieur: str) -> list[dict]:
+    """Un marché PulseScore par ligne (combiné résultat et total), sinon un seul. Issue illisible : notée dans
+    marches_inconnus.json (« betclic-issues »), pour régler le format sur les vraies données."""
+    par_ligne: dict = {}
+    for offre in marche.get("selections") or []:
+        nom = str(offre.get("nom") or "")
+        lu = _issue_combinee(nom, canon, domicile, exterieur)
+        if lu is None:
+            inconnus.noter("betclic-issues", f"{marche.get('nom')} : {nom}")
+            continue
+        issue, ligne = lu
+        par_ligne.setdefault(ligne, []).append({"canonicalOutcome": issue, "rawName": nom, "odds": offre["cote"],
+                                                "line": ligne})
+    return [{"marketId": f"{marche.get('nom')}|{ligne}", "canonicalMarket": canon,
+             "rawName": marche.get("nom") or "", "period": "FULL_TIME", "selections": sels}
+            for ligne, sels in par_ligne.items() if len(sels) >= 2]
 
 
 def marche_pulse(marche: dict, domicile: str, exterieur: str) -> dict | None:

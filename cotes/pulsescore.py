@@ -174,7 +174,8 @@ HANDICAP_DEMI_PROLONGATION = {("winamax", "hockey")}
 # 22/11/2026). Le contrôle de conformité vérifie cette période contre le handicap match entier de Pinnacle.
 PERIODE_FORCEE = {("unibet-fr", "basket"): {"HANDICAP": "MATCH"}}
 # marchés où le nul existe : forcément sur le temps réglementaire
-MARCHES_AVEC_NUL = {"RESULTAT_1N2", "DOUBLE_CHANCE", "DRAW_NO_BET", "HANDICAP_3", "HALF_TIME_FULL_TIME"}
+MARCHES_AVEC_NUL = {"RESULTAT_1N2", "DOUBLE_CHANCE", "DRAW_NO_BET", "HANDICAP_3", "HALF_TIME_FULL_TIME", "RESULTAT_TOTAL",
+                    "RESULTAT_BTTS"}
 
 
 def _temps_reglementaire(libelle: str) -> bool:
@@ -398,6 +399,24 @@ def _marche(canon, libelle, sels, sport, dom, ext, nul_annonce=False):
         for s in sels:
             m = re.match(r"^\s*(\d+)\s*[-:]\s*(\d+)\s*$", s.get("rawName") or "")
             if m:
+                yield "CORRECT_SCORE", None, f"{m.group(1)}-{m.group(2)}", s
+    elif canon in ("MATCH_RESULT_TOTAL", "MATCH_RESULT_BTTS"):
+        # Combinés « résultat et total de buts » / « résultat et les deux équipes marquent » (02/12/2026, cotés par
+        # Betfair) : issue « HOME/OVER », « DRAW/YES »… ; ligne du total pour le premier.
+        for s in sels:
+            r, _, b = str(s.get("canonicalOutcome") or "").partition("/")
+            i = {"HOME": "DOM", "AWAY": "EXT", "DRAW": "NUL"}.get(r)
+            if canon == "MATCH_RESULT_TOTAL":
+                sens, ligne = {"OVER": "PLUS", "UNDER": "MOINS"}.get(b), s.get("line")
+                if i and sens and ligne is not None:
+                    yield "RESULTAT_TOTAL", float(ligne), f"{i}/{sens}", s
+            elif i and b in ("YES", "NO"):
+                yield "RESULTAT_BTTS", None, f"{i}/{b}", s
+    elif canon == "SET_SCORE" and sport == "tennis":
+        # score exact en sets (« 2-1 », domicile en premier), comme le « Set Betting » de Betfair
+        for s in sels:
+            m = re.match(r"^\s*([0-3])\s*-\s*([0-3])\s*$", str(s.get("canonicalOutcome") or ""))
+            if m and max(int(m.group(1)), int(m.group(2))) >= 2 and m.group(1) != m.group(2):
                 yield "CORRECT_SCORE", None, f"{m.group(1)}-{m.group(2)}", s
     elif canon == "HALF_TIME_FULL_TIME":
         for s in sels:
