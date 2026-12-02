@@ -118,6 +118,8 @@ FICHIERS: dict[str, Fichier] = {
                                               "réserves des lecteurs directs, props, historique des cotes"),
     "memoire/controle.json.gz": Fichier("memoire", _MEMOIRE, [_CYCLE], [_CYCLE], "contrôle de chaque cycle"),
     "memoire/smarkets_cache.json.gz": Fichier("memoire", _MEMOIRE, [_CYCLE], [_CYCLE], "Smarkets relu toutes les 15 min"),
+    "memoire/unibet_refus.json.gz": Fichier("memoire", _MEMOIRE, [_CYCLE], [_CYCLE],
+                                            "refus 403 de suite de l'accueil Unibet (pause entre deux essais)"),
     "memoire/pinnacle_secours_cache.json.gz": Fichier("memoire", _MEMOIRE, ["cotes/pinnacle_secours.py"],
                                                       ["cotes/pinnacle_secours.py"]),
     "memoire/derive_sources.json.gz": Fichier("memoire", _MEMOIRE, ["cotes/derive.py"], ["cotes/derive.py"]),

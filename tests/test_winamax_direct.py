@@ -290,3 +290,29 @@ def test_volley_nfl_handball_lisent_totaux_et_handicaps():
     assert winamax._canon("football_americain", 225) == "OVER_UNDER"
     assert winamax._canon("football_americain", 223) == "ASIAN_HANDICAP"
     assert winamax._canon("handball", 18) == "OVER_UNDER"
+
+
+def test_sports_repartis_en_deux_files_equilibrees_ordre_garde():
+    from cotes.direct import winamax as W
+    demandes = W.sports_demandes(None)
+    files = W.repartir(demandes, 2)
+    assert len(files) == 2 and sorted(d for f in files for d in f) == sorted(demandes)
+    poids = [sum(1 + len(W.FILTRES.get(s, ())) + len(W.FILTRES_JOUEURS.get(s, ())) for _, s in f) for f in files]
+    assert abs(poids[0] - poids[1]) <= 2
+    for f in files:
+        assert f == [d for d in demandes if d in f]
+    assert W.repartir(demandes, 1) == [demandes]
+    assert W.repartir([(1, "football")], 2) == [[(1, "football")]]
+
+
+def test_deux_sockets_meme_resultat_qu_un_seul(monkeypatch):
+    monkeypatch.setattr(winamax, "FILTRES", {})
+    routes = {"sport:1": _sport_avec_marches(), "sport:2": {"matches": {}}}
+    seul, meta1 = winamax.collecter({"football", "basket"}, 36, transport=Memoire(routes), maintenant=MAINTENANT)
+    crees = []
+    monkeypatch.setattr(winamax, "Socket", lambda pause=None: crees.append(Memoire(routes)) or crees[-1])
+    double, meta2 = winamax.collecter({"football", "basket"}, 36, maintenant=MAINTENANT, sockets=2)
+    assert len(crees) == 2 and meta2["sockets"] == 2 and meta2["ok"] == meta1["ok"]
+    assert sorted(map(json.dumps, double)) == sorted(map(json.dumps, seul))
+    assert sorted({r for c in crees for r, _ in c.demandes}) == ["sport:1", "sport:2"]
+    assert all(len({r for r, _ in c.demandes}) == 1 for c in crees)      # un sport par socket
