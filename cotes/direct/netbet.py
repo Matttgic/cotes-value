@@ -453,8 +453,10 @@ def marche_depuis(offre: dict, home: str, away: str) -> dict | None:
         canon = "DOUBLE_CHANCE"
     elif style == "handicap_2ways":
         canon = "ASIAN_HANDICAP"
-    elif re.match(r"qui va gagner le match ?\?", libelle.casefold()):
-        canon = "MATCH_RESULT"            # règle (prolongations, tirs au but) lue dans le libellé par traduire
+    elif re.match(r"qui va gagner le (?:match|combat) ?\?", libelle.casefold()):
+        # règle (prolongations, tirs au but) lue dans le libellé par traduire ; « Qui va gagner le combat ?
+        # (remboursé si match nul) » (MMA, boxe) : vainqueur à deux issues, comme chez Pinnacle (02/12/2026)
+        canon = "MATCH_RESULT"
     elif m_set := re.match(r"set ([1-4]) - qui va gagner le set", libelle.casefold()):
         canon = "MATCH_RESULT"
         libelle = f"{m_set.group(1)}e set - {libelle}"   # « 1e set » : période SET1 pour traduire

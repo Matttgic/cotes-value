@@ -27,4 +27,10 @@ def _netbet(label):
 def test_netbet_vainqueur_et_set():
     assert _netbet("Qui va gagner le match ? (prolongations incluses)") == {("VAINQUEUR", "MATCH")}
     assert _netbet("Set 2 - Qui va gagner le set ?") == {("VAINQUEUR", "SET2")}
-    assert _netbet("Qui va gagner le combat ? (remboursé si match nul)") is None
+    # MMA et boxe (02/12/2026) : remboursé si nul, comme le vainqueur à deux issues de Pinnacle
+    m = netbet.marche_depuis({"order": "x", "selection_order_type": "2ways", "bets": [
+        {"label": "Qui va gagner le combat ? (remboursé si match nul)",
+         "selections": [{"label": "Jones", "odds": 1.5}, {"label": "Aspinall", "odds": 2.6}]}]}, "Jones", "Aspinall")
+    ev = {"eventId": "1", "home": "Jones", "away": "Aspinall", "startTime": "2026-11-14T18:00:00Z", "markets": [m]}
+    assert {(l["marche"], l["periode"]) for l in traduire(ev, "netbet", "mma", "2026-11-13T00:00:00Z")} == {
+        ("VAINQUEUR", "MATCH")}
