@@ -316,10 +316,10 @@ def test_sports_vides_ne_contactent_pas_le_reseau():
 def test_bilan_affiche_ecart_vs_smarkets(tmp_path):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
     import site_web
-    pari = {"id": "p1", "simulation": "A", "reference": "Polymarket", "match_id": "m1", "marche": "TOTAL",
+    pari = {"id": "p1", "simulation": "A", "reference": "Pinnacle", "match_id": "m1", "marche": "TOTAL",
             "periode": "MATCH", "ligne": 2.5, "issue": "PLUS", "detecte": "2026-10-01T10:00:00+00:00",
             "statut": "gagne", "cote": 2.1, "bookmaker": "Betclic", "sport": "football", "mise": 10,
-            "gain": 11, "clv": 0.02, "ecart": 0.04, "ecart_smarkets": 0.03, "domicile": "Fulham",
+            "gain": 11, "clv": 0.02, "ecart": 0.04, "ecart_smarkets": 0.03, "ecart_polymarket": 0.04, "domicile": "Fulham",
             "exterieur": "Crystal Palace", "pari": "Plus de 2,5"}
     (tmp_path / "paris.json").write_text(json.dumps([pari]), encoding="utf-8")
     html = site_web.construire(tmp_path, tmp_path / "site").read_text(encoding="utf-8")

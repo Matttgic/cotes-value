@@ -47,9 +47,8 @@ REPRISES = {"Winamax": "2026-12-01T18:00:00+00:00"}
 SPORTS_EXCLUS: tuple[str, ...] = ()
 MARCHES_EXCLUS_PAR_SPORT: dict[str, tuple[str, ...]] = {}
 AVANCE_MAX_PRISE_H = 24.0
-# Observation des paris pris de 24 à 36 h avant le match (horizon de la collecte), décidée le 30/11/2026 : audit du
-# 30/11, +10 % puis +25 % de ROI sur 274 paris d'avant le 19/11 (écart ≥ 4 %, sans Betclic). Pris et réglés, jamais
-# alertés ni comptés dans les bilans (hors règle à 24 h), pour juger sur des paris neufs.
+# Horizon de prise : 36 h avant le match (horizon de la collecte). Les paris de 24 à 36 h, observés du 30/11 au 3/12,
+# sont joués depuis le 3/12 (``AVANCE_MAX_JEU_H``) ; la règle figée du 14/11 reste jugée à 24 h.
 AVANCE_MAX_OBSERVATION_H = 36.0
 INF = float("inf")
 # Âge maximal de chaque lecture (cote française et références) à la décision. 15 min jusqu'au 20/11/2026 ; audit du
@@ -92,27 +91,22 @@ def motif_hors_regle(p: dict, avance_max_h: float = AVANCE_MAX_PRISE_H) -> str |
     return None
 
 
-# Paris joués (choix de l'utilisateur le 30/11/2026, docs/analyses-filtres/2026-11-30.md) : la règle de prise, plus
-# écart ≥ 4 % et hors Betclic. Sur tout le suivi : +669 € au lieu de +626 €, 14 paris par jour au lieu de 38, pire
-# semaine −134 € au lieu de −336 € (Kelly ⅛ × sources, 1 000 €). Les autres paris de la règle restent pris et réglés
-# (« observés ») : ils nourrissent l'analyse des filtres tous les 10 jours et le jugement de la règle figée du 14/11,
-# mais sortent des alertes et des bilans du site. Seulement pour les paris repérés depuis JEU_DEPUIS : ceux d'avant
-# ont été alertés et restent dans les bilans tels qu'ils ont été proposés.
+# Règle jouée (filtre B, choix de l'utilisateur le 3/12/2026, docs/analyses-filtres/2026-12-03-filtres.md) : la règle de
+# prise jusqu'à 36 h avant le match, écart ≥ 4 %, Betclic à écart ≥ 10 %, Winamax et Polymarket seulement si une 2ᵉ
+# référence repère la même cote, référence Betfair observée. Appliquée à TOUS les paris, anciens compris : les bilans
+# du site suivent la règle du jour (5/10 → 3/12 : +947 €, ROI +15 %, pire semaine −96 €, Kelly ⅛ × sources, 1 000 €).
+# Les autres paris restent pris et réglés (« observés ») : ils nourrissent l'analyse des filtres et le jugement de la
+# règle figée du 14/11 (24 h, ``motif_hors_regle``), mais sortent des alertes et des bilans.
+# - écart ≥ 4 % (30/11) : écart 3–4 %, 39 % des paris pour 0 € sur les deux périodes ;
+# - Betclic à 10 % (1/12) : CLV +13,7 % puis +10,3 %, ROI +6,6 % puis +9,1 % (64 paris), en dessous ROI négatif ;
+# - Winamax à 2 sources (1/12) : CLV +5,6 % puis +10,0 % (33 paris), une seule source CLV −0,5 % ;
+# - Polymarket seul (3/12) : depuis l'élargissement de sa lecture (8/11), 87 paris, ROI −39 %, CLV Pinnacle −3,8 % ;
+# - 24 à 36 h (3/12) : 255 paris, ROI +11,8 %, CLV +2,6 %, positifs sur les deux moitiés.
 ECART_MIN_JEU = 0.04
+AVANCE_MAX_JEU_H = 36.0
 BOOKMAKERS_OBSERVES = ("Betclic",)
-JEU_DEPUIS = "2026-11-30T20:00:00+00:00"
-# Jeu du 1/12/2026 (docs/analyses-filtres/2026-12-01-winamax-betclic.md), pour les paris repérés depuis JEU_V2_DEPUIS :
-# - Betclic joué de nouveau à écart ≥ 10 % : CLV +13,7 % puis +10,3 %, ROI +6,6 % puis +9,1 % sur les deux moitiés
-#   (64 paris du 5/10 au 30/11) ; en dessous, CLV +1,6 % et ROI négatif sur la 2ᵉ moitié : toujours observé ;
-# - Winamax joué s'il est repéré par 2 sources ou plus : CLV +5,6 % puis +10,0 %, ROI +52 % puis +87 % (33 paris) ;
-#   une seule source : CLV −0,5 %, observé.
-JEU_V2_DEPUIS = "2026-12-01T18:00:00+00:00"
 ECART_MIN_BETCLIC = 0.10
 SOURCES_MIN_WINAMAX = 2
-# Jeu du 3/12/2026 (docs/analyses-filtres/2026-12-03-filtres.md), pour les paris repérés depuis JEU_V3_DEPUIS : une cote
-# repérée par Polymarket seul (aucune autre référence) n'est plus jouée, seulement observée. Depuis l'élargissement de
-# la lecture Polymarket (8/11) : 87 paris, ROI −39 %, CLV Pinnacle −3,8 % ; confirmée par une 2ᵉ source, elle reste jouée.
-JEU_V3_DEPUIS = "2026-12-03T15:00:00+00:00"
 REFERENCES_SEULES_OBSERVEES = ("Polymarket",)
 # Références reprises à l'essai : leurs paris sont pris et réglés, jamais alertés ni comptés, jusqu'à ce que leur CLV
 # soit jugée. Betfair (relais en Irlande, 2/12/2026) : 68 paris d'octobre, ROI +2,6 %, sans CLV mesurée ; à juger.
@@ -120,26 +114,21 @@ REFERENCES_OBSERVEES = ("Betfair",)
 
 
 def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
-    """Pourquoi un pari n'est ni alerté ni compté dans les bilans, ou None s'il est joué : hors règle de prise
-    (``motif_hors_regle``), ou dans la règle mais seulement observé (écart < 4 %, Betclic sous 10 % d'écart, Winamax
-    ou Polymarket d'une seule source ; repéré depuis ``JEU_DEPUIS``). ``sources`` : nombre de références qui repèrent la même cote
-    française (``compteur_sources``) ; inconnu = une."""
-    motif = motif_hors_regle(p)
+    """Pourquoi un pari n'est ni alerté ni compté dans les bilans, ou None s'il est joué : hors règle de prise à 36 h
+    (``motif_hors_regle``), ou dans la règle mais seulement observé (écart < 4 %, Betclic sous 10 % d'écart, Winamax ou
+    Polymarket d'une seule source, référence Betfair). Même règle pour tous les paris, quelle que soit leur date.
+    ``sources`` : nombre de références qui repèrent la même cote française (``compteur_sources``) ; inconnu = une."""
+    motif = motif_hors_regle(p, AVANCE_MAX_JEU_H)
     if motif:
         return motif
-    t = _heure(p.get("detecte"))
-    if not t or not t.tzinfo or t < _heure(JEU_DEPUIS):
-        return None
     ecart = p.get("ecart")
     if _nombre_fini(ecart) and round(ecart, 6) < ECART_MIN_JEU:
         return "écart < 4 % (observé)"
-    if p.get("bookmaker") in BOOKMAKERS_OBSERVES:
-        if t < _heure(JEU_V2_DEPUIS) or not _nombre_fini(ecart) or round(ecart, 6) < ECART_MIN_BETCLIC:
-            return f"{p['bookmaker']} (observé)"
+    if p.get("bookmaker") in BOOKMAKERS_OBSERVES and (not _nombre_fini(ecart) or round(ecart, 6) < ECART_MIN_BETCLIC):
+        return f"{p['bookmaker']} (observé)"
     if p.get("bookmaker") == "Winamax" and (sources or 1) < SOURCES_MIN_WINAMAX:
         return "Winamax, 1 source (observé)"
-    if (p.get("reference") in REFERENCES_SEULES_OBSERVEES and (sources or 1) < 2
-            and t >= _heure(JEU_V3_DEPUIS)):
+    if p.get("reference") in REFERENCES_SEULES_OBSERVEES and (sources or 1) < 2:
         return f"{p['reference']} seul (observé)"
     if p.get("reference") in REFERENCES_OBSERVEES:
         return f"référence {p['reference']} (observé)"
@@ -147,8 +136,8 @@ def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
 
 
 def observe(p: dict, sources: int | None = None) -> bool:
-    """Pari pris seulement pour être observé : ni alerte ni bilan. Écart < 4 %, Betclic sous 10 % d'écart ou Winamax
-    d'une seule source (``motif_hors_jeu``), ou pris de 24 à 36 h avant le match (``AVANCE_MAX_OBSERVATION_H``)."""
+    """Pari pris seulement pour être observé : ni alerte ni bilan (``motif_hors_jeu``), mais dans l'horizon de prise
+    (``AVANCE_MAX_OBSERVATION_H``)."""
     return motif_hors_regle(p, AVANCE_MAX_OBSERVATION_H) is None and motif_hors_jeu(p, sources) is not None
 
 

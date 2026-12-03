@@ -13,8 +13,8 @@ from zoneinfo import ZoneInfo
 from .convergence import cle_selection, paris_convergence
 from .laboratoire import DEBUT_SUIVI, REGLES, heure, selectionner
 from .liens import lien_info
-from .simulation import (REFERENCES, REFERENCES_OBSERVEES, cle_selection_unique, motif_hors_jeu, motif_hors_regle,
-                         premiers_par_selection, sources_par_selection)
+from .simulation import (AVANCE_MAX_JEU_H, REFERENCES, REFERENCES_OBSERVEES, cle_selection_unique, motif_hors_jeu,
+                         motif_hors_regle, premiers_par_selection, sources_par_selection)
 from .strategie_qwen import QWEN
 from .strategies import registre as registre_strategies
 
@@ -153,7 +153,7 @@ def flux(actuelles: list[dict], paris: list[dict], retenus: dict[str, set[int]],
     sources = sources_par_selection([p for p in paris if p.get("reference") not in REFERENCES_OBSERVEES])
     for o in actuelles:
         if (not o.get("suspect") and o.get("pariable") is not False and cle_selection_unique(o) and o.get("reference")
-                and o["reference"] not in REFERENCES_OBSERVEES and motif_hors_regle(o) is None):
+                and o["reference"] not in REFERENCES_OBSERVEES and motif_hors_regle(o, AVANCE_MAX_JEU_H) is None):
             sources.setdefault(cle_selection_unique(o), set()).add(o["reference"])
     for o in actuelles:
         debut = heure(o.get("debut"))

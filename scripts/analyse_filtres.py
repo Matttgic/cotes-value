@@ -7,7 +7,7 @@ Sans ``--donnees``, ``paris.json`` et ``archives/`` sont lus sur la branche ``or
 
 Méthode, pour ne pas choisir la combinaison la plus chanceuse :
 - Paris : un par cote française (premier repéré), réglés, dans le socle de la règle actuelle (cote ≤ 5, écart ≥ 3 %,
-  au plus 24 h avant le match), hors Winamax et OlyBet (plus de paris depuis le 19/11, rien pour les valider).
+  au plus 36 h avant le match), hors Winamax et OlyBet (plus de paris depuis le 19/11, rien pour les valider).
 - Mise : celle des alertes, Kelly ⅛ corrigé × nombre de sources (3 au plus), pour 1 000 € de bankroll.
 - Deux périodes : **choix** (tout sauf les derniers jours) et **validation** (les ``--validation-jours`` derniers jours,
   jamais regardés pour choisir). Une règle n'est proposée que si elle tient aussi en validation.
@@ -41,15 +41,15 @@ GRILLE = {
     "ecart_max": (math.inf, 0.10, 0.07),
     "cote_min": (1.0, 1.4, 1.7),
     "cote_max": (5.0, 4.0, 3.0, 2.5),
-    "delai_max_h": (24.0, 12.0, 6.0, 2.0),
+    "delai_max_h": (36.0, 24.0, 12.0, 6.0, 2.0),
     "bookmakers": ("tous", "sans Betclic", "PMU seul"),
     "reference": ("toutes", "sans Polymarket seul", "Pinnacle"),
     "sources_min": (1, 2),
 }
 # Règle jouée depuis le 30/11 (cotes/simulation.py, motif_hors_jeu) ; les paris écartés (écart 3–4 %, Betclic) restent
 # pris et réglés : la grille peut toujours les remettre.
-# Polymarket seul observé depuis le 3/12 (docs/analyses-filtres/2026-12-03-filtres.md).
-ACTUELLE = {"ecart_min": 0.04, "ecart_max": math.inf, "cote_min": 1.0, "cote_max": 5.0, "delai_max_h": 24.0,
+# Polymarket seul observé et 24 à 36 h joués depuis le 3/12 (docs/analyses-filtres/2026-12-03-filtres.md).
+ACTUELLE = {"ecart_min": 0.04, "ecart_max": math.inf, "cote_min": 1.0, "cote_max": 5.0, "delai_max_h": 36.0,
             "bookmakers": "sans Betclic", "reference": "sans Polymarket seul", "sources_min": 1}
 TRANCHES = (("≈ 2 à 5 par jour", 2, 5), ("≈ 5 à 10 par jour", 5, 10), ("≈ 10 à 20 par jour", 10, 20),
             ("plus de 20 par jour", 20, math.inf))
@@ -95,7 +95,7 @@ def lignes(paris: list[dict]) -> list[dict]:
                 or p.get("bookmaker") in EXCLUS):
             continue
         delai = (debut - t).total_seconds() / 3600
-        if cote <= 5.0 and round(ecart, 6) >= 0.03 and 0 < delai <= 24.0:
+        if cote <= 5.0 and round(ecart, 6) >= 0.03 and 0 < delai <= simulation.AVANCE_MAX_JEU_H:
             socle.append((p, t, delai))
     sources = simulation.sources_par_selection([p for p, _, _ in socle])
     premiers = simulation.premiers_par_selection([p for p, _, _ in socle])

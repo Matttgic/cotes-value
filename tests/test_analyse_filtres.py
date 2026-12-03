@@ -35,7 +35,8 @@ def test_socle_de_la_regle_et_exclus():
 def test_validation_jamais_utilisee_pour_choisir_et_regle_actuelle_en_tete():
     paris = [pari(i, i * 0.1, 0.03 + 0.01 * (i % 5), i % 3 != 0) for i in range(400)]
     rapport = af.analyser(paris, validation_jours=10)
-    assert "**Règle jouée** · écart 4 % et plus · cote 1,00–5,00 · au plus 24 h avant · sans Betclic" in rapport
+    assert ("**Règle jouée** · écart 4 % et plus · cote 1,00–5,00 · au plus 36 h avant · sans Betclic · sans Polymarket "
+            "seul") in rapport
     choix = sum(1 for p in paris if datetime.fromisoformat(p["detecte"]) < T0 + timedelta(days=39.9 - 10))
     assert f"({choix} paris)" in rapport and f"({400 - choix} paris, jamais regardés pour choisir)" in rapport
     assert "| Écart annoncé | Choix : paris | Gain | ROI | CLV |" in rapport

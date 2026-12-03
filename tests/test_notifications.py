@@ -1,3 +1,4 @@
+import pytest
 import io
 import json
 from datetime import timedelta
@@ -126,6 +127,7 @@ def test_valeurs_de_la_reference_qui_a_decide_le_pari_pas_de_la_derniere_lue():
         assert flux(ordre, [q], {"strategie": {id(q)}}, NOW)["alertes"][0]["cote_juste"] == 1.90
 
 
+@pytest.mark.regle_betclic
 def test_regle_de_jeu_reverifiee_a_l_envoi_sur_le_prix_du_moment():
     maintenant = NOW.replace(month=12, day=2)
     def prise(**kw):
