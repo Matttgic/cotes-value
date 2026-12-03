@@ -1,6 +1,8 @@
 """Règle de prise figée du 14/11/2026 (cotes/regle_principale.py) : appliquée à la prise et à tous les bilans du site."""
 from datetime import datetime, timezone
 
+import pytest
+
 from cotes.simulation import motif_hors_regle, placer
 
 BASE = {"reference": "Pinnacle", "bookmaker": "PMU", "sport": "football", "marche": "RESULTAT_1N2", "cote": 2.2,
@@ -106,3 +108,13 @@ def test_polymarket_seul_observe():
     assert motif_hors_jeu({**apres, "reference": "Pinnacle"}) is None          # Pinnacle seul reste joué
     avant = {**apres, "detecte": "2026-11-02T10:00:00+00:00", "debut": "2026-11-02T18:00:00+00:00"}
     assert motif_hors_jeu(avant) == "Polymarket seul (observé)"                 # même règle pour le passé
+
+
+@pytest.mark.regle_mise
+def test_mise_minimale_4_euros_pour_1000():
+    from cotes.simulation import MISE_MIN_JEU, mise_conseillee, motif_hors_jeu
+    p = {**BASE, "detecte": "2026-12-04T10:00:00+00:00", "debut": "2026-12-04T18:00:00+00:00", "cote": 2.0}
+    petit, gros = {**p, "ecart": 0.05}, {**p, "ecart": 0.10}
+    assert MISE_MIN_JEU == 4.0 and mise_conseillee(petit) < 4 <= mise_conseillee(gros)
+    assert motif_hors_jeu(petit) == "mise < 4 € (observé)" and motif_hors_jeu(gros) is None
+    assert motif_hors_jeu(petit, 2) is None                     # 2 sources : mise doublée, au-dessus de 4 €
