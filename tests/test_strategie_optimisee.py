@@ -50,7 +50,7 @@ def test_une_mise_par_cote_et_rien_avant_le_lancement():
 
 
 def test_mise_conseillee_suit_l_etude_du_14_11():
-    # Exemples de docs/strategie-mises.md (1 000 € de bankroll), au 1/8 au lieu du 1/16 : × 2
+    # Exemples de docs/historique/strategie-mises.md (1 000 € de bankroll), au 1/8 au lieu du 1/16 : × 2
     assert mise_conseillee({"cote": 2.0, "ecart": 0.04}) == pytest.approx(1.26)
     assert mise_conseillee({"cote": 2.0, "ecart": 0.07}) == pytest.approx(5.8)
     assert mise_conseillee({"cote": 1.5, "ecart": 0.10}) == pytest.approx(20.38)

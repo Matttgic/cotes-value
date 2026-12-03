@@ -1,4 +1,4 @@
-"""Note des stratégies sur 100, calculée par match (docs/notation-strategies.md).
+"""Note des stratégies sur 100, calculée par match (docs/historique/notation-strategies.md).
 
 Version 2 (8/11/2026). Plusieurs paris sur un même match ne sont pas des essais indépendants : quand le match tourne
 bien, ils gagnent ensemble. La note compte donc les **matchs**, pas les paris : chaque match réunit ses gains et ses

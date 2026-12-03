@@ -1,4 +1,4 @@
-"""Revue de bugs du 14/11/2026 (docs/revue-bugs.md) : un test par bug, sur son exemple réel."""
+"""Revue de bugs du 14/11/2026 (docs/historique/revue-bugs.md) : un test par bug, sur son exemple réel."""
 from datetime import datetime, timedelta, timezone
 
 from cotes import comparaison, simulation

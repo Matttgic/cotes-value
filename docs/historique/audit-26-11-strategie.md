@@ -3,8 +3,8 @@
 Mesuré sur la branche `donnees`, commit `2737020` du 26/11/2026 à 23 h 05 UTC : 7 279 paris détectés du 05/10 au
 26/11, dont 7 226 réglés. Tous les chiffres sortent de `python etudes/audit_26_11.py --donnees <dossier>` (lecture
 seule, 3 minutes, 10 000 tirages, graine 20261126 : deux exécutions donnent les mêmes chiffres). Suite de
-[avantage-reel.md](avantage-reel.md) (13/11), [strategie-mises.md](strategie-mises.md) (14/11) et
-[regle-principale.md](regle-principale.md) (20/11).
+[avantage-reel.md](../avantage-reel.md) (13/11), [strategie-mises.md](strategie-mises.md) (14/11) et
+[regle-principale.md](../regle-principale.md) (20/11).
 
 **Méthode en bref.** ROI à 10 € fixes ; CLV contre la clôture Pinnacle sans marge (mesure du protocole). Univers :
 la règle de prise actuelle (cote ≤ 5, écart ≥ 3 %, hors Winamax et OlyBet, ≤ 24 h avant le match), une mise par cote
@@ -125,7 +125,7 @@ Betfair, Kalshi et Smarkets (moins de 30 CLV mesurées), les petits sports et ma
 | Plus de 24 h avant le match | 532 (338) | +8,8 % [−2,6 ; +20,9] | +1,12 % [−0,52 ; +2,77] | 337 | 0,223 |
 
 Les cinq exclusions restent justifiées par la CLV. Au-dessus de 10, une CLV de +7,91 % va avec un ROI de −63,5 % :
-la CLV n'y mesure pas l'avantage (même constat qu'en [etude-longues-cotes.md](etude-longues-cotes.md)).
+la CLV n'y mesure pas l'avantage (même constat qu'en [etude-longues-cotes.md](../etude-longues-cotes.md)).
 
 ### Stratégies (66 testées sur 79 avec des paris réglés, dont 22 retirées)
 

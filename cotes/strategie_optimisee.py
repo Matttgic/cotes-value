@@ -1,8 +1,8 @@
-"""Optimisée 19/11 : la stratégie figée du 14/11 (docs/strategie-mises.md), moins le volley et le total au basket,
+"""Optimisée 19/11 : la stratégie figée du 14/11 (docs/historique/strategie-mises.md), moins le volley et le total au basket,
 suivie dès DEBUT (docs/strategie-optimisee.md). Variante « + Polymarket » : même règle, référence Pinnacle, et
 Polymarket voit aussi un écart d'au moins 5 %.
 
-Origine : analyse de tous les paris au 19/11/2026 (docs/analyse-paris-19-11.md). La règle du 14/11 bat la clôture
+Origine : analyse de tous les paris au 19/11/2026 (docs/historique/analyse-paris-19-11.md). La règle du 14/11 bat la clôture
 Pinnacle sur des paris neufs (depuis le 15/11 : CLV +6,1 % [+1,5 ; +12,8]) ; les paris qu'elle écarte, non
 (−0,2 %). Le volley (ROI −15,8 %, négatif sur les trois périodes) et le total au basket (CLV −1,5 %) n'y ont pas de
 CLV. La confirmation Polymarket (CLV +9,3 % sur 231 paris, 49 clôtures) est une piste : suivie à part, pas une règle.

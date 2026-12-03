@@ -39,7 +39,7 @@ def test_libelles_affiches_par_le_site_sur_le_temoin(temoin):
     sys.path.insert(0, str(RACINE / "scripts"))
     from scripts import site_web
     maintenant = max(p["detecte"] for p in temoin)
-    laboratoire = json.loads((RACINE / "docs" / "comparaison-strategies.json").read_text(encoding="utf-8"))
+    laboratoire = json.loads((RACINE / "docs" / "historique" / "comparaison-strategies.json").read_text(encoding="utf-8"))
     # même préparation que site_web._construire : seules les règles actuelles du laboratoire
     ids_regles = {r.id for r in site_web.REGLES_LABO}
     laboratoire["resultats"] = [r for r in laboratoire.get("resultats", []) if r["regle"]["id"] in ids_regles]
@@ -88,6 +88,7 @@ def test_chaque_famille_a_sa_doc():
 
 
 def test_fiche_ajouter_une_strategie_dans_le_readme():
-    texte = (RACINE / "README.md").read_text(encoding="utf-8")
-    assert "### Ajouter une stratégie" in texte
+    # Fiche archivée avec le laboratoire le 04/12/2026 (registre gelé ; stratégie jouée : STRATEGIE.md).
+    texte = (RACINE / "docs/historique/laboratoire-strategies.md").read_text(encoding="utf-8")
+    assert "## Ajouter une stratégie" in texte
     assert "cotes/strategies/registre.py" in texte and "--inscrire" in texte

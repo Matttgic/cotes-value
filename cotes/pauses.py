@@ -79,7 +79,7 @@ RETIREES = {
     "optimisee_19_11_polymarket": {"id": "Optimisée 19/11 + Polymarket", "regles": 2, "dernier": "2026-11-22",
                                    **_MORTE_27_11},
     "qwen_persistence": {"id": "Qwen", "regles": 12, "dernier": "2026-11-24", **_MORTE_27_11},
-    # 27/11/2026 à 18 h UTC (docs/audit-26-11-strategie.md) : au moins 50 CLV mesurées et borne haute à 95 % de la CLV
+    # 27/11/2026 à 18 h UTC (docs/historique/audit-26-11-strategie.md) : au moins 50 CLV mesurées et borne haute à 95 % de la CLV
     # sous celle de la règle principale (+3,4 %). Plus récentes (Drop Pinnacle, Drop z-score, Néon 1) : gardées.
     "chatgpt": {"id": "ChatGPT v1 (rejeu)", "roi": -8.7, "roi_haut": 13.3, "matchs": 90, "regles": 90,
                 "votes": True, **_SOUS_REGLE_27_11},

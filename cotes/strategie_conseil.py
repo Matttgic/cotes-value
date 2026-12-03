@@ -2,7 +2,7 @@
 
 Les règles sont proposées par plusieurs « conseillers » (angles différents), relues entre elles de façon
 anonyme, puis retenues par une synthèse. Elles sont construites et validées sur l'historique, puis confirmées
-sur une fenêtre de test qu'aucun conseiller n'a vue (docs/strategie-conseil.md). Seul le suivi à partir de
+sur une fenêtre de test qu'aucun conseiller n'a vue (docs/historique/strategie-conseil.md). Seul le suivi à partir de
 ``debut`` compte : le rejeu sur le passé est optimiste et ne prouve rien.
 
 Le moteur ne lit que des informations connues à la détection. Il ne consulte jamais statut, gain, CLV ni
@@ -119,7 +119,7 @@ def paris_conseil(paris: list[dict], regle: dict, depuis: str | None = None) -> 
     return selection_unique(paris, eligibles, depuis or regle["debut"], _r(regle, "maximum_jour"))["selection"]
 
 
-# Seule règle du conseil du 26/10/2026 confirmée par son critère fixé avant le test (docs/strategie-conseil.md) :
+# Seule règle du conseil du 26/10/2026 confirmée par son critère fixé avant le test (docs/historique/strategie-conseil.md) :
 # CLV de sa partie Pinnacle > 0 sur les matchs du 22 au 25/10 (+3,5 %, t = 1,1 : signal faible). Proposée par le
 # conseiller « premiers principes » : l'écart ne tient que si le bookmaker est en retard, ce qui se voit hors football.
 CONSEIL_RETARD = {

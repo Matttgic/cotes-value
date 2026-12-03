@@ -124,7 +124,7 @@ GROK_5 = {
 GROKS = (GROK_1, GROK_2, GROK_3, GROK_4, GROK_5)
 
 # Grok 6 à 8 : règles construites sur les paris réglés avant le 18/10/2026 puis
-# validées sur ceux du 18 au 24/10 (voir docs/strategie-grok.md). Référence sharp
+# validées sur ceux du 18 au 24/10 (voir docs/historique/strategie-grok.md). Référence sharp
 # uniquement (Pinnacle ou Polymarket), jamais un bookmaker français contre un autre.
 DEBUT_V2 = "2026-10-25T01:00:00+00:00"
 SPORTS_HORS_FOOT = ("basket", "hockey", "tennis", "handball", "baseball")

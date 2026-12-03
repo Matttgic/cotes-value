@@ -7,7 +7,7 @@ qu'il faut pour le faire.
 
 | Idée | État | Ce que disent les données | Suite |
 |---|---|---|---|
-| **Second avis indépendant** : ne parier que si deux références sharp voient la valeur chacune de leur côté | **Fait** : stratégie Claude Signal · Double avis | CLV par match +3,1 % contre +0,3 % sans le signal (docs/strategie-claude-signal.md) | Suivi depuis le 12/11 |
+| **Second avis indépendant** : ne parier que si deux références sharp voient la valeur chacune de leur côté | **Fait** : stratégie Claude Signal · Double avis | CLV par match +3,1 % contre +0,3 % sans le signal (docs/historique/strategie-claude-signal.md) | Suivi depuis le 12/11 |
 | **Âge réel du prix** de la référence, pas l'heure de notre lecture | **Fait** : Claude Signal · Prix frais | Prix de plus de 400 s : CLV négative sur les deux périodes | Suivi depuis le 12/11 |
 | **Durée de vie d'une value** : combien de temps pour jouer, par bookmaker | **Fait** : `etudes/etude_duree_values.py` | 80 % encore jouables après 15 min ; Betclic corrige en 14 min, PMU en 65 (docs/duree-values.md) | Afficher « encore jouable ~X min » dans l'alerte |
 | **CLV maison** : le bookmaker a-t-il baissé sa propre cote après la détection ? Mesure sans référence | **Fait** (étude) | Cote montée ensuite par le bookmaker : ROI −27,5 %, CLV −10,3 % ; baissée : +4,7 % | La publier à côté de la CLV dans chaque fiche |

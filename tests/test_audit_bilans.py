@@ -1,4 +1,4 @@
-"""Audit des bilans (docs/audit-bilans.md) : cas réels des données et recoupements du règlement."""
+"""Audit des bilans (docs/historique/audit-bilans.md) : cas réels des données et recoupements du règlement."""
 from datetime import datetime, timedelta, timezone
 from itertools import permutations, product
 

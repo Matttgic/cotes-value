@@ -1,4 +1,4 @@
-"""Audit du code cœur du 26/11/2026 (docs/audit-26-11-code.md) : chaque test échoue sur le code d'avant."""
+"""Audit du code cœur du 26/11/2026 (docs/historique/audit-26-11-code.md) : chaque test échoue sur le code d'avant."""
 from datetime import datetime, timezone
 
 from cotes import resultats as R

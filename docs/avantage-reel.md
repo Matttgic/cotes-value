@@ -4,7 +4,7 @@ Fait le 13/11/2026 sur la branche `donnees` (commit `db927c7`, 18:42 UTC) : 6 22
 13/11, dont 6 027 réglés. Tous les chiffres sortent de `python etudes/avantage_reel.py --donnees <dossier>`
 (lecture seule, 8 minutes, graine fixe : deux exécutions donnent les mêmes chiffres). Toutes les colonnes de chaque
 ligne : [avantage-reel-tableaux.md](avantage-reel-tableaux.md). ROI = gain / mises, mise fixe de 10 €. Suite de
-[audit-bilans.md](audit-bilans.md).
+[audit-bilans.md](historique/audit-bilans.md).
 
 ## Conclusion
 

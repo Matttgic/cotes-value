@@ -1,4 +1,4 @@
-"""Audit « stratégie » du 26/11/2026 (etudes/audit_26_11.py, docs/audit-26-11-strategie.md)."""
+"""Audit « stratégie » du 26/11/2026 (etudes/audit_26_11.py, docs/historique/audit-26-11-strategie.md)."""
 import math
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -134,6 +134,6 @@ def test_tests_anterieurs_cites_mot_pour_mot():
 
 
 def test_rapport_publie_et_reproductible():
-    texte = (RACINE / "docs" / "audit-26-11-strategie.md").read_text(encoding="utf-8")
+    texte = (RACINE / "docs" / "historique" / "audit-26-11-strategie.md").read_text(encoding="utf-8")
     assert "python etudes/audit_26_11.py --donnees" in texte
     assert f"graine {a.GRAINE}" in texte

@@ -71,7 +71,7 @@ Verrous : groupe de concurrence `donnees` sur GitHub ; battement `serveur_direct
 
 1. **Script-dieu** : `cycle.py` mêle orchestration, règles et écriture ; `main()` a deux chemins qui écrivent les
    mêmes fichiers dans un ordre recopié. Aucune étape ne se teste seule ; le cycle complet n'a aucun test hors réseau
-   (limite déjà notée dans `docs/simplification.md`).
+   (limite déjà notée dans `docs/historique/simplification.md`).
 2. **Ajouter une source touche 4 à 6 endroits de `cycle.py`** : `BUDGETS`, `MEMOIRES`, appel `lancer(...)`,
    exclusions du contrôle, `hors_consensus`, compteurs du journal. Interfaces inégales : `mode()` ou `mode_source()`,
    liste ou `(lignes, meta)`.
@@ -480,7 +480,7 @@ Les règles ne changent pas : `tests/test_protocole.py` doit rester vert à chaq
 - Faire : section du README : un fichier `strategie_x.py`, une entrée de registre, une doc `docs/strategie-x.md`,
   l'inscription au protocole (`scripts/protocole.py --inscrire`). Test : un test vérifie que chaque famille du
   registre a sa doc.
-- Fait le 15/11/2026 : `registre.DOCS_FAMILLES` ; nouvelle doc `docs/strategie-convergence.md` (seule famille sans
+- Fait le 15/11/2026 : `registre.DOCS_FAMILLES` ; nouvelle doc `docs/historique/strategie-convergence.md` (seule famille sans
   doc). L'« entrée de registre » est l'ajout à `VARIANTES` et à `selections_prudentes`, que le registre reprend.
 
 ### 4.7 Phase 5 — Alertes et site

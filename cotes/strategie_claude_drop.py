@@ -1,5 +1,5 @@
 """Claude · Drop Pinnacle : stratégie « dropping odds » conçue le 18/11/2026, suivie dès DEBUT
-(docs/strategie-claude-drop.md).
+(docs/historique/strategie-claude-drop.md).
 
 Idée : quand la cote de Pinnacle chute sur une issue, le marché sharp a reçu de l'argent informé ; les bookmakers
 français suivent avec retard. Les autres stratégies déclenchent sur l'écart à la cote juste ; celle-ci exige en plus

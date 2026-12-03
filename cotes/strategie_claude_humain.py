@@ -1,5 +1,5 @@
 """Claude · Méthode humaine : la stratégie que Claude jouerait lui-même s'il était humain, pour gagner, avec une
-quinzaine de paris par jour au plus (docs/strategie-claude-humain.md).
+quinzaine de paris par jour au plus (docs/historique/strategie-claude-humain.md).
 
 Choisie le 11/11/2026 sur les 3 801 paris uniques réglés à cote ≤ 5 (38 jours), en privilégiant la CLV (battre la
 cote de clôture Pinnacle), signal bien plus stable que le ROI :

@@ -28,7 +28,7 @@ les deux périodes.
   détection qui passe la règle pour chaque cote française, sans lire ni statut, ni gain, ni CLV.
 - **Construction** : détections du 7 au 22/10. **Validation** : du 23 au 2/11, évaluée une seule fois, sans retouche.
 - Sept candidates, toutes listées ci-dessous. Le choix s'est fait sur la **note /100 de la construction**
-  (docs/notation-strategies.md), pas sur la validation.
+  (docs/historique/notation-strategies.md), pas sur la validation.
 
 | Candidate | Construction : paris · ROI · CLV · note | Validation : paris · ROI · CLV · note |
 |---|---|---|

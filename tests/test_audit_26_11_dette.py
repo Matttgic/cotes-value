@@ -1,4 +1,4 @@
-"""Audit du 26/11/2026, dette et performance (docs/audit-26-11-dette.md).
+"""Audit du 26/11/2026, dette et performance (docs/historique/audit-26-11-dette.md).
 
 Les raccourcis ajoutés rendent exactement ce que rendrait le calcul d'avant.
 """

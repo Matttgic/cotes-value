@@ -107,7 +107,7 @@ plausible (95 %, unilatéral). Si même ce meilleur cas est sous zéro, la strat
 | Claude Défi 1 · Gros écart 12 h | tous sports et marchés · cote 1,30–10 · écart 6–30 % · délai ≤ 12 h · Pinnacle, Betfair ou Polymarket | 136 (85) | −22,1 % | +2,4 % | +9,7 % |
 
 Toutes ces règles ont en commun : la référence est lue depuis 180 s au plus, les équipes ne sont pas inversées, et
-une seule mise est prise par cote française. Le détail complet est dans `docs/strategie-claude-defi.md`.
+une seule mise est prise par cote française. Le détail complet est dans `docs/historique/strategie-claude-defi.md`.
 
 Claude Défi 1 n'est pas encore prouvée perdante : son meilleur cas reste juste au-dessus de zéro. Elle a été retirée
 avec les autres à la demande de l'utilisateur, parce qu'elle suit le même chemin.

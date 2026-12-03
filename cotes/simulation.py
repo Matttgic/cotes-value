@@ -40,7 +40,7 @@ COTE_MAX_PRISE = 5.0
 # sur les données qui les jugeaient (audit du 20/11), elles empêcheraient de juger la règle figée.
 ECART_MIN_PRISE = 0.03
 BOOKMAKERS_EXCLUS = ("OlyBet",)
-# Winamax : hors règle jusqu'au 1/12/2026 (CLV Pinnacle ≈ 0, docs/strategie-mises.md), repris ensuite (analyse du 1/12,
+# Winamax : hors règle jusqu'au 1/12/2026 (CLV Pinnacle ≈ 0, docs/historique/strategie-mises.md), repris ensuite (analyse du 1/12,
 # docs/analyses-filtres/2026-12-01-winamax-betclic.md) : ses paris d'avant restent hors règle, ceux d'après sont pris et
 # réglés, et joués seulement s'ils sont repérés par 2 sources ou plus (``motif_hors_jeu``).
 REPRISES = {"Winamax": "2026-12-01T18:00:00+00:00"}
@@ -365,7 +365,7 @@ def _nombre_fini_valeur(x) -> float | None:
     return n if n == n and abs(n) != float("inf") else None
 
 
-# Avantage « compté » selon l'écart annoncé (docs/strategie-mises.md, partie 3) : écart en %, avantage en fraction.
+# Avantage « compté » selon l'écart annoncé (docs/historique/strategie-mises.md, partie 3) : écart en %, avantage en fraction.
 AVANTAGE_COMPTE = ((3.0, 0.0018), (4.0, 0.0101), (5.0, 0.0219), (7.0, 0.0464), (10.0, 0.0815))
 # Kelly 1/8 sur l'avantage corrigé, garde-fou à 5 % (19/11/2026, après 1/16 puis ¼ plafonné à 2 %) : simulation sur
 # 3 mois, risque de perdre la moitié 0,1 % si l'avantage est réel, 3 % sinon (contre 10 % et 41 % au ¼).

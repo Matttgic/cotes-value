@@ -1,5 +1,5 @@
 """Claude · Drop z-score : variante de Drop Pinnacle conçue le 18/11/2026, suivie dès DEBUT
-(docs/strategie-claude-drop.md, § Variante z-score).
+(docs/historique/strategie-claude-drop.md, § Variante z-score).
 
 Idée (reprise de kaykyif/pinnacle-odds-radar) : une chute de 3 % est banale sur un marché nerveux et rare sur un
 marché calme. On garde la règle de Drop Pinnacle et on exige en plus que la chute soit **inhabituelle pour son

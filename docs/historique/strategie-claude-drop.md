@@ -28,7 +28,7 @@ compte.
 
 ## Origine
 
-[duree-values.md](duree-values.md), § 3 (11/11/2026) : les values où la référence a bougé sans le bookmaker
+[duree-values.md](../duree-values.md), § 3 (11/11/2026) : les values où la référence a bougé sans le bookmaker
 (311 paris réglés) avaient un ROI de +6,9 % et une CLV de +3,2 %, contre −1,2 % de CLV quand le bookmaker venait de
 monter sa cote. Douze jours de données : une tendance, pas une preuve. Les seuils (3 %, 2–10 %, 1,40–4,00) ont été
 posés à la main avant le suivi, sans les régler sur ces chiffres.
@@ -36,7 +36,7 @@ posés à la main avant le suivi, sans les régler sur ces chiffres.
 ## Limites
 
 - **Retard de Pinnacle** : la lecture passe par un cache Cloudflare d'environ 15 minutes
-  ([pinnacle-secours.md](pinnacle-secours.md)). La chute est vue de 0 à 15 minutes après qu'elle a eu lieu. D'après
+  ([pinnacle-secours.md](../pinnacle-secours.md)). La chute est vue de 0 à 15 minutes après qu'elle a eu lieu. D'après
   duree-values.md, 93 % des values PMU tiennent encore 15 minutes, 60 % seulement chez Betclic : le bilan par
   bookmaker dira où la stratégie tient.
 - **Fenêtre de mesure** : le mouvement porte sur 10 à 60 minutes (ancre renouvelée chaque heure). Une chute plus

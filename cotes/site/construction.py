@@ -81,7 +81,7 @@ def _a_venir(x: dict, maintenant: datetime) -> bool:
 
 
 # Values Winamax affichées à part (choix du 26/11/2026) : Winamax reste hors de la règle de prise (CLV Pinnacle
-# négative, docs/strategie-mises.md), donc aucun pari n'est pris ni compté ; la page les montre pour information.
+# négative, docs/historique/strategie-mises.md), donc aucun pari n'est pris ni compté ; la page les montre pour information.
 WINAMAX_A_PART_MAX = 30
 CHAMPS_WINAMAX_A_PART = ("bookmaker", "sport", "ligue", "match_id", "domicile", "exterieur", "debut", "marche",
                          "periode", "ligne", "issue", "joueur", "pari", "cote", "cote_juste", "ecart", "reference",
@@ -213,7 +213,7 @@ def _score(x) -> str:
 
 # Délai médian avant que le bookmaker baisse une cote « value » (docs/duree-values.md, mesuré du 30/10 au 10/11/2026).
 DUREE_VALUE_MIN = {"Betclic": 14, "PMU": 65, "NetBet": 19, "Unibet": 14}
-PRIX_FRAIS_S = 400          # au-delà, la CLV des paris Pinnacle est négative (docs/strategie-claude-signal.md)
+PRIX_FRAIS_S = 400          # au-delà, la CLV des paris Pinnacle est négative (docs/historique/strategie-claude-signal.md)
 
 
 def trace(p: dict) -> list[str]:
@@ -796,7 +796,7 @@ def calculer_blocs(entrees: dict, donnees: Path, echecs_strategies: dict | None 
     def _laboratoire(paris, complet=True):
         """Laboratoire des stratégies pour un jeu de paris (mises fixes ou autre mode de mise). ``complet`` faux :
         sans la comparaison des méthodes de mise, qui ne lit ni la mise ni le gain (identique dans tous les modes)."""
-        laboratoire = _lire(RACINE / "docs/comparaison-strategies.json", {})
+        laboratoire = _lire(RACINE / "docs/historique/comparaison-strategies.json", {})
         if laboratoire:
             # L'étude figée contient encore les règles Betfair (BET-*) : seules les règles actuelles sont gardées.
             ids_regles = {r.id for r in REGLES_LABO}
@@ -804,7 +804,7 @@ def calculer_blocs(entrees: dict, donnees: Path, echecs_strategies: dict | None 
             maintenant = _maintenant(instant).isoformat()
             releve_str = laboratoire.get("releve") or maintenant
             releve_dt = heure(releve_str) or heure(maintenant)
-            rapport_v2 = _lire(RACINE / "docs/strategie-jules-v2.json", {})
+            rapport_v2 = _lire(RACINE / "docs/historique/strategie-jules-v2.json", {})
             v2_historique = rapport_v2.get("comparateurs", {}).get("JULES EDGE v2 reconstruite")
             if v2_historique and heure(rapport_v2.get("releve")) == releve_dt:
                 laboratoire.setdefault("comparateurs", {})["JULES EDGE v2 (rejeu)"] = {

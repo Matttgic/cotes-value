@@ -1,6 +1,9 @@
 """Règle principale : la seule règle jugée, figée le 14/11/2026 (audit du 20/11, priorité 1).
 
-Règle (docs/strategie-mises.md, point 2) : cote ≤ 5, écart annoncé ≥ 3 %, hors Winamax et OlyBet, pari pris au plus
+RÈGLE TÉMOIN, PAS LA STRATÉGIE JOUÉE : elle n'est gardée que pour son test de CLV. La stratégie jouée et alertée
+est décrite dans STRATEGIE.md (``simulation.motif_hors_jeu``).
+
+Règle (docs/historique/strategie-mises.md, point 2) : cote ≤ 5, écart annoncé ≥ 3 %, hors Winamax et OlyBet, pari pris au plus
 24 h avant le match, une mise par cote française (premier pari de la sélection). Elle a été choisie sur les matchs du
 05/10 au 25/10 : seuls les paris détectés **après le gel** la jugent (``GEL``). Les exclusions ajoutées le 19/11
 (volley, total au basket) ont été choisies sur les données qui les jugent : elles n'en font pas partie.

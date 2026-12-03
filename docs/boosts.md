@@ -46,7 +46,7 @@ value contre la cote juste qui compte.
    total de points d'un joueur ; depuis l'audit du 26/11 : premier set (tennis), total de sets, les deux équipes
    marquent et total d'une équipe en 1re mi-temps, « gagne par au moins N buts » sans « d'écart », le match rappelé
    en tête (« Troyes/Le Havre - … », NetBet), « (hors prol. et TAB) » (temps réglementaire). Combinés (« … et … »),
-   « premier buteur », « X ou Y buteur » et intitulés inconnus : pas de traduction. Bilan : [audit du 26/11](audit-26-11-boosts.md).
+   « premier buteur », « X ou Y buteur » et intitulés inconnus : pas de traduction. Bilan : [audit du 26/11](historique/audit-26-11-boosts.md).
 3. **Période** : quand plusieurs sont possibles (hockey : temps réglementaire par défaut chez Winamax), celle dont la
    cote habituelle du bookmaker vaut la cote d'avant le boost (« vérifié »), à 8 % près ; un pari qui existe chez lui à
    une tout autre cote n'est pas retenu. Sans cote d'avant : la première période qui a une cote juste.

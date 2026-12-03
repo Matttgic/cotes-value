@@ -6,7 +6,7 @@ Fait le 26/11/2026 sur la branche `donnees` (cycle du 26/11 à 23:05 UTC) : 7 27
 ## Verdict
 
 1. **Le règlement est juste.** 6 903 paris réglés rejoués avec le code actuel, à partir des scores gardés dans leur
-   preuve : 3 désaccords, les 3 « vainqueur » de hockey déjà listés dans `docs/audit-bilans.md`. Aucun gain faux.
+   preuve : 3 désaccords, les 3 « vainqueur » de hockey déjà listés dans `docs/historique/audit-bilans.md`. Aucun gain faux.
 2. **Un bug corrigé : le volley « points du 1er set » ne se réglait jamais tout seul.** 3 paris depuis le 22/11
    (2 « à régler », 1 en cours). Les 2 en attente seraient gagnés : +16,40 € à 10 €.
 3. **Aucune incohérence de données** : ni cote juste ≤ 1, ni CLV ou écart mal calculés, ni pari réglé avant son
@@ -57,7 +57,7 @@ Aucun autre type fréquent ne peut être réglé automatiquement sans risque.
   report annoncé avant le match. Changer le règlement sur ces seules sources fausserait le bilan autant que le garder.
   À reprendre avec le règlement officiel de chaque bookmaker (rubrique « Règlement » de chaque site, homologué par
   l'ANJ) : un délai par bookmaker dans `resultats.REPORT_MAX_J`, et les 14 paris réglés après 48 h à revoir.
-- **Hockey, 3 « vainqueur » remboursés à tort** (`docs/audit-bilans.md`) : paris d'octobre, déjà archivés
+- **Hockey, 3 « vainqueur » remboursés à tort** (`docs/historique/audit-bilans.md`) : paris d'octobre, déjà archivés
   (`archives/paris-2026-10.json.gz`), effet ±0,08 point sur le ROI. **Décision du 27/11 : non corrigés.** Recherche
   faite : Grizzlys Wolfsbourg – Krefeld Pinguine du 15/10 donné 2-1 aux tirs au but par une seule source (sportschau.de),
   ce qui ferait perdre le pari sur Krefeld (`b603d0cd9c7293e8`, −10 €) ; Colorado Eagles – Abbotsford Canucks du
