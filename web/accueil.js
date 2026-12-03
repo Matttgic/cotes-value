@@ -10,10 +10,17 @@ function ligneAccueilPari(p) {
 <div class="acc-pari-prix"><span class="acc-book">${e(p.bookmaker)}${heureEnvoi(p) ? ' · '+heureEnvoi(p) : ''}</span>
 <b class="acc-cote">${cote(p.cote)}</b><small class="acc-ref">${e(ref)}${cote(p.cote_juste)}</small><i class="acc-ecart">${pct(p.ecart)}</i>${sourcesAccueil(p)}${boutonBookmaker(p,true)}</div></article>`;
 }
-// Plusieurs références sur la même cote : la mise est multipliée (3 fois au plus), comme dans l'alerte Pushover.
+// Mise à jouer, arrondie à l'euro supérieur comme dans l'alerte Pushover (cotes/recap_jouables.py › mise_arrondie) :
+// mise du mode affiché (Kelly ⅛ corrigé par défaut) ramenée à la bankroll de l'appareil. Plusieurs références sur la
+// même cote : la mise est multipliée (3 fois au plus), comme dans l'alerte Pushover.
+function miseArrondieAccueil(x) {return Number.isFinite(x) && x > 0 ? Math.max(1, Math.ceil(Math.round(x * 1e6) / 1e6)) : null;}
 function sourcesAccueil(p) {
   const k=typeof facteurSources==='function' ? facteurSources(p) : 1;
-  return k>1 ? `<i class="acc-mise">${p.sources} sources · mise ×${k}</i>` : '';
+  const kelly=typeof miseMode==='undefined' || miseMode!=='fixe';
+  const brute=Number(kelly && p.mise_kelly ? p.mise_kelly : (p.mise_fixe ?? p.mise));
+  const u=miseArrondieAccueil(typeof enBankroll==='function' ? enBankroll(brute) : brute);
+  if (u==null) return k>1 ? `<i class="acc-mise">${p.sources} sources · mise ×${k}</i>` : '';
+  return `<i class="acc-mise">Mise ${u*k} €${k>1 ? ` (${k} × ${u} €)` : ''}</i>${k>1 ? `<small class="acc-ref">${p.sources} sources</small>` : ''}`;
 }
 function rangTexte(n) {return `${n}<sup>${n===1 ? 'er' : 'e'}</sup>`;}
 // Bilan des paris uniques réglés dans une mise donnée, quel que soit le mode affiché : même règle qu'appliquerMise
