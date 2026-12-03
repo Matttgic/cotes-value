@@ -35,7 +35,7 @@ Rejeu du filtre M3 *après inspection des performances historiques* :
 | **Total** | **83** | **69** | **52** | **17** | **+310,70 €** | **+45,03 %** |
 
 La méthode de Claude, rejouée sur le même relevé dans
-`docs/comparaison-strategies.json`, atteint **+214,70 €** sur **159 réglés**,
+`docs/historique/comparaison-strategies.json`, atteint **+214,70 €** sur **159 réglés**,
 soit **+13,50 %** de ROI. M3 dépasse ce total historique de **96 €**,
 avec seulement 69 paris réglés.
 
@@ -79,7 +79,7 @@ Critères **figés** dans `cotes/strategie_m3.py` à compter du
 alimenter le bilan officiel. Dans le site : **Stratégies → M3 · MultiSport**
 et le panneau **voir les paris depuis le lancement**.
 
-Le rapport machine lisible `docs/strategie-m3.json` reprend toutes les
+Le rapport machine lisible `docs/historique/strategie-m3.json` reprend toutes les
 sélections historiques et la ventilation ; aucun pari réel n'est pris.
 Pour comparer avec Claude de manière crédible, conserver les règles inchangées
 et suivre les nouvelles prises sur un échantillon important, avec une analyse

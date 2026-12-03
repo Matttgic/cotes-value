@@ -15,12 +15,12 @@ La qualité des associations et la fraîcheur des cotes sont contrôlées à la 
 Une seule sélection par match dans chaque règle, première détection admissible,
 mise fixe fictive de 10 €. Aucun filtre ajouté selon les gagnants observés.
 
-Les règles sont expliquées dans le [protocole](protocole-comparaison.md), figé
+Les règles sont expliquées dans le [protocole](../protocole-comparaison.md), figé
 localement avant le calcul comparatif (commit `42160ef`). Il ne s’agit pas d’un
 préenregistrement public : des agrégats de cet historique avaient déjà été vus.
-Le [notebook exécuté](../notebooks/comparaison-strategies.ipynb), le
+Le [notebook exécuté](../../notebooks/comparaison-strategies.ipynb), le
 [relevé JSON complet](comparaison-strategies.json) et le
-[calcul reproductible](../etudes/comparer_strategies.py) accompagnent le résultat.
+[calcul reproductible](../../etudes/comparer_strategies.py) accompagnent le résultat.
 
 ## Source et audit
 
@@ -60,7 +60,7 @@ atteignent 20 réglés ont toutes un ROI négatif** :
 | Pinnacle | 2,00–5,00 | 2 % | 12 h | 20 | −61,50 % |
 | Pinnacle | 2,00–5,00 | 2 % | 36 h | 36 | −43,47 % |
 
-![Volume et ROI en construction](comparaison-construction.svg)
+![Volume et ROI en construction](../comparaison-construction.svg)
 
 Aucune finaliste n’atteint donc la phase de choix. Les autres périodes restent
 publiées pour inspection ; leur résultat ne sert pas à contourner cette décision.

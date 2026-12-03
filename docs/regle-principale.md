@@ -1,5 +1,8 @@
 # Règle principale — gel du 20 novembre 2026
 
+> **Règle témoin, pas la stratégie jouée.** Elle reste gelée pour un seul test statistique (CLV). La stratégie
+> jouée et alertée est décrite dans [STRATEGIE.md](../STRATEGIE.md).
+
 Suite de l'audit du 20/11/2026 : 97 stratégies testées en parallèle, aucune ne survit à la correction pour tests
 multiples, et les règles récentes ont été choisies sur les données qui les jugent. Une seule règle est désormais
 jugée, et le registre des stratégies est gelé.
@@ -7,7 +10,7 @@ jugée, et le registre des stratégies est gelé.
 | | |
 | --- | --- |
 | Règle | Cote ≤ 5 · écart ≥ 3 % · hors Winamax et OlyBet · au plus 24 h avant le match · une mise par cote française |
-| Origine | [strategie-mises.md](strategie-mises.md), choisie sur les matchs du 05/10 au 25/10 |
+| Origine | [strategie-mises.md](historique/strategie-mises.md), choisie sur les matchs du 05/10 au 25/10 |
 | Paris jugés | Détectés depuis le 15/11/2026 (après le gel) |
 | Test | Un seul : CLV moyenne contre la clôture Pinnacle > 0, Student unilatéral par match, seuil 5 % |
 | ROI | Affiché, sans verdict (≈ 49 000 paris pour prouver +2 %) |
@@ -28,7 +31,7 @@ Conséquences :
   clôture Pinnacle (30 min avant le match), une par cote, moyenne et IC 95 % par match, affichées sur l'Accueil.
   L'exclusion de Winamax est à revoir le 5/12/2026 sur cette mesure.
 - **Règlement manuel** : un statut saisi sous l'identifiant d'un pari exige une source et un score (ou un motif) ;
-  une saisie par match exige une source. Revue des 87 statuts sans preuve : [manuels-sans-preuve.md](manuels-sans-preuve.md).
+  une saisie par match exige une source. Revue des 87 statuts sans preuve : [manuels-sans-preuve.md](historique/manuels-sans-preuve.md).
 
 ## Filtres observés (26/11/2026)
 

@@ -26,13 +26,13 @@ Audite la justesse des bilans de la simulation de paris. Lis seulement les fichi
    - double comptage : un même pari compté deux fois, ou une même cote vue par plusieurs références.
 2. Règlement (`cotes/reglement.py` et les modules de résultats) : trouve les paris réglés à tort. Vérifie les handicaps et totaux asiatiques (quarts, push), les abandons au tennis, les prolongations au hockey et au basket, les périodes, et « avance ou gagne ».
 
-Pour chaque problème, donne le fichier et la ligne, un exemple réel tiré des données et l'effet chiffré sur le ROI. Corrige ce qui est sûr, en ajoutant des tests. Écris les conclusions dans `docs/audit-bilans.md`.
+Pour chaque problème, donne le fichier et la ligne, un exemple réel tiré des données et l'effet chiffré sur le ROI. Corrige ce qui est sûr, en ajoutant des tests. Écris les conclusions dans `docs/historique/audit-bilans.md`.
 ```
 
 ## Session 2 : l'avantage est-il réel ?
 
 ```markdown
-Lis d'abord `docs/audit-bilans.md`. Puis, pour chaque stratégie et chaque bookmaker, sur les paris réglés :
+Lis d'abord `docs/historique/audit-bilans.md`. Puis, pour chaque stratégie et chaque bookmaker, sur les paris réglés :
 
 1. Calcule le ROI avec son intervalle de confiance à 95 % (bootstrap), et la p-valeur corrigée pour le nombre de stratégies et de seuils testés (Holm ou Benjamini-Hochberg).
 2. Donne le nombre de paris qu'il faudrait encore pour conclure.
@@ -64,7 +64,7 @@ Cherche :
 - les cotes périmées ;
 - les écarts « minimum » (Polymarket au prix d'achat, Betclic « avance ou gagne ») mal traités dans les bilans.
 
-Pour chaque bug, donne un exemple réel. Corrige-le, avec un test. Écris les conclusions dans `docs/revue-bugs.md`.
+Pour chaque bug, donne un exemple réel. Corrige-le, avec un test. Écris les conclusions dans `docs/historique/revue-bugs.md`.
 ```
 
 ## Session 5 : la stratégie et les mises
@@ -76,7 +76,7 @@ Lis d'abord `docs/avantage-reel.md` et `docs/cote-juste.md`.
 2. Propose une stratégie à figer, choisie sur une période et validée sur une autre (pas d'optimisation sur toutes les données).
 3. Propose une mise de Kelly fractionnée qui tienne compte de l'incertitude sur la cote juste et de la corrélation entre les paris d'un même match. Simule-la contre la mise fixe de 10 € : ROI, perte maximale, risque de ruine.
 
-Écris les conclusions dans `docs/strategie-mises.md`.
+Écris les conclusions dans `docs/historique/strategie-mises.md`.
 ```
 
 ## Session 6 : durer
@@ -91,7 +91,7 @@ Lis d'abord `docs/avantage-reel.md` et `docs/cote-juste.md`.
 ## Session 7 : simplifier
 
 ```markdown
-Le projet a beaucoup de modules dans `cotes/` qui se recoupent (stratégies, historiques, mémoire, notes…). Propose une simplification : ce qu'on supprime, ce qu'on fusionne et dans quel ordre, sans perte de données ni de fonctions utilisées. Fais-la par petites étapes. Après chaque étape, les tests doivent passer. Écris le plan et ce qui a été fait dans `docs/simplification.md`.
+Le projet a beaucoup de modules dans `cotes/` qui se recoupent (stratégies, historiques, mémoire, notes…). Propose une simplification : ce qu'on supprime, ce qu'on fusionne et dans quel ordre, sans perte de données ni de fonctions utilisées. Fais-la par petites étapes. Après chaque étape, les tests doivent passer. Écris le plan et ce qui a été fait dans `docs/historique/simplification.md`.
 ```
 
 ## Session 8 : chercher plus loin

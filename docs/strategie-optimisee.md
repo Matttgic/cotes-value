@@ -1,11 +1,11 @@
 # Optimisée 19/11 (et sa variante + Polymarket)
 
 Code : `cotes/strategie_optimisee.py`. Suivie dès le **19/11/2026 à 18 h (Paris)**, sans rejeu, inscrite au
-protocole (`docs/protocole.md`). Origine : [analyse-paris-19-11.md](analyse-paris-19-11.md).
+protocole (`docs/protocole.md`). Origine : [analyse-paris-19-11.md](historique/analyse-paris-19-11.md).
 
 ## Règle
 
-**Optimisée 19/11** : la stratégie figée du 14/11 ([strategie-mises.md](strategie-mises.md)), moins deux segments
+**Optimisée 19/11** : la stratégie figée du 14/11 ([strategie-mises.md](historique/strategie-mises.md)), moins deux segments
 sans CLV.
 
 - Toutes les références, cote ≤ 5, écart annoncé ≥ 3 %.

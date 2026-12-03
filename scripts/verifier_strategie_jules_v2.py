@@ -84,7 +84,7 @@ def rapport(paris, releve=RELEVE, selection_livree=None):
             "dependances_selecteur_sha256": {nom: hashlib.sha256(
                 (Path(__file__).resolve().parent.parent / "cotes" / nom).read_bytes()).hexdigest()
                 for nom in ("strategie_commune.py", "strategie_jules.py", "correspondance.py", "decisions.py")},
-            "protocole_sha256": hashlib.sha256((Path(__file__).resolve().parent.parent/"docs/protocole-jules-v2.md").read_bytes()).hexdigest()}
+            "protocole_sha256": hashlib.sha256((Path(__file__).resolve().parent.parent/"docs/historique/protocole-jules-v2.md").read_bytes()).hexdigest()}
 
 
 def main():

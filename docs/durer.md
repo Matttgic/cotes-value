@@ -3,7 +3,7 @@
 Fait le 14/11/2026. Partie 1 sur la branche `donnees` (commit `f4324c4`, 17:45 UTC) : 5 050 paris uniques réglés
 du 05/10 au 14/11, chiffres de `python etudes/durer.py --donnees <dossier>` (lecture seule, deux minutes, graine
 fixe). Tous les tableaux : [durer-tableaux.md](durer-tableaux.md). Suite de
-[strategie-mises.md](strategie-mises.md), dont la stratégie figée sert de base.
+[strategie-mises.md](historique/strategie-mises.md), dont la stratégie figée sert de base.
 
 ## Conclusion
 
@@ -118,7 +118,7 @@ intervalles larges : à revoir à la prochaine mesure avant d'en faire une règl
 ### Combien de temps avant d'être repéré
 
 Raisonnement, pas un fait publié. Il faut environ 400 mesures pour distinguer une CLV de +2 % de zéro
-([strategie-mises.md](strategie-mises.md)) ; un bookmaker qui suit la CLV d'un compte a la même contrainte.
+([strategie-mises.md](historique/strategie-mises.md)) ; un bookmaker qui suit la CLV d'un compte a la même contrainte.
 
 | Bookmaker | Paris par jour (stratégie figée) | 400 paris en |
 |---|---|---|

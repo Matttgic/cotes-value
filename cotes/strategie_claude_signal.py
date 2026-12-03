@@ -1,5 +1,5 @@
 """Famille Claude Signal : deux stratégies conçues le 11/11/2026 par Claude, suivies dès DEBUT
-(docs/strategie-claude-signal.md).
+(docs/historique/strategie-claude-signal.md).
 
 Idée : les stratégies existantes filtrent la cote, l'écart, le délai, le bookmaker. Celles-ci lisent deux mesures
 enregistrées à la prise depuis fin octobre et jamais utilisées pour choisir : l'avis d'une deuxième référence
@@ -19,7 +19,7 @@ passe la règle. Aucun plafond.
 
 La sélection ne lit jamais statut, gain, CLV ni cote de clôture. Pas de rejeu : seul le suivi depuis DEBUT compte.
 
-Claude · PMU régulier (docs/strategie-claude-pmu.md), conçue le 13/11/2026, suivie dès DEBUT_PMU : même moteur
+Claude · PMU régulier (docs/historique/strategie-claude-pmu.md), conçue le 13/11/2026, suivie dès DEBUT_PMU : même moteur
 (``motif_refus_claude_signal``), autres seuils.
 Origine : sur les paris uniques réglés du 10/10 au 12/11/2026 (hors écarts ≥ 7 %, scores exacts et cotes > 10), PMU
 est le seul bookmaker dont la CLV par match est positive dans les trois tiers de la période : +0,7 % sur 756 matchs

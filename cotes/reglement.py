@@ -280,7 +280,7 @@ def _regler(p: dict, scores: dict[str, tuple[int, int]]) -> str | None:
     if p.get("sport") == "hockey" and per == "MATCH" and d == e:
         # Un match de hockey ne finit jamais à égalité : ce score est celui des 60 minutes, publié comme final
         # par une source sans la prolongation. Aucun pari « prolongation incluse » ne peut en être déduit
-        # (docs/audit-bilans.md : 3 « vainqueur » remboursés à tort). Reste « à régler ».
+        # (docs/historique/audit-bilans.md : 3 « vainqueur » remboursés à tort). Reste « à régler ».
         return None
     if m in ("RESULTAT_1N2", "VAINQUEUR"):
         gagnant = "DOM" if d > e else "EXT" if e > d else "NUL"

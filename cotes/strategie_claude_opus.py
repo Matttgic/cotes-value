@@ -1,4 +1,4 @@
-"""Famille Claude Opus : stratégies conçues le 2/11/2026 par Claude, suivies dès DEBUT (docs/strategie-claude-opus.md).
+"""Famille Claude Opus : stratégies conçues le 2/11/2026 par Claude, suivies dès DEBUT (docs/historique/strategie-claude-opus.md).
 
 Valeur solide est la règle principale ; Favoris réguliers, Hors football et Handicaps en sont des déclinaisons
 plus ciblées (même protocole, mêmes seuils de choix fixés avant la validation), donc corrélées avec elle.

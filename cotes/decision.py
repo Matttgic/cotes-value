@@ -43,7 +43,7 @@ def holm(pvals: list[float]) -> list[float]:
 @lru_cache(maxsize=4096)
 def quantile_student(ddl: float, niveau: float = 0.975) -> float:
     """t tel que P(T ≤ t) = ``niveau`` (dichotomie sur ``p_student``). Fonction pure, mise en cache : 1 665 appels pour
-    401 valeurs distinctes par construction du site (audit du 26/11/2026, docs/audit-26-11-dette.md)."""
+    401 valeurs distinctes par construction du site (audit du 26/11/2026, docs/historique/audit-26-11-dette.md)."""
     bas, haut = 0.0, 1000.0
     for _ in range(80):
         milieu = (bas + haut) / 2

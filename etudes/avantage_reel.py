@@ -41,7 +41,7 @@ from cotes.strategie_recommandee import charger_fusions  # noqa: E402
 from cotes.strategies_prudentes import VARIANTES, selections_prudentes  # noqa: E402
 
 REGLES = tuple(reglement.GAIN)
-PLAFOND_LE = "2026-11-11T15:30"     # plafond de cote à 5 décidé le 11/11/2026 (docs/audit-bilans.md, problème 1)
+PLAFOND_LE = "2026-11-11T15:30"     # plafond de cote à 5 décidé le 11/11/2026 (docs/historique/audit-bilans.md, problème 1)
 GRAINE = 20261113
 MIN_PARIS = 30                      # en dessous : ni test ni correction, « trop peu de paris »
 MIN_MATCHS = 10

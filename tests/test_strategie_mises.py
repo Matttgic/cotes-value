@@ -1,4 +1,4 @@
-"""Stratégie de mises (docs/strategie-mises.md) : règle d'exclusion, mise de Kelly et simulations du script."""
+"""Stratégie de mises (docs/historique/strategie-mises.md) : règle d'exclusion, mise de Kelly et simulations du script."""
 from datetime import datetime, timedelta, timezone
 
 import numpy as np

@@ -1,0 +1,16 @@
+# Pour les IA qui analysent ce dépôt
+
+1. **La stratégie jouée est décrite dans [STRATEGIE.md](STRATEGIE.md).** Lis-la avant tout le reste.
+2. Le code qui l'applique : `cotes/simulation.py` (`motif_hors_regle` = prise, `motif_hors_jeu` = jeu,
+   `mise_conseillee` = mise Kelly ⅛ corrigée, `premiers_par_selection` = paris uniques, `facteur_sources`).
+3. **Ne confonds pas** avec :
+   - la « Règle du 14/11 » / « règle principale » (`cotes/regle_principale.py`) : règle témoin gelée pour un test
+     de CLV, à 10 € fixes, écart ≥ 3 %, 24 h. Elle n'est pas jouée ;
+   - les ~97 stratégies du laboratoire (Claude, ChatGPT, Gemini, Jules, Eden, Néon, défis…) : suivies pour
+     comparaison, pas jouées ;
+   - tout ce qui est dans [docs/historique/](docs/historique/README.md) : archives.
+4. Données : branche `donnees`, `paris.json`. Pour reproduire les résultats joués, garde les paris pour lesquels
+   `motif_hors_jeu(p, sources)` vaut `None`, puis un seul par cote française (`premiers_par_selection`), mise
+   `mise_conseillee(p) × facteur_sources(sources)`.
+5. Les résultats d'avant le 03/12/2026 ont servi à choisir les filtres : ils sont optimistes. Seuls les paris
+   suivants jugent vraiment la stratégie.

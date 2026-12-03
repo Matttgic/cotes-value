@@ -1,6 +1,6 @@
 """Suivi de la CLV des values Winamax (décidé le 26/11/2026), sans aucun pari.
 
-Winamax reste hors de la règle de prise (CLV Pinnacle négative, docs/strategie-mises.md). Pour pouvoir revoir cette
+Winamax reste hors de la règle de prise (CLV Pinnacle négative, docs/historique/strategie-mises.md). Pour pouvoir revoir cette
 exclusion avec des données neuves, ses values qui passeraient la règle sans elle sont notées comme le serait un pari
 (``simulation.placer`` : une par référence et cote, à la première détection, lectures de moins de 5 min), puis leur
 clôture est lue comme celle d'un pari (``simulation.suivre_cloture``). Aucune mise, aucun règlement, aucun bilan des

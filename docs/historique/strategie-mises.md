@@ -3,8 +3,8 @@
 Fait le 14/11/2026 sur la branche `donnees` (commit `4283860`, 17:17 UTC) : 5 040 paris uniques réglés du 05/10 au
 14/11. Tous les chiffres sortent de `python etudes/strategie_mises.py --donnees <dossier>` (lecture seule, une
 minute, graine fixe : deux exécutions donnent le même fichier). Tous les tableaux :
-[strategie-mises-tableaux.md](strategie-mises-tableaux.md). Suite de [avantage-reel.md](avantage-reel.md) et de
-[cote-juste.md](cote-juste.md).
+[strategie-mises-tableaux.md](strategie-mises-tableaux.md). Suite de [avantage-reel.md](../avantage-reel.md) et de
+[cote-juste.md](../cote-juste.md).
 
 ## Conclusion
 
@@ -35,7 +35,7 @@ minute, graine fixe : deux exécutions donnent le même fichier). Tous les table
 - **Tout est choisi sur A** par une règle mécanique, écrite avant de regarder B : segments écartés, modèle
   d'avantage, corrélation. B sert seulement à vérifier.
 - **Mesure : la CLV contre la clôture Pinnacle**, la seule qui prédit le rendement à cote ≤ 5
-  ([avantage-reel.md](avantage-reel.md), partie 3). Le ROI est donné à côté, à mise fixe de 10 €.
+  ([avantage-reel.md](../avantage-reel.md), partie 3). Le ROI est donné à côté, à mise fixe de 10 €.
 - **Unité de hasard : le match.** Intervalles à 95 % par bootstrap sur les matchs, 10 000 tirages.
 
 ## 1. Ce qui ne rapporte rien ou fait perdre
@@ -56,7 +56,7 @@ moins 50 mesures**.
 
 - **Cote > 5** : déjà plafonné sur le site depuis le 11/11, sur toutes les données. A seule aurait donné la même
   décision. La CLV y est positive (+6,3 % et +8,4 %) et trompeuse : la cote juste des longues cotes est trop basse
-  ([cote-juste.md](cote-juste.md), longues cotes).
+  ([cote-juste.md](../cote-juste.md), longues cotes).
 - **Winamax** : ROI positif et CLV négative. Le ROI (473 paris) est du bruit, la CLV dit que ces cotes ne battent
   pas le marché.
 - **Plus de 24 h** : la CLV est nulle sur B au lieu d'être négative. L'exclusion reste dans la stratégie figée,
@@ -254,7 +254,7 @@ bash scripts/cloner_donnees.sh https://github.com/Matttgic/cotes-value donnees
 ```
 
 ```bash
-python etudes/strategie_mises.py --donnees donnees --markdown docs/strategie-mises-tableaux.md
+python etudes/strategie_mises.py --donnees donnees --markdown docs/historique/strategie-mises-tableaux.md
 ```
 
 Demande numpy (`requirements-dev.txt`). Les données changent toutes les heures : pour retrouver ces chiffres, se

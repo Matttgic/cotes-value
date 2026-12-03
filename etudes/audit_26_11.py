@@ -4,7 +4,7 @@ Usage : python etudes/audit_26_11.py --donnees CHEMIN [--tirages 10000] [--json 
 CHEMIN = branche « donnees » extraite (paris.json, archives/, recommandees.json, bankroll.json). Demande numpy
 (requirements-dev.txt). Environ 5 minutes, dont 2 pour les sélections des 97 stratégies du registre. Même graine,
 mêmes données : mêmes chiffres. Rapport : docs/audit-26-11-strategie.md. Suite de docs/avantage-reel.md (13/11) et
-de docs/strategie-mises.md (14/11).
+de docs/historique/strategie-mises.md (14/11).
 
 Méthode :
 - paris réglés ; ROI = gain / mises, 10 € fixes, remboursés comptés dans les mises (convention du site) ;
