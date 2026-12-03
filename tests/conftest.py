@@ -48,3 +48,28 @@ def _sans_pauses_reelles(monkeypatch):
     from cotes.direct import matchbook
     for module in (pinnacle, smarkets, matchbook):
         monkeypatch.setattr(module, "time", _TempsSansPause())
+
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "regle_betclic: test de la règle Betclic réelle (observé sous 10 % d'écart)")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _betclic_bookmaker_quelconque():
+    """Les données de test prennent Betclic comme bookmaker quelconque, à petit écart. Depuis le 3/12/2026, la règle
+    jouée s'applique à tous les paris (Betclic sous 10 % : observé) et les sortirait des bilans testés. Session entière,
+    pour les constructions partagées par un module. La règle Betclic se teste avec ``_regle_betclic_reelle``."""
+    from cotes import simulation
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(simulation, "BOOKMAKERS_OBSERVES", ())
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _regle_betclic_reelle(request, monkeypatch):
+    """Règle Betclic réelle pour test_regle_prise.py et les tests marqués ``regle_betclic``."""
+    if (request.module.__name__.rsplit(".", 1)[-1] == "test_regle_prise"
+            or request.node.get_closest_marker("regle_betclic")):
+        from cotes import simulation
+        monkeypatch.setattr(simulation, "BOOKMAKERS_OBSERVES", ("Betclic",))
