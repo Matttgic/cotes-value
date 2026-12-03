@@ -146,6 +146,8 @@ function rendreAccueil() {
   const zoneCourbe=document.getElementById('acc-courbe');
   zoneCourbe.innerHTML=grandeCourbe(pointsDepuisParis(reglees),undefined,zoneCourbe.clientWidth);
   document.getElementById('acc-courbe-mise').textContent=`paris uniques · ${mise} × sources`;
+  const zoneMises=document.getElementById('acc-courbe-mises');
+  if (zoneMises) zoneMises.textContent=typeof texteMises==='function' ? texteMises(reglees) : '';
   // Derniers résultats : les cinq derniers paris uniques réglés.
   const derniers=fiches.filter(p=>p.unique_bilan && p.gain!=null && p.regle_le).sort((a,b)=>Date.parse(b.regle_le)-Date.parse(a.regle_le)).slice(0,5);
   document.getElementById('acc-derniers').innerHTML=derniers.length ? derniers.map(p=>`<div class="acc-resultat"><span><b>${e(p.domicile)} – ${e(p.exterieur)}</b>

@@ -51,7 +51,7 @@
       <section class="acc-top5"><h3 class="bu-titre">Recommandées <small>revues chaque semaine</small></h3>
         <div id="acc-top5"></div>
         <p class="acc-liens"><button type="button" class="acc-lien" data-aller="strategies">Toutes les stratégies →</button></p></section>
-      <section class="acc-courbe"><h3 class="bu-titre">Gain cumulé <small id="acc-courbe-mise"></small></h3><div id="acc-courbe"></div></section>
+      <section class="acc-courbe"><h3 class="bu-titre">Gain cumulé <small id="acc-courbe-mise"></small></h3><div id="acc-courbe"></div><p class="aide bu-mises" id="acc-courbe-mises"></p></section>
       <section class="acc-derniers"><h3 class="bu-titre">Derniers résultats <small>paris uniques réglés</small></h3><div id="acc-derniers"></div></section>
     </div>
   </section>
@@ -81,7 +81,7 @@
       <p class="aide" id="bu-note"></p>
       <p class="aide cache" id="bu-note-cotes"></p>
       <h3 class="bu-titre">Gain cumulé <small>sur la période · pointillés : attendu · zone grisée : marge du hasard</small></h3>
-      <div class="bu-courbe" id="bu-courbe"></div>
+      <div class="bu-courbe" id="bu-courbe"></div><p class="aide bu-mises" id="bu-courbe-mises"></p>
       <h3 class="bu-titre">Gain de chaque semaine <small>vert : semaine gagnée · rouge : semaine perdue</small></h3>
       <div class="bu-courbe" id="bu-semaines-barres"></div>
       <h3 class="bu-titre">Par semaine <small>du lundi au dimanche · la plus récente en premier</small></h3>
@@ -1229,18 +1229,23 @@ function tableBU(groupes, marquer=true) {
 // Tranches de mise, pour 1 000 € de bankroll (bornes basses incluses) ; affichées à la bankroll choisie.
 const TRANCHES_MISE = [[0,2],[2,5],[5,10],[10,20],[20,Infinity]];
 const nomTrancheMise = ([a,b]) => !a ? `moins de ${eurosNets(b)} €` : b === Infinity ? `${eurosNets(a)} € et plus` : `${eurosNets(a)} à ${eurosNets(b)} €`;
-// Mise moyenne, médiane et maximale des paris (mise du mode choisi, × sources) ; null sans pari.
+// Mise moyenne, médiane, minimale et maximale des paris (mise du mode choisi, × sources) ; null sans pari.
 function statsMises(L) {
   const m = L.map(p => p.mise ?? 10).filter(Number.isFinite).sort((a,b) => a-b);
   if (!m.length) return null;
   const milieu = m.length >> 1, mediane = m.length % 2 ? m[milieu] : (m[milieu-1] + m[milieu]) / 2;
-  return {n: m.length, moyenne: m.reduce((s,x) => s+x, 0) / m.length, mediane, max: m[m.length-1]};
+  return {n: m.length, moyenne: m.reduce((s,x) => s+x, 0) / m.length, mediane, min: m[0], max: m[m.length-1]};
+}
+// Sous les courbes de gain cumulé (Accueil, Bilan) : mise moyenne, minimale et maximale des paris de la courbe.
+function texteMises(L) {
+  const st = statsMises(L), euro = x => `${eurosNets(Math.round(100*x)/100)} €`;
+  return st ? `Mise moyenne ${euro(st.moyenne)} · min ${euro(st.min)} · max ${euro(st.max)} · ${st.n} paris (mise × sources)` : "";
 }
 function rendreParMise(L) {
   const st = statsMises(L), euro = x => `${eurosNets(Math.round(100*x)/100)} €`;
   document.getElementById("bu-mise-mode").textContent = nomMise();
   document.getElementById("bu-mise-resume").textContent = st
-    ? `Mise moyenne ${euro(st.moyenne)} · médiane ${euro(st.mediane)} · max ${euro(st.max)} (mise × sources)` : "";
+    ? `Mise moyenne ${euro(st.moyenne)} · médiane ${euro(st.mediane)} · min ${euro(st.min)} · max ${euro(st.max)} (mise × sources)` : "";
   document.getElementById("bu-mise").innerHTML = tableBU(TRANCHES_MISE.map(t => [nomTrancheMise(t),
     L.filter(p => (p.mise ?? 10) >= t[0] && (p.mise ?? 10) < t[1])]));
 }
@@ -1273,6 +1278,8 @@ function rendreBilanUniques(maintenant=Date.now()) {
     ? [resume("Cote de 10 au plus", petites), resume("Cote supérieure à 10", grosses)].filter(Boolean).join(" · ") : "";
   const zoneCourbe = document.getElementById("bu-courbe");      // courbe et ligne témoin (visuels.js)
   if (zoneCourbe && typeof grandeCourbe === "function") zoneCourbe.innerHTML = grandeCourbe(pointsDepuisParis(L));
+  const zoneMises = document.getElementById("bu-courbe-mises");
+  if (zoneMises) zoneMises.textContent = texteMises(L);
   const zoneBarres = document.getElementById("bu-semaines-barres");   // barres par semaine et carte de chaleur (bourse.js)
   if (zoneBarres && typeof gainsHebdo === "function") zoneBarres.innerHTML = gainsHebdo(pointsDepuisParis(L));
   const zoneSemaines = document.getElementById("bu-semaines");  // tableau : mêmes semaines que les barres
