@@ -109,6 +109,11 @@ JEU_DEPUIS = "2026-11-30T20:00:00+00:00"
 JEU_V2_DEPUIS = "2026-12-01T18:00:00+00:00"
 ECART_MIN_BETCLIC = 0.10
 SOURCES_MIN_WINAMAX = 2
+# Jeu du 3/12/2026 (docs/analyses-filtres/2026-12-03-filtres.md), pour les paris repérés depuis JEU_V3_DEPUIS : une cote
+# repérée par Polymarket seul (aucune autre référence) n'est plus jouée, seulement observée. Depuis l'élargissement de
+# la lecture Polymarket (8/11) : 87 paris, ROI −39 %, CLV Pinnacle −3,8 % ; confirmée par une 2ᵉ source, elle reste jouée.
+JEU_V3_DEPUIS = "2026-12-03T15:00:00+00:00"
+REFERENCES_SEULES_OBSERVEES = ("Polymarket",)
 # Références reprises à l'essai : leurs paris sont pris et réglés, jamais alertés ni comptés, jusqu'à ce que leur CLV
 # soit jugée. Betfair (relais en Irlande, 2/12/2026) : 68 paris d'octobre, ROI +2,6 %, sans CLV mesurée ; à juger.
 REFERENCES_OBSERVEES = ("Betfair",)
@@ -117,7 +122,7 @@ REFERENCES_OBSERVEES = ("Betfair",)
 def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
     """Pourquoi un pari n'est ni alerté ni compté dans les bilans, ou None s'il est joué : hors règle de prise
     (``motif_hors_regle``), ou dans la règle mais seulement observé (écart < 4 %, Betclic sous 10 % d'écart, Winamax
-    d'une seule source ; repéré depuis ``JEU_DEPUIS``). ``sources`` : nombre de références qui repèrent la même cote
+    ou Polymarket d'une seule source ; repéré depuis ``JEU_DEPUIS``). ``sources`` : nombre de références qui repèrent la même cote
     française (``compteur_sources``) ; inconnu = une."""
     motif = motif_hors_regle(p)
     if motif:
@@ -133,6 +138,9 @@ def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
             return f"{p['bookmaker']} (observé)"
     if p.get("bookmaker") == "Winamax" and (sources or 1) < SOURCES_MIN_WINAMAX:
         return "Winamax, 1 source (observé)"
+    if (p.get("reference") in REFERENCES_SEULES_OBSERVEES and (sources or 1) < 2
+            and t >= _heure(JEU_V3_DEPUIS)):
+        return f"{p['reference']} seul (observé)"
     if p.get("reference") in REFERENCES_OBSERVEES:
         return f"référence {p['reference']} (observé)"
     return None

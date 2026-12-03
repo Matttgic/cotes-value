@@ -94,3 +94,16 @@ def test_betfair_reference_observee_apres_le_30_11():
     octobre = {**BASE, "reference": "Betfair", "detecte": "2026-10-10T10:00:00+00:00",
                "debut": "2026-10-10T18:00:00+00:00"}
     assert motif_hors_jeu(octobre) is None                                   # anciens paris Betfair : inchangés
+
+
+def test_polymarket_seul_observe_apres_le_3_12():
+    from cotes.simulation import JEU_V3_DEPUIS, motif_hors_jeu, observe
+    apres = {**BASE, "reference": "Polymarket", "detecte": "2026-12-04T10:00:00+00:00",
+             "debut": "2026-12-04T18:00:00+00:00", "ecart": 0.08}
+    assert motif_hors_jeu(apres) == "Polymarket seul (observé)" and observe(apres)
+    assert motif_hors_jeu(apres, 1) == "Polymarket seul (observé)"
+    assert motif_hors_jeu(apres, 2) is None and not observe(apres, 2)          # confirmé par une 2ᵉ référence : joué
+    assert motif_hors_jeu({**apres, "reference": "Pinnacle"}) is None          # Pinnacle seul reste joué
+    avant = {**apres, "detecte": "2026-12-02T10:00:00+00:00", "debut": "2026-12-02T18:00:00+00:00"}
+    assert motif_hors_jeu(avant) is None                                        # le passé reste tel quel
+    assert JEU_V3_DEPUIS.startswith("2026-12-03")

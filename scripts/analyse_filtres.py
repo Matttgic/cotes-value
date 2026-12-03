@@ -43,13 +43,14 @@ GRILLE = {
     "cote_max": (5.0, 4.0, 3.0, 2.5),
     "delai_max_h": (24.0, 12.0, 6.0, 2.0),
     "bookmakers": ("tous", "sans Betclic", "PMU seul"),
-    "reference": ("toutes", "Pinnacle"),
+    "reference": ("toutes", "sans Polymarket seul", "Pinnacle"),
     "sources_min": (1, 2),
 }
 # Règle jouée depuis le 30/11 (cotes/simulation.py, motif_hors_jeu) ; les paris écartés (écart 3–4 %, Betclic) restent
 # pris et réglés : la grille peut toujours les remettre.
+# Polymarket seul observé depuis le 3/12 (docs/analyses-filtres/2026-12-03-filtres.md).
 ACTUELLE = {"ecart_min": 0.04, "ecart_max": math.inf, "cote_min": 1.0, "cote_max": 5.0, "delai_max_h": 24.0,
-            "bookmakers": "sans Betclic", "reference": "toutes", "sources_min": 1}
+            "bookmakers": "sans Betclic", "reference": "sans Polymarket seul", "sources_min": 1}
 TRANCHES = (("≈ 2 à 5 par jour", 2, 5), ("≈ 5 à 10 par jour", 5, 10), ("≈ 10 à 20 par jour", 10, 20),
             ("plus de 20 par jour", 20, math.inf))
 
@@ -127,6 +128,7 @@ class Tableau:
         self.clv = np.array([np.nan if x["clv"] is None else x["clv"] for x in L], dtype=float)
         self.book = np.array([x["bookmaker"] for x in L], dtype=object)
         self.pinnacle = np.array([x["reference"] == "Pinnacle" for x in L])
+        self.poly_seul = np.array([x["reference"] == "Polymarket" and x["sources"] < 2 for x in L])
         ids = {m: i for i, m in enumerate(dict.fromkeys(x["match"] for x in L))}
         self.match = np.array([ids[x["match"]] for x in L], dtype=int)
 
@@ -140,6 +142,8 @@ class Tableau:
             m &= self.book == "PMU"
         if r["reference"] == "Pinnacle":
             m &= self.pinnacle
+        elif r["reference"] == "sans Polymarket seul":
+            m &= ~self.poly_seul
         return m & np.ones(self.n, dtype=bool)
 
     def mesurer(self, r: dict) -> dict:
@@ -179,8 +183,10 @@ def texte_regle(r: dict) -> str:
                 f"au plus {r['delai_max_h']:.0f} h avant"]
     if r["bookmakers"] != "tous":
         morceaux.append(r["bookmakers"])
-    if r["reference"] != "toutes":
+    if r["reference"] == "Pinnacle":
         morceaux.append("référence Pinnacle seule")
+    elif r["reference"] == "sans Polymarket seul":
+        morceaux.append("sans Polymarket seul")
     if r["sources_min"] > 1:
         morceaux.append(f"{r['sources_min']} sources ou plus")
     return " · ".join(morceaux)
