@@ -48,9 +48,9 @@ GRILLE = {
 }
 # Règle jouée depuis le 30/11 (cotes/simulation.py, motif_hors_jeu) ; les paris écartés (écart 3–4 %, Betclic) restent
 # pris et réglés : la grille peut toujours les remettre.
-# Polymarket seul observé et 24 à 36 h joués depuis le 3/12 (docs/analyses-filtres/2026-12-03-filtres.md).
+# Polymarket seul observé, 24 à 36 h joués et mise ≥ 4 € depuis le 3/12 (docs/analyses-filtres/2026-12-03-filtres.md).
 ACTUELLE = {"ecart_min": 0.04, "ecart_max": math.inf, "cote_min": 1.0, "cote_max": 5.0, "delai_max_h": 36.0,
-            "bookmakers": "sans Betclic", "reference": "sans Polymarket seul", "sources_min": 1}
+            "bookmakers": "sans Betclic", "reference": "sans Polymarket seul", "sources_min": 1, "mise_min": 4.0}
 TRANCHES = (("≈ 2 à 5 par jour", 2, 5), ("≈ 5 à 10 par jour", 5, 10), ("≈ 10 à 20 par jour", 10, 20),
             ("plus de 20 par jour", 20, math.inf))
 
@@ -144,6 +144,8 @@ class Tableau:
             m &= self.pinnacle
         elif r["reference"] == "sans Polymarket seul":
             m &= ~self.poly_seul
+        if r.get("mise_min"):
+            m &= self.mise >= r["mise_min"] - 1e-9
         return m & np.ones(self.n, dtype=bool)
 
     def mesurer(self, r: dict) -> dict:
@@ -187,6 +189,8 @@ def texte_regle(r: dict) -> str:
         morceaux.append("référence Pinnacle seule")
     elif r["reference"] == "sans Polymarket seul":
         morceaux.append("sans Polymarket seul")
+    if r.get("mise_min"):
+        morceaux.append(f"mise ≥ {r['mise_min']:g} €")
     if r["sources_min"] > 1:
         morceaux.append(f"{r['sources_min']} sources ou plus")
     return " · ".join(morceaux)

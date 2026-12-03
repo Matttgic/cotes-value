@@ -53,23 +53,30 @@ def _sans_pauses_reelles(monkeypatch):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "regle_betclic: test de la règle Betclic réelle (observé sous 10 % d'écart)")
+    config.addinivalue_line("markers", "regle_mise: test de la mise minimale réelle (observé sous 4 € pour 1 000 €)")
 
 
 @pytest.fixture(scope="session", autouse=True)
 def _betclic_bookmaker_quelconque():
-    """Les données de test prennent Betclic comme bookmaker quelconque, à petit écart. Depuis le 3/12/2026, la règle
-    jouée s'applique à tous les paris (Betclic sous 10 % : observé) et les sortirait des bilans testés. Session entière,
-    pour les constructions partagées par un module. La règle Betclic se teste avec ``_regle_betclic_reelle``."""
+    """Les données de test prennent Betclic comme bookmaker quelconque, à petit écart et petite mise. Depuis le 3/12/2026,
+    la règle jouée s'applique à tous les paris (Betclic sous 10 %, mise < 4 € : observés) et les sortirait des bilans
+    testés. Session entière, pour les constructions partagées par un module. La règle réelle se teste avec
+    ``_regle_betclic_reelle``."""
     from cotes import simulation
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(simulation, "BOOKMAKERS_OBSERVES", ())
+        mp.setattr(simulation, "MISE_MIN_JEU", 0.0)
         yield
 
 
 @pytest.fixture(autouse=True)
 def _regle_betclic_reelle(request, monkeypatch):
-    """Règle Betclic réelle pour test_regle_prise.py et les tests marqués ``regle_betclic``."""
+    """Règle Betclic réelle pour test_regle_prise.py et les tests marqués ``regle_betclic`` ; mise minimale réelle pour
+    les tests marqués ``regle_mise``."""
     if (request.module.__name__.rsplit(".", 1)[-1] == "test_regle_prise"
             or request.node.get_closest_marker("regle_betclic")):
         from cotes import simulation
         monkeypatch.setattr(simulation, "BOOKMAKERS_OBSERVES", ("Betclic",))
+    if request.node.get_closest_marker("regle_mise"):
+        from cotes import simulation
+        monkeypatch.setattr(simulation, "MISE_MIN_JEU", 4.0)

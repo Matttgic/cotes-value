@@ -101,8 +101,11 @@ def motif_hors_regle(p: dict, avance_max_h: float = AVANCE_MAX_PRISE_H) -> str |
 # - Betclic à 10 % (1/12) : CLV +13,7 % puis +10,3 %, ROI +6,6 % puis +9,1 % (64 paris), en dessous ROI négatif ;
 # - Winamax à 2 sources (1/12) : CLV +5,6 % puis +10,0 % (33 paris), une seule source CLV −0,5 % ;
 # - Polymarket seul (3/12) : depuis l'élargissement de sa lecture (8/11), 87 paris, ROI −39 %, CLV Pinnacle −3,8 % ;
-# - 24 à 36 h (3/12) : 255 paris, ROI +11,8 %, CLV +2,6 %, positifs sur les deux moitiés.
+# - 24 à 36 h (3/12) : 255 paris, ROI +11,8 %, CLV +2,6 %, positifs sur les deux moitiés ;
+# - mise ≥ 4 € pour 1 000 € (3/12, Kelly ⅛ corrigé × sources, soit 0,4 % de la bankroll) : les mises sous 4 € faisaient
+#   46 % des paris pour −41 € ; sans elles, 9,5 paris par jour au lieu de 17, +988 € au lieu de +947 €, ROI +18,8 %.
 ECART_MIN_JEU = 0.04
+MISE_MIN_JEU = 4.0
 AVANCE_MAX_JEU_H = 36.0
 BOOKMAKERS_OBSERVES = ("Betclic",)
 ECART_MIN_BETCLIC = 0.10
@@ -116,7 +119,8 @@ REFERENCES_OBSERVEES = ("Betfair",)
 def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
     """Pourquoi un pari n'est ni alerté ni compté dans les bilans, ou None s'il est joué : hors règle de prise à 36 h
     (``motif_hors_regle``), ou dans la règle mais seulement observé (écart < 4 %, Betclic sous 10 % d'écart, Winamax ou
-    Polymarket d'une seule source, référence Betfair). Même règle pour tous les paris, quelle que soit leur date.
+    Polymarket d'une seule source, référence Betfair, mise Kelly ⅛ × sources sous ``MISE_MIN_JEU`` pour 1 000 €). Même
+    règle pour tous les paris, quelle que soit leur date.
     ``sources`` : nombre de références qui repèrent la même cote française (``compteur_sources``) ; inconnu = une."""
     motif = motif_hors_regle(p, AVANCE_MAX_JEU_H)
     if motif:
@@ -132,6 +136,8 @@ def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
         return f"{p['reference']} seul (observé)"
     if p.get("reference") in REFERENCES_OBSERVEES:
         return f"référence {p['reference']} (observé)"
+    if MISE_MIN_JEU and mise_conseillee(p) * facteur_sources(sources or 1) < MISE_MIN_JEU:
+        return "mise < 4 € (observé)"
     return None
 
 

@@ -20,7 +20,7 @@ def _pari(i: int, cote: float = 1.8) -> dict:
             "bookmaker": "PMU", "sport": "football", "marche": "TOTAL", "periode": "MATCH", "ligne": 2.5,
             "issue": "PLUS", "detecte": f"2026-10-1{i}T12:00:00Z", "debut": f"2026-10-1{i}T18:00:00Z",
             "cloture_lue": f"2026-10-1{i}T17:40:00Z", "regle_le": f"2026-10-1{i}T20:00:00Z",
-            "statut": "gagne" if i % 2 else "perdu", "cote": cote, "mise": 10,
+            "statut": "gagne" if i % 2 else "perdu", "cote": cote, "mise": 10, "ecart": 0.12,
             "gain": round(10 * (cote - 1), 2) if i % 2 else -10, "clv": 0.02}
 
 
