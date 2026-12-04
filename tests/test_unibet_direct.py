@@ -349,8 +349,32 @@ def test_accueil_refuse_deux_fois_est_note_et_rend_la_memoire(monkeypatch):
     memoire = {"lignes": [{"match_id": "unibet-fr|1", "cote": 2.0}], "curseur": 3}
     lignes, meta = unibet.collecter({"football"}, 36, session=Session([]), page=page, pause=(0, 0),
                                     maintenant=MAINTENANT, reserve=memoire)
-    assert len(page.urls) == 2 and meta["erreurs"] == ["accueil HTTP 403"] and meta["ok"] is False
+    assert len(page.urls) == 4 and meta["erreurs"] == ["accueil HTTP 403"] and meta["ok"] is False   # 2 pages × 2
     assert lignes == memoire["lignes"] and meta["reserve"] is memoire
+
+
+def test_page_football_d_abord_accueil_en_secours(monkeypatch):
+    """Sonde du 04/12/2026 : l'accueil refusé (403 DataDome), la page football donne le jeton et les sports."""
+    monkeypatch.setattr(unibet.time, "sleep", lambda s: None)
+
+    class AccueilRefuse(Page):
+        def get(self, url, timeout=30, headers=None):
+            self.urls.append(url)
+            return Reponse(403 if url == unibet.ACCUEIL else 200, text=self.html)
+
+    page = AccueilRefuse()
+    session = Session([(200, {"items": {}, "numberOfEvents": 0}, {})] * 60)
+    _, meta = unibet.collecter({"football"}, 36, session=session, page=page, pause=(0, 0), maintenant=MAINTENANT)
+    assert page.urls == ["https://www.unibet.fr/sport/football"] and not any("accueil" in e for e in meta["erreurs"])
+
+    class FootballSansJeton(Page):
+        def get(self, url, timeout=30, headers=None):
+            self.urls.append(url)
+            return Reponse(200, text=self.html if url == unibet.ACCUEIL else "<html></html>")
+
+    page = FootballSansJeton()
+    _, meta = unibet.collecter({"football"}, 36, session=session, page=page, pause=(0, 0), maintenant=MAINTENANT)
+    assert page.urls[:2] == list(unibet.PAGES_JETON) and not any("accueil" in e or "jeton" in e for e in meta["erreurs"])
 
 
 def test_accueil_change_d_empreinte_quand_datadome_refuse(monkeypatch):

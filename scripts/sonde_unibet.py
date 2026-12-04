@@ -28,8 +28,10 @@ def resume(r) -> str:
     texte = r.text or ""
     titre = re.search(r"<title>(.*?)</title>", texte, re.DOTALL | re.IGNORECASE)
     jeton = bool(re.search(r"HSToken|hsToken|lvs", texte))
+    from cotes.direct.unibet import _etat           # ce que le lecteur en tire : jeton (jamais affiché) et sports
+    lu, noeuds = _etat(texte)
     return (f"{r.status_code} · {len(texte)} car. · titre={titre.group(1).strip()[:60] if titre else '-'} · "
-            f"lvs={'oui' if jeton else 'non'} · {vus}")
+            f"lvs={'oui' if jeton else 'non'} · jeton={'oui' if lu else 'non'} · sports={len(noeuds)} · {vus}")
 
 
 def main() -> int:
@@ -53,11 +55,13 @@ def main() -> int:
                 print(f"{imp:11} {url[22:] or '/':16} {resume(s.get(url, headers=ENTETES, timeout=20))}")
             except Exception as ex:  # noqa: BLE001
                 print(f"{imp:11} {url[22:] or '/':16} erreur {type(ex).__name__}: {str(ex)[:100]}")
-    try:
-        r = requests.get(ACCUEIL, headers={**ENTETES, "User-Agent": "Mozilla/5.0"}, timeout=20)
-        print(f"requests    /                {resume(r)}")
-    except Exception as ex:  # noqa: BLE001
-        print(f"requests    erreur {type(ex).__name__}")
+    # Sans empreinte de navigateur (comme un relais Supabase, qui lit avec fetch) : chaque page.
+    for url in PAGES:
+        try:
+            r = requests.get(url, headers={**ENTETES, "User-Agent": "Mozilla/5.0"}, timeout=20)
+            print(f"requests    {url[22:] or '/':16} {resume(r)}")
+        except Exception as ex:  # noqa: BLE001
+            print(f"requests    {url[22:] or '/':16} erreur {type(ex).__name__}")
     try:
         r = requests.get("https://www.unibet.fr/lvs-api/next/50/p?lineId=1&originId=3", timeout=20,
                          headers={"Accept": "application/json", "Referer": ACCUEIL, "User-Agent": "Mozilla/5.0"})
