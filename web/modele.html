@@ -1214,8 +1214,10 @@ const statsBU = L => {
 const pctEntier = x => x==null ? "—" : Math.round(100*x)+" %";
 // Mise × sources (cotes/simulation.py › facteur_sources) : un pari repéré par 2 références est joué deux fois, 3 au plus.
 const facteurSources = p => Math.max(1, Math.min(D.sources_max || 3, Number(p.sources) || 1));
-const enSources = L => L.map(p => { const k = facteurSources(p);
-  return k > 1 ? {...p, mise: (p.mise ?? 10) * k, gain: p.gain == null ? p.gain : Math.round(100 * p.gain * k) / 100} : p; });
+// Plafond par ticket (cotes/simulation.py › PLAFOND_TICKET, 04/12/2026) : mise × sources, 50 € pour 1 000 € au plus.
+const miseSources = (m, k) => k > 1 ? Math.min(m * k, Math.max(m, D.plafond_ticket || Infinity)) : m;
+const enSources = L => L.map(p => { const k = facteurSources(p), m0 = p.mise ?? 10, m = miseSources(m0, k);
+  return m !== m0 ? {...p, mise: m, gain: p.gain == null ? p.gain : Math.round(100 * p.gain * m / m0) / 100} : p; });
 // `marquer` : étiquette « Meilleur ROI » sur la ligne la plus rentable (50 paris ou plus).
 function tableBU(groupes, marquer=true) {
   const lignes = groupes.map(([nom,L]) => ({nom, ...statsBU(L)})).filter(r => r.n);

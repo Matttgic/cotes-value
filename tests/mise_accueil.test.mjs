@@ -30,3 +30,14 @@ test('mode fixe et pari sans mise', ()=>{
   assert.equal(contexte(1000).sourcesAccueil({}), '');
   assert.equal(contexte(1000).sourcesAccueil({sources:2}), '<i class="acc-mise">2 sources · mise ×2</i>');
 });
+
+test('plafond par ticket : mise × sources, 5 % de la bankroll au plus (04/12/2026)', ()=>{
+  const c=contexte(1000); c.D={plafond_ticket:50};
+  assert.equal(c.sourcesAccueil({mise_kelly:34, sources:3}),
+    '<i class="acc-mise">Mise 48 € (3 × 16 €)</i><small class="acc-ref">3 sources</small>');
+  assert.equal(c.sourcesAccueil({mise_kelly:20, sources:2}),
+    '<i class="acc-mise">Mise 40 € (2 × 20 €)</i><small class="acc-ref">2 sources</small>');
+  const g=contexte(2000); g.D={plafond_ticket:50};
+  assert.equal(g.sourcesAccueil({mise_kelly:34, sources:3}),
+    '<i class="acc-mise">Mise 99 € (3 × 33 €)</i><small class="acc-ref">3 sources</small>');
+});

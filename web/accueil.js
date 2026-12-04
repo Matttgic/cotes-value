@@ -18,8 +18,12 @@ function sourcesAccueil(p) {
   const k=typeof facteurSources==='function' ? facteurSources(p) : 1;
   const kelly=typeof miseMode==='undefined' || miseMode!=='fixe';
   const brute=Number(kelly && p.mise_kelly ? p.mise_kelly : (p.mise_fixe ?? p.mise));
-  const u=miseArrondieAccueil(typeof enBankroll==='function' ? enBankroll(brute) : brute);
-  if (u==null) return k>1 ? `<i class="acc-mise">${p.sources} sources · mise ×${k}</i>` : '';
+  const u0=miseArrondieAccueil(typeof enBankroll==='function' ? enBankroll(brute) : brute);
+  if (u0==null) return k>1 ? `<i class="acc-mise">${p.sources} sources · mise ×${k}</i>` : '';
+  // Plafond par ticket (cotes/simulation.py › PLAFOND_TICKET) : mise × sources, 5 % de la bankroll au plus.
+  const pt=typeof D!=='undefined' && D.plafond_ticket ? D.plafond_ticket : Infinity;
+  const plafond=typeof enBankroll==='function' ? enBankroll(pt) : pt;
+  const u=k>1 && u0*k>plafond ? Math.max(1, Math.floor(plafond / k)) : u0;
   return `<i class="acc-mise">Mise ${u*k} €${k>1 ? ` (${k} × ${u} €)` : ''}</i>${k>1 ? `<small class="acc-ref">${p.sources} sources</small>` : ''}`;
 }
 function rangTexte(n) {return `${n}<sup>${n===1 ? 'er' : 'e'}</sup>`;}
@@ -29,7 +33,10 @@ function bilanEnMise(ps, kelly) {
   let mises = 0, net = 0;
   for (const p of ps) {
     const k = typeof facteurSources === 'function' ? facteurSources(p) : 1;
-    if (kelly && p.mise_kelly && p.mise_fixe) { mises += k * p.mise_kelly; net += k * p.gain_fixe * p.mise_kelly / p.mise_fixe; }
+    if (kelly && p.mise_kelly && p.mise_fixe) {
+      const m = typeof miseSources === 'function' ? miseSources(p.mise_kelly, k) : k * p.mise_kelly;
+      mises += m; net += p.gain_fixe * m / p.mise_fixe;
+    }
     else { mises += k * (p.mise_fixe ?? p.mise ?? 0); net += k * (p.gain_fixe ?? p.gain ?? 0); }
   }
   return {net: Math.round(net * 100) / 100, roi: mises ? net / mises : null};

@@ -288,6 +288,8 @@ def pushover(donnees: Path, flux: dict, env=None, paris: list[dict] | None = Non
                 env = {**env, "PUSHOVER_BANKROLL": str(etat_bk["mise_sur"])}
             except Exception:  # noqa: BLE001 - sans bankroll calculée, les mises restent sur PUSHOVER_BANKROLL
                 etat_bk = None
+        # Plafonds de mise (04/12/2026) : 5 % de la bankroll par ticket et par match, alertes en cours comprises.
+        a_envoyer = bankroll_auto.plafonner(a_envoyer, _bankroll(env), (etat_bk or {}).get("ouvertes") or {})
         def noter(pid):
             recents[pid] = maintenant.isoformat(timespec="seconds")
             ecrire_json(chemin, recents)

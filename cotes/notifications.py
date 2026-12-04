@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 from .convergence import cle_selection, paris_convergence
 from .laboratoire import DEBUT_SUIVI, REGLES, heure, selectionner
 from .liens import lien_info
-from .simulation import (AVANCE_MAX_JEU_H, REFERENCES, REFERENCES_OBSERVEES, cle_selection_unique, motif_hors_jeu,
+from .simulation import (AVANCE_MAX_JEU_H, REFERENCES, REFERENCES_JOUEES, cle_selection_unique, motif_hors_jeu,
                          motif_hors_regle, premiers_par_selection, sources_par_selection)
 from .strategie_qwen import QWEN
 from .strategies import registre as registre_strategies
@@ -107,7 +107,8 @@ def champs_valeur(o: dict) -> dict:
             "pinnacle_ecart": _nombre(o.get("ecart_pinnacle")), "pinnacle_age_s": _nombre(o.get("age_prix_pinnacle_s")),
             "ligue": o.get("ligue"), "marche": o.get("marche"), "selection": o.get("pari", "")[:180],
             "sport": o.get("sport"), "domicile": o.get("domicile"), "exterieur": o.get("exterieur"),
-            "match_id": o.get("match_id"), "lien": lien, "lien_repli": repli, "origine": o.get("origine"),
+            "match_id": o.get("match_id"), "match_reference": o.get("match_reference"),   # plafond par match
+            "lien": lien, "lien_repli": repli, "origine": o.get("origine"),
             "pari_id": pari_id(o),
             "cote_min": round(max(COTE_MIN_PLANCHER, juste * COTE_MIN_MARGE), 3) if juste else None}
 
@@ -149,11 +150,12 @@ def flux(actuelles: list[dict], paris: list[dict], retenus: dict[str, set[int]],
     alertes, rang = {}, {}
     # Sources : références qui repèrent la même cote française, dans ce relevé ou déjà enregistrées (mise × sources).
     # Seulement les références jouées et les opportunités dans la règle de prise (audit du 02/12/2026 : Betfair, observé,
-    # et un écart de 2 % jamais pris doublaient la mise et affichaient « à jouer en premier »).
-    sources = sources_par_selection([p for p in paris if p.get("reference") not in REFERENCES_OBSERVEES])
+    # et un écart de 2 % jamais pris doublaient la mise et affichaient « à jouer en premier » ; revue du 04/12/2026 : le
+    # Consensus, moyenne des autres, et Smarkets non plus).
+    sources = sources_par_selection([p for p in paris if p.get("reference") in REFERENCES_JOUEES])
     for o in actuelles:
         if (not o.get("suspect") and o.get("pariable") is not False and cle_selection_unique(o) and o.get("reference")
-                and o["reference"] not in REFERENCES_OBSERVEES and motif_hors_regle(o, AVANCE_MAX_JEU_H) is None):
+                and o["reference"] in REFERENCES_JOUEES and motif_hors_regle(o, AVANCE_MAX_JEU_H) is None):
             sources.setdefault(cle_selection_unique(o), set()).add(o["reference"])
     for o in actuelles:
         debut = heure(o.get("debut"))
@@ -172,7 +174,8 @@ def flux(actuelles: list[dict], paris: list[dict], retenus: dict[str, set[int]],
             continue
         if not dates or not any(maintenant-timedelta(minutes=15) <= t <= maintenant for t in dates.values()):
             continue
-        n_sources = len(sources.get(cle_selection_unique(o)) or ()) or 1
+        # 0 : opportunité du Consensus qu'aucune référence jouée ne repère (observée, simulation.motif_hors_jeu).
+        n_sources = len(sources.get(cle_selection_unique(o)) or ())
         # Revérifiée à l'envoi, sur le prix du moment : un écart retombé sous le seuil de jeu (4 %, Betclic 10 %), une
         # référence seulement observée (Betfair) ou un Winamax d'une seule source ne partent plus (audit du 02/12/2026).
         if motif_hors_jeu(o, n_sources):
@@ -196,7 +199,7 @@ def flux(actuelles: list[dict], paris: list[dict], retenus: dict[str, set[int]],
             "pari": (o.get("pari", "")[:180]+"\nPrix relevé "+recue.astimezone(ZoneInfo("Europe/Paris")).strftime("%d/%m %H:%M:%S")),
             "collecte_le": recue.isoformat(), "age_prix_secondes": round((maintenant-recue).total_seconds()),
             "bookmaker": o.get("bookmaker", ""), "cote": o.get("cote"),
-            "sources": sorted(sources.get(cle_selection_unique(o)) or {o.get("reference")} - {None}),
+            "sources": sorted(sources.get(cle_selection_unique(o)) or {o.get("reference")} & set(REFERENCES_JOUEES)),
         }
     return {"generated_at": maintenant.isoformat(timespec="seconds"),
             "alertes": sorted(alertes.values(), key=lambda a: a["detecte"], reverse=True)[:100]}
