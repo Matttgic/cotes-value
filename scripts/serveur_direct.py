@@ -425,6 +425,8 @@ def un_cycle(donnees: Path, env: dict) -> bool:
     py = sys.executable
     # Alertes envoyées dans le processus du cycle, juste après la sauvegarde (02/12/2026, ~8 s de gagnées). Cycle en
     # échec (il a pu tomber avant) : les alertes sont relancées à part, comme avant ; les déjà envoyées ne repartent pas.
+    # Heure de lancement : le cycle note la durée de démarrage de Python et des imports (journal « phases »).
+    env = {**env, "CYCLE_LANCE_A": f"{time.time():.3f}"}
     reussi = executer([py, "-m", "cotes", "cycle", "--reglement", "non", "--sans-site", "--donnees", str(donnees),
               "--site", str(RACINE / "site"), "--reprise", env["REPRISE_CHEMIN"],
               "--alertes", "notifications-rapides.json"], timeout=420, env=env)
@@ -566,6 +568,7 @@ def main() -> int:
     dernier_allegement = time.monotonic()
     suspendu = False
     flux = None
+    fin_cycle = None                 # fin du dernier cycle : durée hors cycle du tour (journal « phases » du suivant)
     while not _arret:
         t0 = time.monotonic()
         flux = flux_polymarket(flux)
@@ -586,7 +589,9 @@ def main() -> int:
                     tirer(donnees, ceder=True)
                     suspendu = False
             else:
-                reussi = un_cycle(donnees, env)
+                hors = {} if fin_cycle is None else {"HORS_CYCLE_PRECEDENT_S": f"{time.monotonic() - fin_cycle:.1f}"}
+                reussi = un_cycle(donnees, {**env, **hors})
+                fin_cycle = time.monotonic()
                 reussis += reussi
                 cycles += 1
                 if reussi:
