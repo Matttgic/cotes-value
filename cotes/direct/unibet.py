@@ -32,6 +32,11 @@ from cotes.pulsescore import traduire
 from cotes.temps import instant_utc
 
 ACCUEIL = "https://www.unibet.fr/"
+# Pages lues pour le jeton et les nœuds de sports, dans l'ordre. Sonde Unibet du 04/12/2026 (depuis GitHub, IP
+# américaine) : l'accueil refusé (403 DataDome) à toutes les empreintes, comme sur le serveur en direct (Contabo,
+# 224 refus du 28/11 au 04/12) ; la page football répond 200 avec le jeton et 15 sports à toutes les empreintes,
+# même sans empreinte de navigateur. L'accueil reste en secours.
+PAGES_JETON = ("https://www.unibet.fr/sport/football", ACCUEIL)
 BASE = "https://www.unibet.fr/lvs-api"
 # code de la page -> sport interne. Formule 1, ski, moto, voile : hors catalogue.
 SPORTS = {
@@ -258,8 +263,11 @@ class Client:
         for essai in range(essais):
             try:
                 lecteur = self.page if self.page is not None else _page_chrome(ordre[essai])
-                r = lecteur.get(ACCUEIL, timeout=delai, headers={
-                    "Accept": "text/html", "Accept-Language": "fr-FR"})
+                for url in PAGES_JETON:        # page football d'abord, accueil en secours (même empreinte)
+                    r = lecteur.get(url, timeout=delai, headers={
+                        "Accept": "text/html", "Accept-Language": "fr-FR"})
+                    if getattr(r, "status_code", None) == 200 and _etat(getattr(r, "text", "") or "")[0]:
+                        break
             except (requests.RequestException, OSError):
                 r = None
             if getattr(r, "status_code", None) == 200:

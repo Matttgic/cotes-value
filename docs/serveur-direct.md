@@ -26,7 +26,8 @@ ne règle plus les paris. Si le serveur s'arrête ou tombe, GitHub reprend tout 
 - **Betfair** : refuse les États-Unis ; lu par le relais Supabase en Irlande (« Betfair par le relais » ci-dessous).
 - **Unibet** : refuse presque toujours l'accueil depuis ce serveur (224 pannes « accueil HTTP 403 » du 28/11 au
   04/12/2026). Après 3 cycles refusés, un essai toutes les 15 min ; ses cotes de moins de 30 min servent de repli.
-  Une adresse IP française le débloquerait.
+  Sonde du 04/12/2026 depuis GitHub (IP américaine) : seul l'accueil est refusé, la page football donne le jeton
+  et les sports, même sans empreinte de navigateur. Le lecteur la lit d'abord depuis le 04/12/2026.
 
 **Pour installer un autre serveur** : un VPS Linux Ubuntu ou Debian (`serveur/installer.sh` utilise apt), 2 vCPU et
 4 Go conseillés, dans un pays que Pinnacle accepte (pas l'Allemagne). Clé SSH, et pare-feu conseillé : n'autoriser
