@@ -36,7 +36,7 @@ Le lecteur existe (`cotes/direct/betfair.py`, football et tennis) mais Betfair r
 États-Unis. Depuis GitHub : HTTP 403 mesuré. Trois voies, de la plus simple à la plus lourde :
 
 1. **Le serveur en direct** (docs/serveur-direct.md), s'il sort par un pays accepté : c'est le cas prévu par le
-   code (`SERVEUR_DIRECT=oui`). Rien à écrire. Le dernier cycle publié venait de GitHub : Betfair y était éteint.
+   code (`SERVEUR_DIRECT=oui`). Impossible avec le serveur actuel (Contabo, États-Unis) : voie 2.
 2. **Un relais Supabase** dans une région acceptée (Londres, Dublin ou Stockholm), sur le modèle de
    `pinnacle-rechauffe` qui force déjà Paris par l'en-tête `x-region`. Gratuit, sans serveur. **Écrit le 2/12/2026**
    (`supabase/functions/betfair-relais`, Irlande par défaut) : le serveur est aux États-Unis depuis le 1/12 (Pinnacle

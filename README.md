@@ -183,10 +183,10 @@ reste en mises fixes.
 
 ## Serveur en direct (option)
 
-Un petit serveur (environ 6 €/mois) fait tourner la collecte en continu : cycle toutes les minutes environ,
+Un serveur Contabo aux États-Unis fait tourner la collecte en continu : un cycle toutes les 3 minutes environ,
 alertes Pushover en 1 à 2 minutes (les notifications Chrome restent réservées à GitHub Actions). GitHub reste
 la roue de secours et reprend tout seul si le serveur s'arrête.
-[Commander, installer, vérifier](docs/serveur-direct.md).
+[Le serveur, installer, vérifier](docs/serveur-direct.md).
 
 ## Mise en route
 
