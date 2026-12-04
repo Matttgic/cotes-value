@@ -7,13 +7,16 @@ Run workflow. Conclusions : docs/milieux-euria.md.
 """
 from __future__ import annotations
 
+import os
 import re
+import sys
+from types import SimpleNamespace
 from urllib.parse import urlparse
 
-# Bookmakers agréés par l'ANJ que la collecte ne lit pas (cotes/sources/registre.py), page d'accueil des paris sportifs
+# Bookmakers agréés par l'ANJ que la collecte ne lit pas (cotes/sources/registre.py), page d'accueil des paris sportifs.
+# Parions Sport en ligne a fusionné dans Unibet (déjà lu).
 SITES = (
     ("bet365", "https://www.bet365.fr/"),
-    ("Parions Sport en ligne", "https://www.enligne.parionssport.fdj.fr/"),
     ("Bwin", "https://sports.bwin.fr/"),
     ("Betsson", "https://www.betsson.fr/"),
     ("Genybet", "https://sport.genybet.fr/"),
@@ -31,6 +34,7 @@ ETATS = {"Nuxt": "__NUXT__", "Next.js": "__NEXT_DATA__", "état initial": "__INI
          "Swarm (BetConstruct)": "swarm", "Kambi": "kambi", "Altenar": "altenar", "Sportradar": "sportradar"}
 HOTE = re.compile(r"https?://([a-z0-9.-]+\.[a-z]{2,})", re.IGNORECASE)
 INDICES_API = re.compile(r"api|sb|sport|bet|odds|offer|feed|swarm|ws|gateway|cdn", re.IGNORECASE)
+REGION_RELAIS_DEFAUT = "eu-west-3"
 
 
 def resume(nom: str, url: str, r) -> str:
@@ -44,6 +48,124 @@ def resume(nom: str, url: str, r) -> str:
     return (f"[{nom}] HTTP {r.status_code} · finale {final} · serveur {r.headers.get('server', '?')} · "
             f"{len(texte)} car. · blocage : {', '.join(blocages) or 'aucun signe'} · page : {', '.join(etats) or '—'}"
             f"\n    adresses citées : {', '.join(hotes[:15]) or '—'}")
+
+
+def relais_france(environ=None) -> tuple[str, str, str] | None:
+    """Configuration du relais Supabase france-relais (Paris, eu-west-3) ; None si absente."""
+    env = os.environ if environ is None else environ
+    url = str(env.get("FRANCE_RELAIS_URL", "") or "").strip()
+    secret = str(env.get("FRANCE_RELAIS_SECRET", "") or "").strip()
+    if not url or not secret or not url.startswith("https://"):
+        return None
+    region = str(env.get("FRANCE_RELAIS_REGION", REGION_RELAIS_DEFAUT) or REGION_RELAIS_DEFAUT).strip()
+    return url, secret, region or REGION_RELAIS_DEFAUT
+
+
+def appeler_relais_france(session, relais: tuple[str, str, str], url: str,
+                          methode: str = "GET", corps=None, timeout: float = 25.0) -> dict | None:
+    """Appelle la fonction Supabase france-relais depuis Paris ; ne journalise jamais le secret."""
+    relais_url, secret, region = relais
+    charge = {"methode": methode, "url": url}
+    if corps is not None:
+        charge["corps"] = corps
+    try:
+        r = session.post(
+            relais_url,
+            json=charge,
+            headers={"x-secret": secret, "x-region": region, "Accept": "application/json"},
+            timeout=timeout,
+        )
+    except Exception as e:  # noqa: BLE001
+        return {"status": 0, "corps": "", "url_finale": url, "serveur": "", "erreur": type(e).__name__}
+    if getattr(r, "status_code", 0) != 200:
+        return {"status": 0, "corps": "", "url_finale": url, "serveur": "",
+                "erreur": f"relais HTTP {getattr(r, 'status_code', '?')}"}
+    try:
+        doc = r.json()
+    except Exception:  # noqa: BLE001
+        return {"status": 0, "corps": "", "url_finale": url, "serveur": "", "erreur": "relais JSON illisible"}
+    return doc if isinstance(doc, dict) else None
+
+
+def analyser_genybet_html(html: str, sport: str = "football") -> dict:
+    """Teste le décodeur Nuxt de NetBet (plateforme SportNCo) directement sur une page Genybet."""
+    from cotes.direct import netbet
+    etat = netbet.etat_nuxt(html or "")
+    if not isinstance(etat, dict):
+        return {"nuxt": False, "evenements": 0, "marches": 0, "competitions": 0, "exemple": None, "cles_etat": []}
+    evenements = netbet.evenements_de(etat, sport)
+    competitions = netbet._liens(etat)
+    marches = sum(len(ev.get("markets") or []) for ev in evenements)
+    exemple = None
+    if evenements:
+        ev = evenements[0]
+        exemple = f"{ev.get('home')} - {ev.get('away')} ({len(ev.get('markets') or [])} marchés)"
+    racine_etat = etat.get("state") if isinstance(etat.get("state"), dict) else {}
+    return {
+        "nuxt": True,
+        "evenements": len(evenements),
+        "marches": marches,
+        "competitions": len(competitions),
+        "exemple": exemple,
+        "cles_etat": sorted(racine_etat.keys())[:10],
+    }
+
+
+def sonde_relais_paris(session=None, relais: tuple[str, str, str] | None = None,
+                       environ=None) -> dict:
+    """Sonde Genybet et Betsson via la fonction Supabase france-relais (Paris, eu-west-3)."""
+    cfg = relais if relais is not None else relais_france(environ)
+    if not cfg:
+        print("[france-relais] FRANCE_RELAIS_URL ou FRANCE_RELAIS_SECRET absent.", flush=True)
+        return {"ok": False, "erreur": "relais non configuré"}
+    if session is None:
+        import requests
+        session = requests.Session()
+    resultats = {"ok": True, "region": cfg[2], "genybet": {}, "betsson": {}}
+    print(f"[france-relais] région {cfg[2]}", flush=True)
+    for sport, url in (("football", "https://sport.genybet.fr/football"),
+                       ("tennis", "https://sport.genybet.fr/tennis")):
+        rep = appeler_relais_france(session, cfg, url)
+        if not rep or rep.get("erreur"):
+            print(f"[Genybet {sport}] échec : {(rep or {}).get('erreur', 'inconnu')}", flush=True)
+            resultats["genybet"][sport] = {"status": 0, "erreur": (rep or {}).get("erreur")}
+            continue
+        faux = SimpleNamespace(status_code=rep.get("status", 0), text=rep.get("corps", ""),
+                               url=rep.get("url_finale", url),
+                               headers={"server": rep.get("serveur") or "?"})
+        print(resume(f"Genybet {sport}", url, faux), flush=True)
+        analyse = analyser_genybet_html(rep.get("corps", ""), sport)
+        print(f"    Nuxt décodé : {'oui' if analyse['nuxt'] else 'non'} · {analyse['evenements']} matchs · "
+              f"{analyse['marches']} marchés · {analyse['competitions']} compétitions · "
+              f"exemple : {analyse['exemple'] or '—'} · clés state : {analyse['cles_etat'] or '—'}", flush=True)
+        resultats["genybet"][sport] = {"status": rep.get("status", 0), **analyse}
+
+    url_accueil = "https://www.betsson.fr/"
+    rep_accueil = appeler_relais_france(session, cfg, url_accueil)
+    if not rep_accueil or rep_accueil.get("erreur"):
+        print(f"[Betsson accueil] échec : {(rep_accueil or {}).get('erreur', 'inconnu')}", flush=True)
+        resultats["betsson"]["accueil"] = {"status": 0, "erreur": (rep_accueil or {}).get("erreur")}
+    else:
+        faux = SimpleNamespace(status_code=rep_accueil.get("status", 0), text=rep_accueil.get("corps", ""),
+                               url=rep_accueil.get("url_finale", url_accueil),
+                               headers={"server": rep_accueil.get("serveur") or "?"})
+        print(resume("Betsson accueil", url_accueil, faux), flush=True)
+        resultats["betsson"]["accueil"] = {"status": rep_accueil.get("status", 0),
+                                           "taille": len(rep_accueil.get("corps", ""))}
+
+    url_api = "https://velsv-bson-ssb-pr.betsson.fr/services/content/get"
+    corps_api = {"clientContext": {"language": "FR", "ipAddress": "0.0.0.0"},
+                 "contentId": {"type": "headline", "id": "1355/20/boostedOddCard"}}
+    rep_api = appeler_relais_france(session, cfg, url_api, methode="POST", corps=corps_api)
+    if not rep_api or rep_api.get("erreur"):
+        print(f"[Betsson API] échec : {(rep_api or {}).get('erreur', 'inconnu')}", flush=True)
+        resultats["betsson"]["api"] = {"status": 0, "erreur": (rep_api or {}).get("erreur")}
+    else:
+        texte_api = rep_api.get("corps", "")
+        print(f"[Betsson API] HTTP {rep_api.get('status', 0)} · {len(texte_api)} car. · "
+              f"serveur {rep_api.get('serveur') or '?'} · aperçu : {texte_api[:200]!r}", flush=True)
+        resultats["betsson"]["api"] = {"status": rep_api.get("status", 0), "taille": len(texte_api)}
+    return resultats
 
 
 def vbet(s) -> None:
@@ -121,7 +243,7 @@ def reglement_vbet(s) -> None:
         if i >= 0:
             print(f"  [section {titre}] {texte[i:i + 2500]}", flush=True)
             break
-    if "--tout" not in __import__("sys").argv:
+    if "--tout" not in sys.argv:
         return
     phrases = re.split(r"(?<=[.;:])\s+", texte)
     motif = re.compile(r"prolongation|temps r[ée]glementaire|overtime|tirs au but", re.IGNORECASE)
@@ -131,7 +253,11 @@ def reglement_vbet(s) -> None:
             print(f"  · {contexte[:600]}", flush=True)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else argv
+    if "--relais-paris" in args:
+        sonde_relais_paris()
+        return
     from curl_cffi.requests import Session
     s = Session(impersonate="chrome")
     entetes = {"Accept-Language": "fr-FR,fr;q=0.9"}
