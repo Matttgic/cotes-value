@@ -97,8 +97,12 @@ def liens_journal(a: dict) -> str:
         return ""
     cote = a.get("cote")
     suffixe = f"&cote={cote:.2f}" if isinstance(cote, (int, float)) and not isinstance(cote, bool) else ""
-    return " · ".join(f'<a href="{SITE}#notifications?journal={pid}&r={r}{suffixe}">{nom}</a>'
-                      for r, nom in REPONSES_JOURNAL)
+    mise = a.get("mise_kelly")
+    mise_q = (f"&mise={mise:.2f}" if isinstance(mise, (int, float)) and not isinstance(mise, bool)
+              and math.isfinite(mise) and mise > 0 else "")
+    return " · ".join(
+        f'<a href="{SITE}#notifications?journal={pid}&r={r}{suffixe}{mise_q if r in ("joue", "plafonne") else ""}">{nom}</a>'
+        for r, nom in REPONSES_JOURNAL)
 
 
 def message_pushover(a: dict, env=None, maintenant: datetime | None = None) -> dict:

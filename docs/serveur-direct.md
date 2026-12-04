@@ -102,8 +102,9 @@ GitHub reprend à sa prochaine surveillance (30 minutes au plus). Pour reprendre
   Rien à faire après une PR.
 - **Deux cadences** (04/12/2026) : entre deux cycles complets (toutes les 5 minutes, `CYCLE_COMPLET_S=300`), le serveur
   enchaîne des **cycles rapides** (`CYCLE_RAPIDE=oui`) qui ne relisent que les sources jouées (Pinnacle, Polymarket,
-  Matchbook, PMU, Unibet, NetBet, Betclic, Winamax). Les sources d'observation (OlyBet, Vbet, Betfair, Smarkets,
-  FanDuel, DraftKings, boosts et défis) sont relues sur chaque cycle complet.
+  Matchbook, PMU, Unibet, NetBet, Betclic, Winamax) et sautent les annexes lourdes (historique des références, props
+  joueurs et défis EURIA, ~24 s gagnées par cycle rapide). Les sources d'observation (OlyBet, Vbet, Betfair, Smarkets,
+  FanDuel, DraftKings, boosts) et les annexes tournent sur chaque cycle complet.
 - **Données** : il ne télécharge que les fichiers utiles (clone partiel). Les jours passés de `cotes/` et
   `opportunites/` restent intacts sur GitHub.
 - **Conflits** : si quelqu'un écrit dans `donnees` en même temps (un résultat saisi à la main, par exemple), ses
@@ -178,6 +179,31 @@ quand `/lvs-api` expire le jeton (~1 à 2 appels par jour). Déploiement au tél
 
 Si `/lvs-api` venait aussi à refuser les États-Unis, ajouter `UNIBET_RELAIS_API=oui` pour relayer également les appels
 `/lvs-api` par la même fonction (seul l'hôte `www.unibet.fr` est joignable).
+
+## Genybet et Betsson par le relais (Paris, `eu-west-3`)
+
+Genybet (`sport.genybet.fr`, plateforme SportNCo comme NetBet) et Betsson (`www.betsson.fr`) sont agréés ANJ mais
+refusent les IP hors France (HTTP 403). Parions Sport en ligne a fusionné avec Unibet (déjà lu). La fonction Supabase
+`france-relais` (`supabase/functions/france-relais/index.ts`) relaie uniquement ces trois hôtes depuis Paris
+(`eu-west-3`). Déploiement au téléphone :
+
+1. **Secret** : sur le serveur, `openssl rand -hex 24` ; copier la valeur affichée.
+2. **Fonction** : tableau de bord Supabase → Edge Functions → « Deploy a new function » → « Via Editor », nom
+   `france-relais`, coller tout le fichier `supabase/functions/france-relais/index.ts`, Deploy.
+3. **Réglages de la fonction** : désactiver « Verify JWT » (la fonction contrôle elle-même l'en-tête `x-secret`).
+4. **Secret de la fonction** : Edge Functions → Secrets → `FRANCE_RELAIS_SECRET` = la valeur de l'étape 1.
+5. **Serveur** : ajouter à `/etc/cotes-value.env` :
+   ```
+   FRANCE_RELAIS_URL=https://<référence du projet>.supabase.co/functions/v1/france-relais
+   FRANCE_RELAIS_SECRET=<la valeur de l'étape 1>
+   ```
+6. **Sonde en direct** (sans toucher à la collecte) :
+   ```bash
+   set -a; source /etc/cotes-value.env; set +a
+   /opt/cotes-value/.venv/bin/python /opt/cotes-value/scripts/sonde_bookmakers.py --relais-paris
+   ```
+   La sonde vérifie le décodage Nuxt de Genybet (`sport.genybet.fr/football` et `/tennis`) avec le lecteur NetBet et
+   inspecte les réponses de Betsson avant toute mise en observation.
 
 **Marchés lus** (02/12/2026) : en plus du résultat, des totaux, des handicaps, des deux équipes marquent, du score
 exact et de mi-temps / fin de match, Betfair donne trois marchés que Pinnacle ne cote pas : « résultat et plus/moins de

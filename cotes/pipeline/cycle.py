@@ -64,7 +64,7 @@ def executer(args: argparse.Namespace, construire_site: Callable | None = None) 
         collecter(ctx)
     # 3. analyse : association, contrôle des intitulés, comparaison, props, mouvement (cotes/pipeline/analyse.py)
     with _chrono(phases, "analyse"):
-        analyser(ctx, annexes_apres=bool(args.alertes))
+        analyser(ctx, annexes_apres=bool(args.alertes) or bool(journal.get("cycle_rapide")))
     # 4. prise : placement, décisions figées, Qwen, suivi des prix et de la clôture (cotes/pipeline/prise.py)
     with _chrono(phases, "prise"):
         prendre(ctx)
@@ -80,8 +80,9 @@ def executer(args: argparse.Namespace, construire_site: Callable | None = None) 
         with _chrono(phases, "alertes"):
             alertes_du_cycle(donnees, Path(args.alertes), journal)
         echecs_avant = len(journal.get("echecs", []))
-        with _chrono(phases, "annexes"):
-            annexes(ctx)
+        if not journal.get("cycle_rapide"):
+            with _chrono(phases, "annexes"):
+                annexes(ctx)
         reecrire_journal(ctx, echecs_avant)
 
     # 6. site
