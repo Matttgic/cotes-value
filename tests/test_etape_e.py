@@ -148,7 +148,7 @@ def test_analyser_genybet_html_decode_nuxt():
 
 
 def test_sonde_relais_paris_appelle_genybet_et_betsson(capsys):
-    secret = "mon-secret-france-relais-123456"
+    cle = "cle-test-relais"
     appels = []
 
     class FausseSession:
@@ -172,10 +172,10 @@ def test_sonde_relais_paris_appelle_genybet_et_betsson(capsys):
 
     res = sonde_bookmakers.sonde_relais_paris(
         session=FausseSession(),
-        relais=("https://proj.supabase.co/functions/v1/france-relais", secret, "eu-west-3"),
+        relais=("https://proj.supabase.co/functions/v1/france-relais", cle, "eu-west-3"),
     )
     sortie = capsys.readouterr().out
-    assert secret not in sortie
+    assert cle not in sortie
     assert res["ok"] is True
     assert res["genybet"]["football"]["status"] == 200
     assert res["genybet"]["football"]["nuxt"] is True
@@ -183,15 +183,15 @@ def test_sonde_relais_paris_appelle_genybet_et_betsson(capsys):
     assert res["betsson"]["accueil"]["status"] == 200
     assert res["betsson"]["api"]["status"] == 200
     assert len(appels) == 4
-    assert all(h["x-region"] == "eu-west-3" and h["x-secret"] == secret for _, _, h in appels)
+    assert all(h["x-region"] == "eu-west-3" and h["x-secret"] == cle for _, _, h in appels)
     assert appels[3][1]["methode"] == "POST"
 
 
 def test_france_relais_securite_et_configuration():
     """E2 : FRANCE_RELAIS_SECRET est bloqué à la publication, config.toml et env.exemple sont à jour."""
-    secret = "secret-france-relais-super-long"
+    valeur = "valeur-test-1234"
     with pytest.raises(ValueError, match="secret configuré"):
-        securite.verifier_public({"texte": f"fuite {secret}"}, env={"FRANCE_RELAIS_SECRET": secret})
+        securite.verifier_public({"texte": f"fuite {valeur}"}, env={"FRANCE_RELAIS_SECRET": valeur})
 
     racine = Path(__file__).resolve().parents[1]
     toml = (racine / "supabase" / "config.toml").read_text(encoding="utf-8")
