@@ -81,6 +81,11 @@ ORTHO_COMPLEMENT = ("?primaryOnly=true&withSpecials=false", "?withSpecials=false
                     "?primaryOnly=false&withSpecials=false", "?primaryOnly=true&withSpecials=true", "?primaryOnly=false", "",
                     "?withSpecials=false&primaryOnly=true")
 COMPLEMENT_GAIN_S = 60          # lire une deuxième orthographe seulement si elle a au moins une minute d'avance
+# Sports majeurs pour les HEAD/GET de complément : sonder 8 orthographes sur 22 sports (dont curling, snooker, padel…)
+# ajoutait ~80 HEAD séquentiels et faisait dépasser le budget (04/12/2026).
+SPORTS_COMPLEMENT = frozenset({29, 33, 4, 19, 18, 34, 27, 15})
+COMPLEMENT_MARGE_S = 8.0        # pas de sonde de complément s'il reste moins de ce temps avant la marge de fin
+HEAD_TIMEOUT_S = 5.0            # une sonde HEAD ne doit jamais bloquer 15 s
 _ortho_refusees: set[str] = set()   # orthographes refusées (403) pendant ce cycle
 # 18/10/2026 : GitHub reçoit ~3 refus 403 aléatoires par cycle. Quand l'un tombe sur le football, le cycle
 # perd 80 % des cotes. Une seule reprise par requête, après une courte pause, avec un plafond par cycle.
@@ -288,7 +293,8 @@ def _choisir_chemin_prix(sid: int) -> str:
         chemin = f"/sports/{sid}/markets/straight{q}"
         try:
             r = _http.head(base_api() + chemin, headers=headers(),
-                           timeout=15 if echeance is None else echeance.timeout(15), allow_redirects=False)
+                           timeout=HEAD_TIMEOUT_S if echeance is None else min(HEAD_TIMEOUT_S, echeance.timeout(HEAD_TIMEOUT_S)),
+                           allow_redirects=False)
         except requests.RequestException:
             _compter("head_reseau")
             continue
@@ -320,20 +326,24 @@ def _choisir_complement(sid: int, age_base: int | None) -> str | None:
     """Orthographe complémentaire plus jeune d'au moins COMPLEMENT_GAIN_S que la base (âge du GET), ou None.
     Mêmes règles que le choix de la base : un 403 écarte l'orthographe, 401/429 coupent les HEAD du cycle."""
     global _choix_coupe
-    if _choix_coupe or _bloque or not choix_actif() or age_base is None or age_base < COMPLEMENT_GAIN_S:
+    if (_choix_coupe or _bloque or not choix_actif() or sid not in SPORTS_COMPLEMENT
+            or age_base is None or age_base < COMPLEMENT_GAIN_S):
+        return None
+    echeance = _echeance_active
+    if echeance is not None and (not echeance.ok() or (echeance.reste() is not None and echeance.reste() < COMPLEMENT_MARGE_S)):
         return None
     meilleur, age_min = None, age_base - COMPLEMENT_GAIN_S
-    echeance = _echeance_active
     for q in ORTHO_COMPLEMENT:
         if q in _ortho_refusees:
             continue
-        if echeance is not None and not echeance.ok():
+        if echeance is not None and (not echeance.ok() or (echeance.reste() is not None and echeance.reste() < COMPLEMENT_MARGE_S)):
             _compter("head_budget")
             break
         chemin = f"/sports/{sid}/markets/straight{q}"
         try:
             r = _http.head(base_api() + chemin, headers=headers(),
-                           timeout=15 if echeance is None else echeance.timeout(15), allow_redirects=False)
+                           timeout=HEAD_TIMEOUT_S if echeance is None else min(HEAD_TIMEOUT_S, echeance.timeout(HEAD_TIMEOUT_S)),
+                           allow_redirects=False)
         except requests.RequestException:
             _compter("head_reseau")
             continue
@@ -702,10 +712,16 @@ def collecter(sports: dict | None = None, echeance=None) -> list[dict]:
                 break
             if not matchups:
                 continue
+            if echeance is not None and not echeance.ok():
+                _erreur("budget")
+                break
             requete_debut = datetime.now(timezone.utc).isoformat(timespec="seconds")
             chemin_prix = _choisir_chemin_prix(sid)
+            if echeance is not None and not echeance.ok():
+                _erreur("budget")
+                break
             marches = _get(chemin_prix) or []
-            if not marches and chemin_prix != _chemin_marches(sid):
+            if not marches and chemin_prix != _chemin_marches(sid) and (echeance is None or echeance.ok()):
                 _compter("repli_fixe")           # orthographe choisie refusée ou vide : URL fixe
                 chemin_prix = _chemin_marches(sid)
                 marches = _get(chemin_prix) or []
@@ -717,7 +733,7 @@ def collecter(sports: dict | None = None, echeance=None) -> list[dict]:
             venus: set[int] = set()
             age_c = perimee_c = None
             chemin_c = _choisir_complement(sid, _entier_age(_ages.get(chemin_prix)))
-            if chemin_c:
+            if chemin_c and (echeance is None or echeance.ok()):
                 complement = _get(chemin_c, essais=1, sonde_403=True) or []
                 if complement:
                     marches, venus = fusionner_versions(marches, complement)
@@ -863,12 +879,13 @@ def _lignes_special(mu, mk, prix, par_id, base) -> list[dict]:
             if issue is None:
                 return []
             ligne = _nombre(p.get("points"))
-            if not joueur or ligne is None:
+            cote = americaine_vers_decimale(p.get("price"))
+            if not joueur or ligne is None or cote is None:
                 return []
             out.append({**base, "ligue": (parent.get("league") or {}).get("name"), "match_id": parent["id"],
                         "domicile": dom, "exterieur": ext, "debut": _debut_utc(parent.get("startTime")),
                         "marche": f"JOUEUR:{stat}", "periode": "MATCH", "ligne": ligne,
-                        "issue": issue, "joueur": joueur, "cote": americaine_vers_decimale(p["price"]),
+                        "issue": issue, "joueur": joueur, "cote": cote,
                         # La ligne dans la clé : deux alternates du même spécial ne partagent pas une marge.
                         "cle_marche": f"{mu['id']}|{mk.get('key')}|{ligne}"})
         return out
@@ -876,13 +893,18 @@ def _lignes_special(mu, mk, prix, par_id, base) -> list[dict]:
         return []
     marche, periode = _norm_special(desc, dom, ext)
     for p in prix:
-        nom = noms.get(p.get("participantId"), "?")
+        nom = noms.get(p.get("participantId"))
+        cote = americaine_vers_decimale(p.get("price"))
+        if not isinstance(nom, str) or not nom or cote is None:
+            return []
         issue = {dom: "DOM", ext: "EXT", "Draw": "NUL"}.get(nom, nom)
+        pts = p.get("points")
+        cle_m = f"{mu['id']}|{mk.get('key')}|{pts}" if pts is not None else f"{mu['id']}|{mk.get('key')}"
         out.append({**base, "ligue": (parent.get("league") or {}).get("name"), "match_id": parent["id"],
                     "domicile": dom, "exterieur": ext, "debut": _debut_utc(parent.get("startTime")),
-                    "marche": f"SPECIAL:{marche}", "periode": periode, "ligne": p.get("points"),
-                    "issue": issue, "joueur": None, "cote": americaine_vers_decimale(p["price"]),
-                    "cle_marche": f"{mu['id']}|{mk.get('key')}"})
+                    "marche": f"SPECIAL:{marche}", "periode": periode, "ligne": pts,
+                    "issue": issue, "joueur": None, "cote": cote,
+                    "cle_marche": cle_m})
     return out
 
 

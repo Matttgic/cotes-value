@@ -98,7 +98,12 @@ GitHub reprend à sa prochaine surveillance (30 minutes au plus). Pour reprendre
 
 ## Ce que fait le serveur tout seul
 
-- **Code** : chaque heure, il récupère le code fusionné sur GitHub et redémarre dessus. Rien à faire après une PR.
+- **Code** : toutes les 10 minutes (`MAJ_CODE_S=600`), il récupère le code fusionné sur GitHub et redémarre dessus.
+  Rien à faire après une PR.
+- **Deux cadences** (04/12/2026) : entre deux cycles complets (toutes les 5 minutes, `CYCLE_COMPLET_S=300`), le serveur
+  enchaîne des **cycles rapides** (`CYCLE_RAPIDE=oui`) qui ne relisent que les sources jouées (Pinnacle, Polymarket,
+  Matchbook, PMU, Unibet, NetBet, Betclic, Winamax). Les sources d'observation (OlyBet, Vbet, Betfair, Smarkets,
+  FanDuel, DraftKings, boosts et défis) sont relues sur chaque cycle complet.
 - **Données** : il ne télécharge que les fichiers utiles (clone partiel). Les jours passés de `cotes/` et
   `opportunites/` restent intacts sur GitHub.
 - **Conflits** : si quelqu'un écrit dans `donnees` en même temps (un résultat saisi à la main, par exemple), ses
@@ -109,8 +114,8 @@ GitHub reprend à sa prochaine surveillance (30 minutes au plus). Pour reprendre
   `polymarket_flux` dans le journal du cycle). Sans message depuis 30 s, le prix du flux est ignoré et gamma reprend.
   Coupure : reconnexion seule, attente de 1 à 60 s ; processus arrêté : relancé au cycle suivant.
   `POLYMARKET_FLUX=non` le coupe. Sur GitHub Actions, rien ne change.
-- **Page Santé** : les seuils d'alerte sont ajustés aux cycles d'une minute : même durée qu'avant avant une
-  alerte, environ 10 minutes.
+- **Page Santé** : les seuils d'alerte sont ajustés aux cycles d'une minute, complétés par un seuil en durée réelle
+  (15 min pour Pinnacle, 30 min pour les autres sources jouées) avec alerte Pushover en cas de panne prolongée.
 - **Publication en fond** (02/12/2026) : le commit se fait entre deux cycles ; le push, les références, le signal
   Healthchecks et le site partent dans un fil à part, et le cycle suivant démarre sans les attendre. Un push refusé
   (écriture faite ailleurs) est repris entre deux cycles.
@@ -126,8 +131,11 @@ GitHub reprend à sa prochaine surveillance (30 minutes au plus). Pour reprendre
   d'échec, le code revient à la version précédente.
 - **Disque** : une fois par jour, tout étant poussé, la copie locale de `donnees` ne garde que le dernier commit.
 - **Winamax** : lu sur deux connexions en parallèle (`WINAMAX_SOCKETS`, 1 à 3 ; 2 par défaut ; 1 = comme avant).
-- **Unibet** : après 3 cycles refusés de suite (HTTP 403, presque permanent depuis ce serveur américain), un seul
-  essai toutes les 15 minutes ; entre-temps, ses cotes de moins de 30 minutes servent de repli.
+- **Unibet** : le jeton `X-LVS-HSToken` renouvelé par `/lvs-api` et les nœuds de sports sont gardés dans la mémoire de
+  travail (`horizon_direct`) jusqu'à 12 h, ce qui évite de relire les pages HTML protégées par DataDome à chaque cycle ;
+  en cas d'expiration (`401`/`403` sur `/lvs-api`), le lecteur réouvre la page HTML une seule fois. Après 3 cycles
+  refusés de suite (`accueil HTTP 403` ou `jeton absent`), un seul essai toutes les 15 minutes ; entre-temps, ses cotes
+  de moins de 30 minutes servent de repli.
 
 ## Betfair par le relais (serveur aux États-Unis)
 

@@ -41,7 +41,8 @@ if str(RACINE) not in sys.path:
 DEPOT = os.environ.get("DEPOT", "Matttgic/cotes-value")
 PERIODE_S = float(os.environ.get("PERIODE_S", "60"))
 PUBLICATION_S = float(os.environ.get("PUBLICATION_S", "300"))
-MAJ_CODE_S = 3600
+CYCLE_COMPLET_S = float(os.environ.get("CYCLE_COMPLET_S", "300"))
+MAJ_CODE_S = float(os.environ.get("MAJ_CODE_S", "600"))
 BATTEMENT = "serveur_direct.json"
 CACHES = ("horizon_direct", "pinnacle_secours_cache", "smarkets_cache", "controle")
 WORKFLOWS_ECRIVAINS = (".github/workflows/collecte.yml", ".github/workflows/reglement.yml")
@@ -565,6 +566,7 @@ def main() -> int:
     pub = _PUBLICATION = Publication()
     cycles, reussis = 0, 0
     derniere_publication = derniere_maj = dernier_cycle_ok = time.monotonic()
+    dernier_cycle_complet = 0.0            # premier cycle complet dès le démarrage, puis toutes les CYCLE_COMPLET_S
     dernier_allegement = time.monotonic()
     suspendu = False
     flux = None
@@ -589,9 +591,13 @@ def main() -> int:
                     tirer(donnees, ceder=True)
                     suspendu = False
             else:
+                complet = dernier_cycle_complet == 0.0 or (time.monotonic() - dernier_cycle_complet >= CYCLE_COMPLET_S)
                 hors = {} if fin_cycle is None else {"HORS_CYCLE_PRECEDENT_S": f"{time.monotonic() - fin_cycle:.1f}"}
-                reussi = un_cycle(donnees, {**env, **hors})
+                cadence = {"CYCLE_RAPIDE": "non" if complet else "oui"}
+                reussi = un_cycle(donnees, {**env, **hors, **cadence})
                 fin_cycle = time.monotonic()
+                if complet:
+                    dernier_cycle_complet = fin_cycle
                 reussis += reussi
                 cycles += 1
                 if reussi:

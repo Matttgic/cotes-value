@@ -9,9 +9,9 @@ from scripts import cycle
 
 # Valeurs de scripts/cycle.py avant E2.2 (BUDGETS, MEMOIRES, exclusions de index_controle), recopiées ici ;
 # Vbet (30/11/2026) : mêmes réglages qu'OlyBet, après NetBet. Winamax : 100 s depuis le 2/12/2026 (serveur américain) ;
-# Betfair : 70 s (relais en Irlande, lu en parallèle).
-BUDGETS_15_11 = {"pinnacle": 45, "polymarket": 30, "pmu_direct": 75, "winamax_direct": 100, "unibet_direct": 80,
-                 "olybet": 40, "netbet": 40, "vbet": 40, "betclic_direct": 80, "smarkets": 60, "matchbook": 25,
+# Betfair : 70 s (relais en Irlande, lu en parallèle). Pinnacle 65 s, Polymarket 45 s et NetBet 50 s depuis le 4/12/2026.
+BUDGETS_15_11 = {"pinnacle": 65, "polymarket": 45, "pmu_direct": 75, "winamax_direct": 100, "unibet_direct": 80,
+                 "olybet": 40, "netbet": 50, "vbet": 40, "betclic_direct": 80, "smarkets": 60, "matchbook": 25,
                  "betfair": 70, "draftkings": 20, "fanduel": 40}
 MEMOIRES_15_11 = {"pmu_direct": "pmu", "unibet_direct": "unibet", "betclic_direct": "betclic", "netbet": "netbet"}
 
