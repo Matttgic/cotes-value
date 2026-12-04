@@ -158,6 +158,27 @@ Vérification : dans le journal du cycle (`etat.json`, étape `betfair`), « rel
 « relais HTTP 404 » = fonction absente, « HTTP 403 » = Betfair refuse aussi la région du relais : essayer
 `BETFAIR_RELAIS_REGION=eu-north-1` (Stockholm). Seuls les hôtes de Betfair sont joignables par la fonction.
 
+## Unibet par le relais (Paris, `eu-west-3`)
+
+Depuis le serveur américain, DataDome bloque les pages HTML d'Unibet nécessaires pour obtenir `X-LVS-HSToken`. La
+fonction Supabase `unibet-relais` (`supabase/functions/unibet-relais/index.ts`) lit le jeton et les nœuds de sports
+depuis Paris (`eu-west-3`) ; grâce à la persistance du jeton en mémoire, le serveur ne l'appelle qu'au démarrage ou
+quand `/lvs-api` expire le jeton (~1 à 2 appels par jour). Déploiement au téléphone :
+
+1. **Secret** : sur le serveur, `openssl rand -hex 24` ; copier la valeur affichée.
+2. **Fonction** : tableau de bord Supabase → Edge Functions → « Deploy a new function » → « Via Editor », nom
+   `unibet-relais`, coller tout le fichier `supabase/functions/unibet-relais/index.ts`, Deploy.
+3. **Réglages de la fonction** : désactiver « Verify JWT » (la fonction contrôle elle-même l'en-tête `x-secret`).
+4. **Secret de la fonction** : Edge Functions → Secrets → `UNIBET_RELAIS_SECRET` = la valeur de l'étape 1.
+5. **Serveur** : ajouter à `/etc/cotes-value.env`, puis `systemctl restart cotes-value-direct` :
+   ```
+   UNIBET_RELAIS_URL=https://<référence du projet>.supabase.co/functions/v1/unibet-relais
+   UNIBET_RELAIS_SECRET=<la valeur de l'étape 1>
+   ```
+
+Si `/lvs-api` venait aussi à refuser les États-Unis, ajouter `UNIBET_RELAIS_API=oui` pour relayer également les appels
+`/lvs-api` par la même fonction (seul l'hôte `www.unibet.fr` est joignable).
+
 **Marchés lus** (02/12/2026) : en plus du résultat, des totaux, des handicaps, des deux équipes marquent, du score
 exact et de mi-temps / fin de match, Betfair donne trois marchés que Pinnacle ne cote pas : « résultat et plus/moins de
 2,5 ou 3,5 buts », « résultat et les deux équipes marquent » (football) et le score exact en sets (tennis). Ils sont
