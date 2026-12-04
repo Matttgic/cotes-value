@@ -6,6 +6,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import time
+from contextlib import contextmanager
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,6 +46,7 @@ def executer(args: argparse.Namespace, construire_site: Callable | None = None) 
     donnees = Path(args.donnees)
     maintenant = datetime.now(timezone.utc)
     journal = {"debut": maintenant.isoformat(timespec="seconds"), "mode": args.mode, "etapes": {}}
+    phases = journal["phases"] = _phases_serveur()
 
     ctx = Contexte(maintenant=maintenant, mode=args.mode, donnees=donnees,
                    reprise=Path(args.reprise) if args.reprise else None, journal=journal)
@@ -57,21 +60,28 @@ def executer(args: argparse.Namespace, construire_site: Callable | None = None) 
         return 0
 
     # 1-2. collecte : références, bookmakers français, bourses, dérive (cotes/pipeline/collecte.py)
-    collecter(ctx)
+    with _chrono(phases, "collecte"):
+        collecter(ctx)
     # 3. analyse : association, contrôle des intitulés, comparaison, props, mouvement (cotes/pipeline/analyse.py)
-    analyser(ctx, annexes_apres=bool(args.alertes))
+    with _chrono(phases, "analyse"):
+        analyser(ctx, annexes_apres=bool(args.alertes))
     # 4. prise : placement, décisions figées, Qwen, suivi des prix et de la clôture (cotes/pipeline/prise.py)
-    prendre(ctx)
+    with _chrono(phases, "prise"):
+        prendre(ctx)
     # La collecte reprend le règlement si le workflow horaire a été retardé.
-    reglement.regler(ctx, args.reglement)
+    with _chrono(phases, "reglement"):
+        reglement.regler(ctx, args.reglement)
     # 5. sauvegarde (cotes/pipeline/sauvegarde.py)
-    sauvegarder(ctx)
+    with _chrono(phases, "sauvegarde"):
+        sauvegarder(ctx)
     if args.alertes:
         # Serveur (02/12/2026) : l'alerte part ici, sans attendre les étapes annexes (historique des références,
         # props, Euria, défis : ~6 s) ni un second processus (~2 s de démarrage et de relecture).
-        alertes_du_cycle(donnees, Path(args.alertes), journal)
+        with _chrono(phases, "alertes"):
+            alertes_du_cycle(donnees, Path(args.alertes), journal)
         echecs_avant = len(journal.get("echecs", []))
-        annexes(ctx)
+        with _chrono(phases, "annexes"):
+            annexes(ctx)
         reecrire_journal(ctx, echecs_avant)
 
     # 6. site
@@ -80,6 +90,32 @@ def executer(args: argparse.Namespace, construire_site: Callable | None = None) 
     print(json.dumps({k: journal[k] for k in ("mode", "cotes", "matchs_francais", "opportunites", "nouveaux_paris",
                                                "controle", "etapes")}, ensure_ascii=False, indent=1))
     return 0
+
+
+@contextmanager
+def _chrono(phases: dict, nom: str):
+    """Durée d'une phase du cycle, en secondes, dans ``journal["phases"]`` (etat.json), même si elle échoue."""
+    t = time.monotonic()
+    try:
+        yield
+    finally:
+        phases[nom] = round(time.monotonic() - t, 1)
+
+
+def _phases_serveur() -> dict:
+    """Serveur en direct (scripts/serveur_direct.py) : du lancement du processus au début du cycle (Python et
+    imports), et durée hors cycle du tour précédent (enregistrement, attente…). Mesures du 04/12/2026 : un cycle
+    toutes les 179 s en médiane, dont environ 40 s hors de « debut » → « fin »."""
+    out = {}
+    try:
+        out["demarrage"] = round(time.time() - float(os.environ["CYCLE_LANCE_A"]), 1)
+    except (KeyError, ValueError):
+        pass
+    try:
+        out["hors_cycle_precedent"] = round(float(os.environ["HORS_CYCLE_PRECEDENT_S"]), 1)
+    except (KeyError, ValueError):
+        pass
+    return out
 
 
 def alertes_du_cycle(donnees: Path, flux: Path, journal: dict) -> None:

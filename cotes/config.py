@@ -35,6 +35,8 @@ VARIABLES: dict[str, Variable] = {
     "REGLEMENT_MINUTES": Variable("55", float, "minutes minimum entre deux règlements"),
     "CONTROLE_PUBLICATION_MIN": Variable("55", float, "minutes entre deux publications de controle.json"),
     "REPRISE_CHEMIN": Variable("", str, "fichier de reprise des références (cache Actions) ; vide : aucune reprise"),
+    "CYCLE_LANCE_A": Variable("", str, "serveur en direct : heure Unix du lancement du cycle (journal « phases »)"),
+    "HORS_CYCLE_PRECEDENT_S": Variable("", str, "serveur en direct : durée hors cycle du tour précédent, en s"),
     "MEMOIRE_CHEMIN": Variable("", str, "dossier de la mémoire de travail ; vide : le dossier des données"),
     "CYCLE_MINUTES": Variable("5", float, "durée d'un cycle pour les seuils de surveillance (1 sur le serveur)"),
     # Pinnacle
