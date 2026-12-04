@@ -474,3 +474,14 @@ def test_preparer_ajoute_les_bases_aux_alertes(tmp_path):
     (tmp_path / "opportunites_actuelles.json").write_text(json.dumps([{**p, "collecte_recue": p["detecte"]}]))
     alertes = preparer(tmp_path, NOW)["alertes"]
     assert alertes and {"base_pinnacle", "base_uniques"} <= set(alertes[0]["strategies"])
+
+
+def test_sources_comptees_comme_au_bilan():
+    # Relecture du 04/12/2026 : une 1ʳᵉ référence observée (absente de ``paris``, plus dans le relevé) compte comme au
+    # bilan (``paris_sources``) ; un écart de 2 % (hors règle de prise) ne compte pas.
+    p = prise_pin2()
+    mb = {**p, "reference": "Matchbook", "ecart": 0.035}
+    bas = {**p, "reference": "Polymarket", "ecart": 0.02}
+    a = flux([dict(p)], [p], {PIN2: {id(p)}}, NOW, paris_sources=[p, mb, bas])["alertes"][0]
+    assert a["sources"] == ["Matchbook", "Pinnacle"]
+    assert flux([dict(p)], [p], {PIN2: {id(p)}}, NOW)["alertes"][0]["sources"] == ["Pinnacle"]

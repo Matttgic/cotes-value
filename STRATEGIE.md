@@ -17,7 +17,7 @@ la repèrent à la décision (3 au plus), **5 % de la bankroll au plus par ticke
 - **Références jouées** (cote juste, marge retirée) : Pinnacle, Polymarket, Matchbook. Seules elles comptent comme
   sources (`REFERENCES_JOUEES`).
 - **Consensus** (moyenne des références) : référence de prise, jamais comptée comme source ; joué seulement si une
-  référence jouée repère la même cote.
+  référence jouée repère la même cote, Polymarket seul ne suffisant pas.
 - **Observées** (prises et réglées, jamais jouées) : Betfair, Smarkets, Kalshi (`REFERENCES_OBSERVEES`).
 - **Bookmakers français** (cotes à jouer) : PMU, Unibet, NetBet, Betclic, Winamax (OlyBet exclu).
 - **Écart** = cote française × probabilité juste − 1 (`cotes/comparaison.py`).
@@ -46,13 +46,13 @@ Un pari pris n'est **joué** que s'il passe aussi `cotes/simulation.py › motif
 | Betclic | écart ≥ 10 % (`ECART_MIN_BETCLIC`) |
 | Winamax | repéré par au moins 2 références (`SOURCES_MIN_WINAMAX`) |
 | Polymarket | jamais seul : une 2ᵉ référence jouée doit repérer la même cote |
-| Consensus | une référence jouée doit repérer la même cote |
+| Consensus | une référence jouée doit repérer la même cote (Polymarket seul ne suffit pas) |
 | Prix Pinnacle | âge réel du prix (cache) ≤ 8 min (`AGE_PINNACLE_MAX_S`), sauf si une 2ᵉ référence jouée repère la cote |
 | Betfair, Smarkets, Kalshi | références seulement observées, jamais jouées |
 | Mise | ≥ 4 € pour 1 000 € (`MISE_MIN_JEU`), mise × sources comprise |
 
-**Sources** (`compteur_sources`) : les références jouées qui repèrent la même cote française, comme l'alerte en direct
-les voit, au relevé de la décision ; si le pari n'est pas jouable ainsi (Winamax, Polymarket, prix Pinnacle ancien),
+**Sources** (`compteur_sources`) : les références jouées qui repèrent la même cote française dans la règle de prise
+(écart ≥ 3 %, `source_comptee`), observées comprises, comme l'alerte en direct les voit, au relevé de la décision ; si le pari n'est pas jouable ainsi (Winamax, Polymarket, prix Pinnacle ancien),
 celles arrivées dans les 15 minutes où l'alerte peut encore partir. Aucune référence arrivée plus tard ne compte.
 
 Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais sortent des alertes et des bilans.
@@ -66,8 +66,9 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
   plus, `facteur_sources`).
 - **Plafonds** : 5 % de la bankroll par ticket, × sources compris (`mise_jouee`), et 5 % par match, tous paris et
   bookmakers confondus, alertes en cours comprises (`mises_jouees` ; alertes : `cotes/alertes/bankroll.py › plafonner`,
-  qui réduit la mise ou retient l'alerte d'un match déjà au plafond). Le bilan du site applique le plafond par ticket,
-  pas celui par match.
+  qui réduit la mise ou retient l'alerte d'un match déjà au plafond). Un match est reconnu par le nom chez la
+  référence ou par l'identifiant chez le bookmaker (`cles_match`). Un pari que le plafond par match ramènerait sous
+  4 € pour 1 000 € n'est pas joué. Le bilan du site applique le plafond par ticket, pas celui par match.
 - Ramenée à la bankroll réelle à l'envoi (`PUSHOVER_BANKROLL`, bankroll automatique : `cotes/alertes/bankroll.py`) et
   **arrondie à l'euro supérieur**.
 - **À jouer en premier** : écart ≥ 10 % ou repéré par 2 références et plus (`raison_priorite`).
@@ -84,8 +85,9 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
 
 - **Où** : site, Accueil et Bilan (paris uniques, Kelly ⅛ corrigé × sources). Données brutes : branche `donnees`,
   `paris.json` (un pari = une détection ; filtrer avec `motif_hors_jeu` et `premiers_par_selection`).
-- **Au 04/12/2026** (5/10 → 4/12, 1 000 €, règles du 04/12) : 471 paris joués, +747 € (ROI +18,9 %, CLV Pinnacle
-  +6,97 %) avec le plafond par ticket ; +601 € (ROI +16,3 %) avec aussi celui par match. Avant les corrections du 04/12 :
+- **Au 04/12/2026** (5/10 → 4/12, 1 000 €, règles du 04/12 relues) : 447 paris joués, +719 € (ROI +19,3 %, CLV
+  Pinnacle +6,74 %) avec le plafond par ticket ; 433 paris, +585 € (ROI +16,9 %) avec aussi celui par match. Avant les
+  corrections du 04/12 :
   614 paris, +1 026 € (ROI +17,5 %, CLV +6,43 %), gonflés par le Consensus compté comme une source et par des
   références arrivées après la décision ([revue](docs/analyses-filtres/2026-12-04-revue.md)).
 - **Attention** : les filtres du 30/11 au 03/12 ont été choisis sur ces mêmes paris puis appliqués rétroactivement à
@@ -112,5 +114,6 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
 | 01/12/2026 | Betclic joué à partir de 10 % ; Winamax repris, joué à 2 références. |
 | 03/12/2026 | Polymarket seul observé ; 24–36 h joués ; mise minimale 4 € pour 1 000 €. |
 | 04/12/2026 | Revue de l'analyse de Jiminy Néon : seules Pinnacle, Polymarket et Matchbook comptent comme sources, connues à la décision (Consensus jamais compté ; Smarkets et Kalshi observés) ; prix Pinnacle de plus de 8 min observé en une source ; plafonds de 5 % de la bankroll par ticket et par match. Kelly ⅛ gardé (1/6 reporté). |
+| 04/12/2026 | Relecture de Gemini : Consensus que seul Polymarket repère observé ; sources comptées dans la règle de prise (écart ≥ 3 %), observées comprises, au bilan comme en direct ; match reconnu aussi par l'identifiant du bookmaker ; reste sous 4 € au plafond par match non joué. Bilan : 433 paris, +585 €. |
 
 Détail : [docs/analyses-filtres/](docs/analyses-filtres/).

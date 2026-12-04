@@ -23,7 +23,7 @@ function sourcesAccueil(p) {
   // Plafond par ticket (cotes/simulation.py › PLAFOND_TICKET) : mise × sources, 5 % de la bankroll au plus.
   const pt=typeof D!=='undefined' && D.plafond_ticket ? D.plafond_ticket : Infinity;
   const plafond=typeof enBankroll==='function' ? enBankroll(pt) : pt;
-  const u=k>1 && u0*k>plafond ? Math.max(1, Math.floor(plafond / k)) : u0;
+  const u=u0*k>plafond ? Math.max(1, Math.floor(plafond / k)) : u0;
   return `<i class="acc-mise">Mise ${u*k} €${k>1 ? ` (${k} × ${u} €)` : ''}</i>${k>1 ? `<small class="acc-ref">${p.sources} sources</small>` : ''}`;
 }
 function rangTexte(n) {return `${n}<sup>${n===1 ? 'er' : 'e'}</sup>`;}

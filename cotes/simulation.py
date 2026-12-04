@@ -150,7 +150,7 @@ def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
         return f"{p['reference']} seul (observé)"
     if p.get("reference") in REFERENCES_OBSERVEES:
         return f"référence {p['reference']} (observé)"
-    if p.get("reference") == "Consensus" and n < 1:
+    if p.get("reference") == "Consensus" and n < 1:          # Polymarket seul ne compte pas (nombre_sources)
         return "Consensus sans référence jouée (observé)"
     age = p.get("age_prix_pinnacle_s")
     if p.get("reference") in REFERENCES_AGE_PINNACLE and n < 2 and _nombre_fini(age) and age > AGE_PINNACLE_MAX_S:
@@ -183,14 +183,34 @@ def _decide_le(p: dict) -> datetime | None:
     return d if d is not None and d.tzinfo is not None and d > t else t
 
 
+def nombre_sources(reference, refs) -> int:
+    """Sources d'un pari de ``reference`` quand les références jouées ``refs`` repèrent sa cote française : sa propre
+    référence comprise si elle est jouée. 0 pour un pari du Consensus que seul Polymarket repère : Polymarket seul est
+    observé, il ne rend pas le Consensus jouable (relecture du 04/12/2026 : 2 des 5 paris du Consensus joués)."""
+    refs = set(refs) & set(REFERENCES_JOUEES)
+    if reference in REFERENCES_JOUEES:
+        refs.add(reference)
+    elif refs <= set(REFERENCES_SEULES_OBSERVEES):
+        return 0
+    return len(refs)
+
+
+def source_comptee(p: dict) -> bool:
+    """Pari (ou opportunité) qui compte comme source : référence jouée et cote dans la règle de prise (écart ≥ 3 %…),
+    quelle que soit l'avance sur le match. Relecture du 04/12/2026 : un écart de 2 % (anciennes règles) doublait la mise
+    au bilan alors que l'alerte en direct ne le compte pas."""
+    return p.get("reference") in REFERENCES_JOUEES and motif_hors_regle(p, float("inf")) is None
+
+
 def compteur_sources(paris: list[dict]):
     """Fonction pari -> nombre de références jouées (``REFERENCES_JOUEES``) qui repèrent sa cote française parmi
-    ``paris``, connues à sa décision (voir ``FENETRE_SOURCES_MIN``). Ni une référence observée ni le Consensus (moyenne
-    des autres) ne comptent. 0 pour un pari du Consensus qu'aucune référence jouée ne repère ; 1 au moins sinon."""
+    ``paris`` (``source_comptee``), connues à sa décision (voir ``FENETRE_SOURCES_MIN``), comptées par
+    ``nombre_sources``. Ni une référence observée ni le Consensus (moyenne des autres) ne comptent. 0 pour un pari du
+    Consensus qu'aucune référence jouée (ou Polymarket seul) ne repère ; 1 au moins sinon."""
     premieres: dict[tuple, dict[str, datetime]] = {}
     for p in paris:
         k, r, t = cle_selection_unique(p), p.get("reference"), _decide_le(p)
-        if k is None or r not in REFERENCES_JOUEES or t is None:
+        if k is None or t is None or not source_comptee(p):
             continue
         d = premieres.setdefault(k, {})
         if r not in d or t < d[r]:
@@ -198,13 +218,12 @@ def compteur_sources(paris: list[dict]):
 
     def compter(p: dict) -> int:
         d = premieres.get(cle_selection_unique(p)) or {}
-        propre = 1 if p.get("reference") in REFERENCES_JOUEES else 0
-        t = _decide_le(p)
+        r, t = p.get("reference"), _decide_le(p)
         if t is None:
-            return max(propre, len(d))
-        n = max(propre, sum(1 for x in d.values() if x <= t + timedelta(seconds=MEME_RELEVE_S)))
+            return nombre_sources(r, d)
+        n = nombre_sources(r, [x for x, u in d.items() if u <= t + timedelta(seconds=MEME_RELEVE_S)])
         if motif_hors_jeu(p, n) is not None:
-            n = max(propre, sum(1 for x in d.values() if x <= t + timedelta(minutes=FENETRE_SOURCES_MIN)))
+            n = nombre_sources(r, [x for x, u in d.items() if u <= t + timedelta(minutes=FENETRE_SOURCES_MIN)])
         return n
     return compter
 
@@ -655,23 +674,53 @@ def mise_jouee(p: dict, sources: int | None) -> float:
                      KELLY_BANKROLL_CONSEIL * PLAFOND_TICKET), 2)
 
 
-def cle_match(p: dict) -> str:
-    """Le match réel, tous bookmakers confondus : son nom chez la référence et le jour du coup d'envoi ; à défaut,
-    l'identifiant du match chez le bookmaker."""
+def cles_match(p: dict) -> tuple[str, ...]:
+    """Clés du match réel, tous bookmakers confondus : son nom chez la référence et le jour du coup d'envoi, et son
+    identifiant chez le bookmaker. Deux paris du même match partagent une clé dès que leur référence ou leur bookmaker
+    est le même (relecture du 04/12/2026 : avec le seul nom de la référence, 14 matchs sur 327 étaient coupés en deux,
+    « west. sydney » et « western sydney wanderers »)."""
+    out = []
     nom = p.get("match_reference")
-    nom = str(nom).strip().lower() if nom else str(p.get("match_id") or p.get("id") or "")
-    return f"{nom}|{str(p.get('debut') or '')[:10]}"
+    if nom:
+        out.append(f"{str(nom).strip().lower()}|{str(p.get('debut') or '')[:10]}")
+    if p.get("match_id"):
+        out.append(f"{p.get('bookmaker')}#{p['match_id']}")
+    return tuple(out) or (str(p.get("id") or id(p)),)
+
+
+def groupes_match(paris: list[dict]) -> dict[int, str]:
+    """id(pari) -> match réel : les paris qui partagent une clé (``cles_match``), de proche en proche."""
+    parent: dict[str, str] = {}
+
+    def racine(c: str) -> str:
+        parent.setdefault(c, c)
+        while parent[c] != c:
+            parent[c] = parent[parent[c]]
+            c = parent[c]
+        return c
+    for p in paris:
+        cles = cles_match(p)
+        r = racine(cles[0])
+        for c in cles[1:]:
+            a = racine(c)
+            if a != r:
+                parent[a] = r
+    return {id(p): racine(cles_match(p)[0]) for p in paris}
 
 
 def mises_jouees(paris: list[dict], sources) -> dict[int, float]:
     """id(pari) -> mise jouée pour 1 000 €, dans l'ordre des décisions : ``mise_jouee``, ramenée à ce qui reste sous
-    ``PLAFOND_MATCH`` pour son match (0 : plafond atteint, pari non joué). ``sources`` : fonction pari -> nombre."""
+    ``PLAFOND_MATCH`` pour son match (``groupes_match``) ; 0 (pari non joué) si ce reste est sous ``MISE_MIN_JEU``.
+    ``sources`` : fonction pari -> nombre."""
+    groupe = groupes_match(paris)
     engage: dict[str, float] = {}
     out = {}
     for p in sorted(paris, key=lambda p: _decide_le(p) or datetime.max.replace(tzinfo=timezone.utc)):
-        k = cle_match(p)
+        k = groupe[id(p)]
         reste = max(0.0, KELLY_BANKROLL_CONSEIL * PLAFOND_MATCH - engage.get(k, 0.0))
         m = round(min(mise_jouee(p, sources(p)), reste), 2)
+        if m < MISE_MIN_JEU:                 # relecture du 04/12/2026 : 0,89 € sur Canada – Guatemala (16/11)
+            m = 0.0
         engage[k] = engage.get(k, 0.0) + m
         out[id(p)] = m
     return out

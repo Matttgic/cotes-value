@@ -8,7 +8,7 @@ Sans ``--donnees``, ``paris.json`` et ``archives/`` sont lus sur la branche ``or
 Méthode, pour ne pas choisir la combinaison la plus chanceuse :
 - Paris : un par cote française (premier repéré), réglés, dans le socle de la règle actuelle (cote ≤ 5, écart ≥ 3 %,
   au plus 36 h avant le match), hors Winamax et OlyBet (plus de paris depuis le 19/11, rien pour les valider).
-- Mise : celle des alertes, Kelly ⅛ corrigé × nombre de sources (3 au plus), pour 1 000 € de bankroll.
+- Mise : celle des alertes, Kelly ⅛ corrigé × nombre de sources (3 au plus), 5 % par ticket, pour 1 000 € de bankroll.
 - Deux périodes : **choix** (tout sauf les derniers jours) et **validation** (les ``--validation-jours`` derniers jours,
   jamais regardés pour choisir). Une règle n'est proposée que si elle tient aussi en validation.
 - Note d'une règle : mise par semaine × min(CLV, ROI) sur la période de choix, avec la borne basse à 95 % de la CLV
@@ -86,6 +86,10 @@ def tranche(v: float, bornes: tuple, unite: str) -> str:
     return f"{len(bornes) + 1:02d}. {f(bornes[-1])}{unite} et plus"
 
 
+# Plafond par ticket pour 1 000 € (simulation.mise_jouee, 04/12/2026).
+PLAFOND = simulation.KELLY_BANKROLL_CONSEIL * simulation.PLAFOND_TICKET
+
+
 def lignes(paris: list[dict]) -> list[dict]:
     """Paris retenus pour l'analyse, réduits aux champs utiles ; mise des alertes pour 1 000 €."""
     socle = []
@@ -97,14 +101,15 @@ def lignes(paris: list[dict]) -> list[dict]:
         delai = (debut - t).total_seconds() / 3600
         if cote <= 5.0 and round(ecart, 6) >= 0.03 and 0 < delai <= simulation.AVANCE_MAX_JEU_H:
             socle.append((p, t, delai))
-    sources = simulation.sources_par_selection([p for p, _, _ in socle])
+    # Sources comme le bilan et les alertes (relecture du 04/12/2026) : références jouées connues à la décision.
+    n_sources = simulation.compteur_sources(paris)
     premiers = simulation.premiers_par_selection([p for p, _, _ in socle])
     out = []
     for p, t, delai in socle:
         if id(p) not in premiers or p.get("gain") is None or p.get("statut") not in stockage.STATUTS_REGLES:
             continue
-        n_src = len(sources.get(simulation.cle_selection_unique(p), ()))
-        mise = mises.mise_du_mode("kelly", p) * simulation.facteur_sources(n_src)
+        n_src = n_sources(p)
+        mise = min(mises.mise_du_mode("kelly", p) * simulation.facteur_sources(n_src), PLAFOND)
         out.append({"t": t, "delai": delai, "cote": p["cote"], "ecart": p["ecart"], "bookmaker": p["bookmaker"],
                     "reference": p.get("reference"), "sources": n_src, "sport": p.get("sport"),
                     "marche": p.get("marche"), "match": p.get("match_id") or p.get("id"), "mise": mise,
@@ -299,7 +304,7 @@ ECART_MIN = 0.04
 def lignes_toutes(paris: list[dict]) -> list[dict]:
     """Tous les paris uniques réglés (premier repéré par cote française), avec la mise des alertes et les champs
     d'audit. ``socle`` : dans la règle actuelle (cote ≤ 5, écart ≥ 3 %, 0 < délai ≤ 24 h)."""
-    sources = simulation.sources_par_selection(paris)
+    n_sources = simulation.compteur_sources(paris)     # comme le bilan (relecture du 04/12/2026)
     premiers = simulation.premiers_par_selection(paris)
     out = []
     for p in paris:
@@ -309,14 +314,14 @@ def lignes_toutes(paris: list[dict]) -> list[dict]:
         if not t or not debut or not isinstance(cote, (int, float)) or not isinstance(ecart, (int, float)) or cote <= 1:
             continue
         delai = (debut - t).total_seconds() / 3600
-        n_src = len(sources.get(simulation.cle_selection_unique(p), ()))
+        n_src = n_sources(p)
         base = mises.mise_du_mode("kelly", p)
         local = t.astimezone(PARIS)
         out.append({
             "t": t, "cote": cote, "ecart": ecart, "delai": delai, "bookmaker": p.get("bookmaker"),
             "reference": p.get("reference"), "sport": p.get("sport"), "marche": p.get("marche"),
             "periode": p.get("periode"), "match": p.get("match_id") or p.get("id"), "sources": n_src,
-            "mise_base": base, "mise": base * simulation.facteur_sources(n_src),
+            "mise_base": base, "mise": min(base * simulation.facteur_sources(n_src), PLAFOND),
             "rendement": p["gain"] / (p.get("mise") or simulation.MISE), "clv": clv_pinnacle(p),
             "age_pinnacle": p.get("age_prix_pinnacle_s"), "age_cote": p.get("age_cote_prise_s"),
             "limite": p.get("limite_pinnacle"), "marge": p.get("marge_pinnacle"),
