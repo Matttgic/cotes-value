@@ -259,3 +259,32 @@ test('le choix Pushover se lit librement et ne s\'écrit qu\'avec le bon code',a
   assert.equal((await post('pushover-ecrire',{token:'d'.repeat(64),strategies:['m3']})).status,403);   // mauvais code
   assert.equal((await post('pushover-ecrire',{token:code,strategies:[]})).status,200);                // vider est permis
 });
+
+test('le journal réel cloud exige le bon code personnel et assainit les entrées',async()=>{
+  const code='e'.repeat(64);
+  const codeHash=await hash(code);
+  let stock={};
+  const handler=app({db:async(path,method,body)=>{
+    if(path==='rpc/cv_journal_lire') return body.p_token===codeHash ? stock : null;
+    if(path==='rpc/cv_journal_ecrire') {
+      if(body.p_token!==codeHash) return false;
+      stock=body.p_entries; return true;
+    }
+    return [];
+  }});
+  const post=(action,body,origin=ORIGIN)=>handler(req(action,body,origin));
+  assert.equal((await post('journal-lire',{token:'court'})).status,400);
+  assert.equal((await post('journal-lire',{token:'f'.repeat(64)})).status,403);
+  assert.equal((await post('journal-ecrire',{token:code,entries:'bad'})).status,400);
+  const rWrite=await post('journal-ecrire',{token:code,entries:{
+    abc123:{r:'joue',cote:2.15,mise:15,le:'2026-12-04T20:00:00Z'},
+    '../bad':{r:'joue',cote:2.0},
+    xyz:{r:'pirate',cote:2.0},
+  }});
+  assert.equal(rWrite.status,200);
+  assert.deepEqual(await rWrite.json(),{ok:true,count:1});
+  const rRead=await post('journal-lire',{token:code});
+  assert.equal(rRead.status,200);
+  assert.deepEqual(await rRead.json(),{ok:true,entries:{abc123:{r:'joue',cote:2.15,mise:15,le:'2026-12-04T20:00:00Z'}}});
+  assert.equal((await post('journal-ecrire',{token:'f'.repeat(64),entries:{}})).status,403);
+});

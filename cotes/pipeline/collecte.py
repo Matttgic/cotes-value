@@ -20,6 +20,7 @@ from cotes.depot.json_io import ecrire_json, lire_json
 from cotes.direct import betfair as betfair_direct
 from cotes.direct import draftkings as draftkings_direct
 from cotes.direct import fanduel as fanduel_direct
+from cotes.direct import genybet as genybet_direct
 from cotes.direct import matchbook as matchbook_direct
 from cotes.direct import netbet as netbet_direct
 from cotes.direct import olybet as olybet_direct
@@ -36,15 +37,16 @@ HORIZON_H = 36
 # Budgets durs : une source au-delà est sautée, le cycle de 5 min continue (cotes/sources/registre.py).
 BUDGETS = registre_sources.budgets()
 SMARKETS_FRAIS_MIN = 15
-# Bookmakers français à mode (SOURCE_OLYBET, SOURCE_NETBET, SOURCE_VBET) : lancés avec les autres s'ils sont en
-# direct ; leurs lignes rejoignent les autres après un contrôle de quelques 1N2 contre Pinnacle et le PMU.
-AVEC_CONTROLE = (("olybet", olybet_direct), ("netbet", netbet_direct), ("vbet", vbet_direct))
+# Bookmakers français à mode (SOURCE_OLYBET, SOURCE_NETBET, SOURCE_VBET, SOURCE_GENYBET) : lancés avec les autres s'ils
+# sont en direct ; leurs lignes rejoignent les autres après un contrôle de quelques 1N2 contre Pinnacle et le PMU.
+AVEC_CONTROLE = (("olybet", olybet_direct), ("netbet", netbet_direct), ("vbet", vbet_direct),
+                 ("genybet", genybet_direct))
 _journal_lock = threading.Lock()
 MARGE_PINNACLE_S = 10.0           # temps de calculer proba_justes + harmoniser avant que etape_bornee ne coupe
 MARGE_POLYMARKET_S = 5.0          # arrêt de la pagination avant la coupure pour garder les pages déjà lues
 # Sources d'observation uniquement (jamais jouées selon STRATEGIE.md) : sautées sur les cycles rapides du serveur,
 # relues sur les cycles complets toutes les 5 min (CYCLE_COMPLET_S dans scripts/serveur_direct.py).
-OBSERVATION_CYCLE_RAPIDE = frozenset({"olybet", "vbet", "fanduel", "draftkings", "smarkets", "betfair"})
+OBSERVATION_CYCLE_RAPIDE = frozenset({"olybet", "vbet", "genybet", "fanduel", "draftkings", "smarkets", "betfair"})
 
 
 def est_cycle_rapide() -> bool:
@@ -660,7 +662,8 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
         journal["matchs_draftkings"] = {"ok": False, "erreur": type(e).__name__, "reference_seule": True}
     mesures_delta(pin, lignes)
     for nom, meta in (("pmu", metas["pmu_direct"]), ("unibet", metas["unibet_direct"]),
-                      ("betclic", metas["betclic_direct"]), ("netbet", lus_controle["netbet"][1])):
+                      ("betclic", metas["betclic_direct"]), ("netbet", lus_controle["netbet"][1]),
+                      ("genybet", lus_controle["genybet"][1])):
         bloc = meta.get("reserve") if isinstance(meta, dict) else None
         if isinstance(bloc, dict):
             horizon[nom] = bloc
@@ -673,7 +676,7 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
         a_garder = [l for l in lignes if l.get("source") == source and not est_joueur(l.get("marche"))]
         if a_garder:
             horizon[nom] = {"lignes": a_garder}
-    gardes = ("pmu", "unibet", "betclic", "netbet", "props", "winamax", "olybet", "vbet")
+    gardes = ("pmu", "unibet", "betclic", "netbet", "genybet", "props", "winamax", "olybet", "vbet")
     if donnees and any(k in horizon for k in gardes):
         horizon = {k: horizon[k] for k in gardes if k in horizon}
         memoire.ecrire(donnees, "horizon_direct", horizon)

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from types import ModuleType
 
 from cotes import pinnacle, polymarket, smarkets
-from cotes.direct import betclic, betfair, draftkings, fanduel, matchbook, netbet, olybet, pmu, unibet, vbet, winamax
+from cotes.direct import betclic, betfair, draftkings, fanduel, genybet, matchbook, netbet, olybet, pmu, unibet, vbet, winamax
 
 ROLES = ("reference", "francais", "bourse", "reference_props", "scores")
 
@@ -83,6 +83,9 @@ SOURCES: tuple[Source, ...] = (
             sports_test=frozenset({"football"})),
     # même plateforme swarm qu'OlyBet (cotes/direct/vbet.py) : mêmes réglages, lancé après NetBet
     _source("vbet", "francais", 40, vbet, mode=_appel(vbet, "mode"), sports_test=frozenset({"football"})),
+    # Genybet (plateforme SportNCo comme NetBet), lu via le relais Paris (france-relais), observation seule
+    _source("genybet", "francais", 50, genybet, mode=_appel(genybet, "mode"), memoire="genybet",
+            sports_test=frozenset({"football"})),
     _source("betclic_direct", "francais", 80, betclic, memoire="betclic", avec_maintenant=True),
     # bourses : leur table de paris, hors du contrôle des intitulés
     _source("smarkets", "bourse", 60, smarkets,

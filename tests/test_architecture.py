@@ -28,7 +28,7 @@ _PAR_COUCHE = {
                "cotes.reprise cotes.resultats cotes.livescore cotes.flashscore cotes.scores365 cotes.resultats_nhl "
                "cotes.theodds cotes.propline cotes.thesportsdb cotes.sources_resultats cotes.direct "
                "cotes.direct.betclic cotes.direct.betfair cotes.direct.draftkings cotes.direct.fanduel "
-               "cotes.direct.horizon cotes.direct.matchbook cotes.direct.netbet cotes.direct.olybet "
+               "cotes.direct.genybet cotes.direct.horizon cotes.direct.matchbook cotes.direct.netbet cotes.direct.olybet "
                "cotes.direct.pmu cotes.direct.unibet cotes.direct.vbet cotes.direct.winamax cotes.direct.boosts_sites cotes.direct.ws",
     "domaine": "cotes.controle cotes.comparaison cotes.mouvement cotes.props cotes.surebets cotes.boosts cotes.euria cotes.defis",
     "paris": "cotes.simulation cotes.reglement cotes.mises cotes.props_papier cotes.origine",

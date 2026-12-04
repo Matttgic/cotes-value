@@ -62,19 +62,23 @@ def prendre(ctx: Contexte) -> None:
     # origine de la value (bookmaker qui monte ou référence qui bouge), lue dans l'historique des cotes du jour
     from cotes import origine
     journal["origine"] = etape("origine", journal, origine.annoter, donnees, nouveaux, maintenant) or {}
-    from cotes.decisions import figer_nouveaux, redecider_ouverts
-    from cotes.strategie_recommandee import charger_fusions
-    charger_fusions(donnees)          # fusions automatiques actives : leurs prises sont notées avec les autres
-    from cotes import pauses
-    pauses.charger(donnees)           # stratégies en pause (pauses.json) : plus de nouveaux paris
-    registre = stockage.fusionner_paris(paris, stockage.lire_archives(donnees))
-    figer_nouveaux(registre, nouveaux)
-    redecider(registre, maintenant, journal, redecider_ouverts)
-    suivre_qwen(donnees, registre, opportunites, maintenant, journal)
+    rapide = bool(journal.get("cycle_rapide"))
+    if not rapide or nouveaux:
+        from cotes.decisions import figer_nouveaux, redecider_ouverts
+        from cotes.strategie_recommandee import charger_fusions
+        charger_fusions(donnees)          # fusions automatiques actives : leurs prises sont notées avec les autres
+        from cotes import pauses
+        pauses.charger(donnees)           # stratégies en pause (pauses.json) : plus de nouveaux paris
+        registre = stockage.fusionner_paris(paris, stockage.lire_archives(donnees))
+        figer_nouveaux(registre, nouveaux)
+        if not rapide:
+            redecider(registre, maintenant, journal, redecider_ouverts)
+            suivre_qwen(donnees, registre, opportunites, maintenant, journal)
     simulation.suivre_prix(paris, francais)
     prudentes: set[tuple] = set()     # clôtures lues au prix d'achat de Polymarket : CLV minimale
     justes = etape("cotes_cloture", journal, comparaison.cotes_justes_depuis, index,
                    hors_consensus=hors, prudentes=prudentes) or {}
     simulation.suivre_cloture(paris, justes, prudentes=prudentes)      # heure réelle : un match peut commencer pendant le cycle
-    suivre_winamax(donnees, opportunites, justes, prudentes, maintenant, journal)
+    if not rapide:
+        suivre_winamax(donnees, opportunites, justes, prudentes, maintenant, journal)
     ctx.paris, ctx.nouveaux = paris, nouveaux

@@ -29,6 +29,7 @@ BOOKMAKERS = {
     "olybet": ("olybet", "https://www.olybet.fr", None),
     "vbet": ("vbet", "https://www.vbet.fr", None),
     "netbet": ("netbet", "https://www.netbet.fr", "https://www.netbet.fr/evenement/{id}"),
+    "genybet": ("genybet", "https://sport.genybet.fr", "https://sport.genybet.fr/evenement/{id}"),
 }
 # sport interne -> rubrique du site, pour Betclic (décor du chemin) et pour les liens de repli.
 # Unibet et OlyBet : rubriques relevées sur les sites le 25/10/2026.
