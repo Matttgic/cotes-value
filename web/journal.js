@@ -156,7 +156,7 @@ function rendreJournal(message = '') {
     : 'Aucune réponse notée sur cet appareil.'}</p>
 ${B.limites.length ? `<p class="aide"><b>Limitation probable</b> : ${B.limites.map(e).join(', ')} (au moins 3 mises plafonnées, 30 % des réponses ou plus).</p>` : ''}
 ${tabBooks}${formAjout}${listeHtml}
-<p class="jr-actions">${total ? '<button type="button" class="btn secondaire" id="journal-exporter">Exporter JSON</button> ' : ''}<button type="button" class="btn secondaire" id="journal-importer">Importer JSON</button><input type="file" id="journal-fichier" accept="application/json,.json" hidden>${total ? ' <button type="button" class="btn secondaire" id="journal-effacer">Effacer le journal de cet appareil</button>' : ''}</p>`;
+<p class="jr-actions">${journalApi() ? '<button type="button" class="btn secondaire" id="journal-sync">Synchroniser (cloud)</button> ' : ''}${total ? '<button type="button" class="btn secondaire" id="journal-exporter">Exporter JSON</button> ' : ''}<button type="button" class="btn secondaire" id="journal-importer">Importer JSON</button><input type="file" id="journal-fichier" accept="application/json,.json" hidden>${total ? ' <button type="button" class="btn secondaire" id="journal-effacer">Effacer le journal de cet appareil</button>' : ''}</p>`;
   const selPari = document.getElementById('jr-pari'), inCote = document.getElementById('jr-cote'), inMise = document.getElementById('jr-mise');
   if (selPari && inCote) {
     const prefill = () => { const o = selPari.selectedOptions[0]; if (o && o.dataset.cote) inCote.placeholder = o.dataset.cote; };
@@ -168,7 +168,7 @@ ${tabBooks}${formAjout}${listeHtml}
     const c = inCote && inCote.value ? inCote.value : (selPari.selectedOptions[0]?.dataset.cote || '');
     const m = inMise ? inMise.value : '';
     const opts = {cote: c}; if (m) opts.mise = m;
-    if (journalNoter(selPari.value, st, opts)) rendreJournal(`Noté : ${R[st]}.`);
+    if (journalNoter(selPari.value, st, opts)) { rendreJournal(`Noté : ${R[st]}.`); journalPousserCloud(); }
   };
   zone.querySelectorAll('tr[data-jid]').forEach(tr => {
     const id = tr.dataset.jid;
@@ -178,12 +178,20 @@ ${tabBooks}${formAjout}${listeHtml}
       const m = tr.querySelector('.jr-edit-m')?.value;
       journalNoter(id, r, {cote: c, mise: m});
       rendreJournal('Modifié.');
+      journalPousserCloud();
     };
     tr.querySelector('.jr-edit-r')?.addEventListener('change', sauverLigne);
     tr.querySelector('.jr-edit-c')?.addEventListener('change', sauverLigne);
     tr.querySelector('.jr-edit-m')?.addEventListener('change', sauverLigne);
-    tr.querySelector('.jr-del')?.addEventListener('click', () => { journalSupprimer(id); rendreJournal('Supprimé.'); });
+    tr.querySelector('.jr-del')?.addEventListener('click', () => {
+      journalSupprimer(id); rendreJournal('Supprimé.'); journalPousserCloud();
+    });
   });
+  const btnSync = document.getElementById('journal-sync');
+  if (btnSync) btnSync.onclick = () => {
+    btnSync.disabled = true;
+    journalSyncCloud({explicite: true}).then(msg => rendreJournal(msg)).finally(() => { btnSync.disabled = false; });
+  };
   const btnExp = document.getElementById('journal-exporter');
   if (btnExp) btnExp.onclick = () => {
     const blob = new Blob([JSON.stringify(journalLire(), null, 2)], {type: 'application/json'});
@@ -203,6 +211,7 @@ ${tabBooks}${formAjout}${listeHtml}
           const res = journalFusionner(journalLire(), JSON.parse(txt));
           journalEcrire(res.journal);
           rendreJournal(`Importé : ${res.ajoutes} entrée${res.ajoutes > 1 ? 's' : ''}.`);
+          journalPousserCloud();
         } catch { rendreJournal('Fichier JSON illisible.'); }
       });
     };
@@ -210,16 +219,62 @@ ${tabBooks}${formAjout}${listeHtml}
   const effacer = document.getElementById('journal-effacer');
   if (effacer) effacer.onclick = () => { journalEcrire({}); rendreJournal('Journal effacé.'); };
 }
+// Sauvegarde cloud Supabase (cv-notifications › journal-lire / journal-ecrire), protégée par le code personnel
+// Pushover déjà mémorisé sur l'appareil (cv-pushover-v1). Silencieux hors ligne ou sans code.
+function journalApi() {
+  return (typeof D !== 'undefined' && D && D.notifications && typeof D.notifications.api === 'string') ? D.notifications.api : '';
+}
+function journalToken() {
+  try {
+    const brut = typeof lire === 'function' ? lire('cv-pushover-v1') : localStorage.getItem('cv-pushover-v1');
+    const t = typeof brut === 'string' ? brut.replace(/^"|"$/g, '').trim() : '';
+    return /^[0-9a-f]{64}$/.test(t) ? t : '';
+  } catch { return ''; }
+}
+function journalPousserCloud() {
+  const api = journalApi(), token = journalToken();
+  if (!api || !token || typeof fetch !== 'function') return Promise.resolve(false);
+  return fetch(api + '/journal-ecrire', {
+    method: 'POST', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({token, entries: journalLire()}),
+  }).then(r => r.ok).catch(() => false);
+}
+function journalSyncCloud(opts) {
+  const explicite = !!(opts && opts.explicite);
+  const api = journalApi(), token = journalToken();
+  if (!api || typeof fetch !== 'function') return Promise.resolve(explicite ? 'Service cloud indisponible.' : '');
+  if (!token) return Promise.resolve(explicite ? 'Enregistre d’abord ton code personnel dans le bloc Pushover ci-dessus pour activer la sauvegarde cloud.' : '');
+  return fetch(api + '/journal-lire', {
+    method: 'POST', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({token}),
+  }).then(r => r.json().catch(() => ({})).then(d => ({ok: r.ok, status: r.status, d}))).then(rep => {
+    if (!rep.ok) return explicite ? (rep.status === 403 ? 'Code personnel refusé pour le cloud.' : 'Sauvegarde cloud indisponible.') : '';
+    const distant = (rep.d && rep.d.entries && typeof rep.d.entries === 'object') ? rep.d.entries : {};
+    const local = journalLire();
+    const fusion = journalFusionner(local, distant);
+    journalEcrire(fusion.journal);
+    const localPlusRecent = Object.keys(fusion.journal).length !== Object.keys(distant).length
+      || Object.entries(fusion.journal).some(([k, v]) => !distant[k] || String(v.le || '') > String(distant[k].le || ''));
+    const fin = () => `Synchronisé (${Object.keys(fusion.journal).length} entrée${Object.keys(fusion.journal).length > 1 ? 's' : ''}).`;
+    if (localPlusRecent) return journalPousserCloud().then(ok => ok ? fin() : (explicite ? 'Lecture ok, envoi cloud en échec.' : ''));
+    return explicite || fusion.ajoutes ? fin() : '';
+  }).catch(() => explicite ? 'Sauvegarde cloud indisponible.' : '');
+}
 // L'ouverture d'un onglet réécrit l'ancre (history.replaceState) : on lit celle d'arrivée (ANCRE_DEPART, notée au
 // début du script de la page) puis l'URL donnée par chaque hashchange. Le dernier message est gardé : la page refait
 // le journal quand le catalogue des prises arrive (web/modele.html › chargerCatalogue).
 var journalMessageDepart = '';
 function initialiserJournal() {
   const depart = typeof ANCRE_DEPART === 'string' ? ANCRE_DEPART : location.hash;
-  rendreJournal(journalMessageDepart = journalNoterDepuisAncre(depart));
+  const note = journalNoterDepuisAncre(depart);
+  rendreJournal(journalMessageDepart = note);
+  if (note) journalPousserCloud();
+  journalSyncCloud().then(msg => { if (msg) rendreJournal(journalMessageDepart = note ? `${note} ${msg}` : msg); });
   window.addEventListener('hashchange', ev => {
     const url = String(ev.newURL || ''), i = url.indexOf('#');
     const m = journalNoterDepuisAncre(i < 0 ? '' : url.slice(i));
-    if (m) rendreJournal(journalMessageDepart = m);
+    if (m) { rendreJournal(journalMessageDepart = m); journalPousserCloud(); }
   });
 }

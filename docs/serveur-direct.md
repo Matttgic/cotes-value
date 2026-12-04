@@ -203,7 +203,10 @@ refusent les IP hors France (HTTP 403). Parions Sport en ligne a fusionné avec 
    /opt/cotes-value/.venv/bin/python /opt/cotes-value/scripts/sonde_bookmakers.py --relais-paris
    ```
    La sonde vérifie le décodage Nuxt de Genybet (`sport.genybet.fr/football` et `/tennis`) avec le lecteur NetBet et
-   inspecte les réponses de Betsson avant toute mise en observation.
+   inspecte les réponses de Betsson. Dès que `FRANCE_RELAIS_URL` et `FRANCE_RELAIS_SECRET` sont renseignés,
+   **Genybet** (`cotes/direct/genybet.py`) est lu automatiquement en **observation seule** sur les cycles complets
+   toutes les 5 minutes (sauté en cycle rapide ; `SOURCE_GENYBET=off` pour le couper) afin de mesurer sa CLV Pinnacle
+   avant toute ouverture en jeu réel.
 
 **Marchés lus** (02/12/2026) : en plus du résultat, des totaux, des handicaps, des deux équipes marquent, du score
 exact et de mi-temps / fin de match, Betfair donne trois marchés que Pinnacle ne cote pas : « résultat et plus/moins de

@@ -68,6 +68,7 @@ VARIABLES: dict[str, Variable] = {
     "SOURCE_OLYBET": Variable("direct", str, "OlyBet : direct ou off"),
     "SOURCE_VBET": Variable("direct", str, "Vbet : direct ou off"),
     "SOURCE_NETBET": Variable("direct", str, "NetBet : direct ou off"),
+    "SOURCE_GENYBET": Variable("direct", str, "Genybet (via france-relais, observation seule) : direct ou off"),
     "SOURCE_BOOSTS": Variable("direct", str, "Cotes boostées Winamax (cotes/boosts.py) : direct ou off"),
     "SUREBET_SEUIL_ALERTE": Variable("0.01", float, "Rendement minimal d'un surebet envoyé sur Pushover"),
     "BOOST_SEUIL_ALERTE": Variable("0.03", float, "Value minimale d'une cote boostée envoyée sur Pushover"),

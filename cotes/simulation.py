@@ -108,6 +108,7 @@ ECART_MIN_JEU = 0.04
 MISE_MIN_JEU = 4.0
 AVANCE_MAX_JEU_H = 36.0
 BOOKMAKERS_OBSERVES = ("Betclic",)
+BOOKMAKERS_SEULEMENT_OBSERVES = ("Genybet",)
 ECART_MIN_BETCLIC = 0.10
 SOURCES_MIN_WINAMAX = 2
 REFERENCES_SEULES_OBSERVEES = ("Polymarket",)
@@ -129,10 +130,10 @@ REFERENCES_AGE_PINNACLE = ("Pinnacle", "Consensus")
 
 def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
     """Pourquoi un pari n'est ni alerté ni compté dans les bilans, ou None s'il est joué : hors règle de prise à 36 h
-    (``motif_hors_regle``), ou dans la règle mais seulement observé (écart < 4 %, Betclic sous 10 % d'écart, Winamax ou
-    Polymarket d'une seule source, référence observée, Consensus sans référence jouée, prix Pinnacle de plus de 8 min en
-    une source, mise Kelly ⅛ × sources sous ``MISE_MIN_JEU`` pour 1 000 €). Même règle pour tous les paris, quelle que
-    soit leur date.
+    (``motif_hors_regle``), ou dans la règle mais seulement observé (écart < 4 %, Betclic sous 10 % d'écart, Genybet
+    en observation seule, Winamax ou Polymarket d'une seule source, référence observée, Consensus sans référence jouée,
+    prix Pinnacle de plus de 8 min en une source, mise Kelly ⅛ × sources sous ``MISE_MIN_JEU`` pour 1 000 €). Même règle
+    pour tous les paris, quelle que soit leur date.
     ``sources`` : nombre de références jouées qui repèrent la même cote française (``compteur_sources``, 0 possible) ;
     inconnu (None) = une."""
     motif = motif_hors_regle(p, AVANCE_MAX_JEU_H)
@@ -142,6 +143,8 @@ def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
     ecart = p.get("ecart")
     if _nombre_fini(ecart) and round(ecart, 6) < ECART_MIN_JEU:
         return "écart < 4 % (observé)"
+    if p.get("bookmaker") in BOOKMAKERS_SEULEMENT_OBSERVES:
+        return f"{p['bookmaker']} (observé)"
     if p.get("bookmaker") in BOOKMAKERS_OBSERVES and (not _nombre_fini(ecart) or round(ecart, 6) < ECART_MIN_BETCLIC):
         return f"{p['bookmaker']} (observé)"
     if p.get("bookmaker") == "Winamax" and n < SOURCES_MIN_WINAMAX:

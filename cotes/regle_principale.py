@@ -37,7 +37,7 @@ def motif_refus(p: dict) -> str | None:
         return "cote"
     if not isinstance(ecart, (int, float)) or round(ecart, 6) < REGLE["ecart_min"]:
         return "écart"
-    if p.get("bookmaker") in REGLE["bookmakers_exclus"]:
+    if p.get("bookmaker") in REGLE["bookmakers_exclus"] or p.get("bookmaker") == "Genybet":
         return "bookmaker"
     t, debut = heure(p.get("detecte")), heure(p.get("debut"))
     if not t or not debut or not t.tzinfo or not debut.tzinfo:

@@ -31,7 +31,24 @@ export function validAlert(a,now=Date.now()) {
 }
 // Page du match chez le bookmaker (champ « lien » de l'alerte, cotes/liens.py). Le téléphone l'ouvre tel quel au toucher :
 // seulement https, sans identifiants ni port, et seulement les sites suivis (ou la recherche Google de secours).
-const HOTES_BOOKMAKERS = /(^|\.)(winamax\.fr|betclic\.fr|pmu\.fr|unibet\.fr|olybet\.fr|vbet\.fr|netbet\.fr|google\.com)$/;
+const HOTES_BOOKMAKERS = /(^|\.)(winamax\.fr|betclic\.fr|pmu\.fr|unibet\.fr|olybet\.fr|vbet\.fr|netbet\.fr|genybet\.fr|google\.com)$/;
+const JOURNAL_REPONSES = new Set(['joue', 'refuse', 'plafonne', 'disparu']);
+const JOURNAL_MAX = 2000;
+export function assainirJournal(brut) {
+  if(!brut || typeof brut!=='object' || Array.isArray(brut)) return null;
+  const out={};
+  let n=0;
+  for(const [id,x] of Object.entries(brut)) {
+    if(n>=JOURNAL_MAX) break;
+    if(!/^[a-z0-9]{1,40}$/i.test(id) || !x || typeof x!=='object' || !JOURNAL_REPONSES.has(x.r)) continue;
+    const entree={r:x.r,cote:null,le:typeof x.le==='string' && x.le.length<=40 ? x.le : ''};
+    if(typeof x.cote==='number' && Number.isFinite(x.cote) && x.cote>1 && x.cote<=1000) entree.cote=Math.round(x.cote*100)/100;
+    if(typeof x.mise==='number' && Number.isFinite(x.mise) && x.mise>0 && x.mise<=1000000) entree.mise=Math.round(x.mise*100)/100;
+    out[id]=entree;
+    n++;
+  }
+  return out;
+}
 export function lienSur(lien) {
   if(typeof lien!=='string' || lien.length>600) return null;
   try {
@@ -112,6 +129,20 @@ export function createHandler({db,config,authorize,send,clock=Date.now}) {
           !body.strategies.every(cleValide)) return reply({error:'Code ou stratégies invalides'},400);
         const ok=await db('rpc/cv_pushover_choix_ecrire','POST',{p_token:await hash(body.token),p_strategies:[...new Set(body.strategies)]});
         return reply(ok?{ok:true}:{error:'Code personnel refusé'},ok?200:403);
+      }
+      // Journal réel (web/journal.js) : protégé par le même code personnel que Pushover (cv_pushover_choix.token_hash).
+      if(action==='journal-lire') {
+        if(!/^[0-9a-f]{64}$/.test(body.token||'')) return reply({error:'Code invalide'},400);
+        const entries=await db('rpc/cv_journal_lire','POST',{p_token:await hash(body.token)});
+        if(entries===null || typeof entries!=='object' || Array.isArray(entries)) return reply({error:'Code personnel refusé'},403);
+        return reply({ok:true,entries});
+      }
+      if(action==='journal-ecrire') {
+        if(!/^[0-9a-f]{64}$/.test(body.token||'')) return reply({error:'Code invalide'},400);
+        const propres=assainirJournal(body.entries);
+        if(!propres) return reply({error:'Journal invalide'},400);
+        const ok=await db('rpc/cv_journal_ecrire','POST',{p_token:await hash(body.token),p_entries:propres});
+        return reply(ok?{ok:true,count:Object.keys(propres).length}:{error:'Code personnel refusé'},ok?200:403);
       }
       if(action==='dispatch') {
         if(!Array.isArray(body.alertes) || body.alertes.length>100 ||

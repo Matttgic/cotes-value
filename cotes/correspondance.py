@@ -93,25 +93,95 @@ def _normaliser(nom: str) -> tuple[tuple[str, ...], bool, frozenset]:
     return tuple(mots), fem, jeunes
 
 
+_RE_PREMIERE = re.compile(r"\b(?:equipe premiere|first team|1st team|seniors?)\b|\((?:i|1)\)")
+_RE_UNDER = re.compile(r"\b(?:u|under)[ -]?(\d{2})\b", re.I)
+
+
 def _premiere_explicite(nom: str | None) -> bool:
     s = unicodedata.normalize("NFKD", nom or "").encode("ascii", "ignore").decode().lower()
-    return bool(re.search(r"\b(?:equipe premiere|first team|1st team|seniors?)\b|\((?:i|1)\)", s))
+    return bool(_RE_PREMIERE.search(s))
+
+
+@functools.lru_cache(maxsize=65536)
+def _preparer_nom(nom: str) -> tuple:
+    """Précalcul par nom d'équipe (mots, catégorie, préfixes, fréquences de caractères) pour accélérer ``associer``."""
+    s_u = _RE_UNDER.sub(r"u\1", nom) if ("u" in nom or "U" in nom) else nom
+    mots, fem, jeunes = _normaliser(s_u)
+    sm = frozenset(mots)
+    joined = " ".join(mots)
+    longs = tuple(m for m in mots if len(m) > 1)
+    inits = tuple(m for m in mots if len(m) == 1)
+    longs_set = frozenset(longs)
+    f5 = frozenset(m[:5] for m in mots if len(m) >= 5)
+    comptes: dict[str, int] = {}
+    for c in joined:
+        comptes[c] = comptes.get(c, 0) + 1
+    prem = _premiere_explicite(nom)
+    return mots, fem, jeunes, sm, joined, len(joined), longs, inits, longs_set, f5, comptes, prem
+
+
+def _ressemblance_prep(pa: tuple, pb: tuple, seuil: float = 0.0) -> float:
+    """Ressemblance entre deux noms précalculés.
+
+    Quand ``seuil > 0``, ``SequenceMatcher.ratio()`` n'est appelé que si la borne supérieure exacte (longueurs puis
+    multiset de caractères, identique à ``quick_ratio``) atteint au moins ``seuil`` : résultat exact pour toute paire
+    atteignant ``seuil``, et 5 à 10× plus rapide sur les paires sans rapport.
+    """
+    ma, fa, ja, sa, ja_str, la, longs_a, init_a, lsa, f5a, cca, prema = pa
+    mb, fb, jb, sb, jb_str, lb, longs_b, init_b, lsb, f5b, ccb, premb = pb
+    if not ma or not mb:
+        return 0.0
+    # Une catégorie absente est une incertitude ; deux catégories explicites
+    # contradictoires sont des équipes différentes, même si les noms coïncident.
+    if (ja and premb) or (jb and prema) or (ja and jb and ja != jb):
+        return 0.0
+    penalite = 0.85 if (fa != fb or bool(ja) != bool(jb)) else 1.0
+    if ma == mb:
+        return penalite
+    if sa <= sb or sb <= sa:
+        return penalite * 0.9
+    inter = sa & sb
+    # initiales : « d vekic » / « donna vekic »
+    if init_a and longs_a and lsa <= sb and all(any(x.startswith(i) for x in mb) for i in init_a):
+        return penalite * 0.88
+    if init_b and longs_b and lsb <= sa and all(any(x.startswith(i) for x in ma) for i in init_b):
+        return penalite * 0.88
+    # radicaux : « Aurillac » / « Stade Aurillacois » (un mot en préfixe de l'autre, 5 lettres au moins)
+    if inter or (f5a & f5b):
+        def _couvert(petit, grand):
+            return all(m in grand or (len(m) >= 5 and any(len(x) >= 5 and (m.startswith(x) or x.startswith(m)) for x in grand))
+                       for m in petit)
+        if _couvert(sa, sb) or _couvert(sb, sa):
+            return penalite * 0.88
+    # abréviations (« Nilufer Bld. » / « Nilufer Belediyespor ») : au moins un mot identique, les autres abrégés
+    if inter and any(len(m) >= 4 for m in inter) and (_abrege_tous(sa, sb) or _abrege_tous(sb, sa)):
+        return penalite * 0.86
+    jac = len(inter) / len(sa | sb) if inter else 0.0
+    denom = la + lb
+    if denom == 0:
+        return penalite * jac
+    plancher = seuil / penalite if seuil > 0.0 else 0.0
+    if jac > plancher:
+        plancher = jac
+    if plancher > 0.0:
+        # Borne supérieure exacte de SequenceMatcher.ratio() : 2 * min(|a|, |b|) / (|a| + |b|)
+        if 2.0 * (la if la < lb else lb) / denom < plancher:
+            return penalite * jac
+        # Borne supérieure exacte par multiset de caractères (équivalent précalculé de quick_ratio)
+        if len(cca) <= len(ccb):
+            communs = sum(v if v < ccb[k] else ccb[k] for k, v in cca.items() if k in ccb)
+        else:
+            communs = sum(v if v < cca[k] else cca[k] for k, v in ccb.items() if k in cca)
+        if 2.0 * communs / denom < plancher:
+            return penalite * jac
+    rat = difflib.SequenceMatcher(None, ja_str, jb_str).ratio()
+    return penalite * (jac if jac >= rat else rat)
 
 
 @functools.lru_cache(maxsize=262144)
 def ressemblance(a: str | None, b: str | None) -> float:
     """Pure et symétrique en pratique, mais appelée plusieurs fois par couple de noms (association, derbys) : mise en cache."""
-    categorie = lambda n: normaliser(re.sub(r"\b(?:u|under)[ -]?(\d{2})\b", r"u\1", n or "", flags=re.I))
-    (ma, fa, ja), (mb, fb, jb) = categorie(a), categorie(b)
-    if not ma or not mb:
-        return 0.0
-    # Une catégorie absente est une incertitude ; deux catégories explicites
-    # contradictoires sont des équipes différentes, même si les noms coïncident.
-    if ((ja and _premiere_explicite(b)) or (jb and _premiere_explicite(a))
-            or (ja and jb and ja != jb)):
-        return 0.0
-    penalite = 0.85 if (fa != fb or bool(ja) != bool(jb)) else 1.0
-    return penalite * _ressemblance_mots(ma, mb)
+    return _ressemblance_prep(_preparer_nom(a or ""), _preparer_nom(b or ""), 0.0)
 
 
 def _abrege(m: str, x: str) -> bool:
@@ -122,7 +192,7 @@ def _abrege(m: str, x: str) -> bool:
     return all(c in it for c in m)
 
 
-def _abrege_tous(petit: set, grand: set) -> bool:
+def _abrege_tous(petit: set | frozenset, grand: set | frozenset) -> bool:
     """Chaque mot de `petit` est dans `grand` ou en est l'abréviation."""
     return all(m in grand or any(_abrege(m, x) for x in grand) for m in petit)
 
@@ -216,7 +286,8 @@ SOLIDE = 0.75
 
 def _double(nom: str | None) -> bool:
     """Paire de double (« A. Kucmova / A. Laboutkova », « Kucmova & Laboutkova »)."""
-    return bool(re.search(r"/|&", nom or ""))
+    s = nom or ""
+    return "/" in s or "&" in s
 
 
 def _bookmaker(match: dict) -> str:
@@ -227,42 +298,78 @@ def associer(matchs_fr: dict[str, dict], matchs_ref: dict[str, dict]) -> dict[st
     """Pour chaque match français : (match de référence, inversé ?, score) quand un match correspond.
 
     Un match de référence ne sert qu'à un seul match par bookmaker (voir ``_exclusifs``)."""
-    index: dict[tuple[str, int], list[dict]] = {}
+    index: dict[tuple[str, int], list[tuple]] = {}
+    portee = 3
     for r in matchs_ref.values():
-        if r["debut"]:
-            index.setdefault((r["sport"], int(r["debut"].timestamp() // 3600)), []).append(r)
-    # ±3 h couvre le tennis (180 min). Une heure approximative (300 min) garde ±6 h.
-    portee = 6 if any(r.get("approx") for r in matchs_ref.values()) else 3
+        debut = r["debut"]
+        if not debut:
+            continue
+        approx = bool(r.get("approx"))
+        if approx:
+            portee = 6
+        ts = debut.timestamp()
+        r_dom, r_ext = r["domicile"] or "", r["exterieur"] or ""
+        entry = (
+            r["match_id"], ts, approx,
+            _double(r_dom) or _double(r_ext),
+            r_dom, r_ext,
+            _preparer_nom(r_dom), _preparer_nom(r_ext),
+        )
+        index.setdefault((r["sport"], int(ts // 3600)), []).append(entry)
+
+    # Cache local par couple (nom_a, nom_b, seuil) : plusieurs bookmakers partagent les mêmes noms d'équipes.
+    cache_sim: dict[tuple[str, str, float], float] = {}
+
+    def sim(na: str, pa: tuple, nb: str, pb: tuple, seuil: float) -> float:
+        cle = (na, nb, seuil)
+        val = cache_sim.get(cle)
+        if val is None:
+            val = _ressemblance_prep(pa, pb, seuil)
+            cache_sim[cle] = val
+        return val
+
     res = {}
     for mid, f in matchs_fr.items():
-        if not f["debut"]:
+        debut = f["debut"]
+        if not debut:
             continue
-        h = int(f["debut"].timestamp() // 3600)
-        individuel = f["sport"] in INDIVIDUELS
+        fts = debut.timestamp()
+        h = int(fts // 3600)
+        sport = f["sport"]
+        individuel = sport in INDIVIDUELS
+        f_dom, f_ext = f["domicile"] or "", f["exterieur"] or ""
+        f_dbl = (_double(f_dom) or _double(f_ext)) if individuel else False
+        fd, fe = _preparer_nom(f_dom), _preparer_nom(f_ext)
         meilleur = None
+        lim_non_approx = 180 if sport == "tennis" else 90
         # Tolérance la plus large possible pour ce match (voir plus bas) : deux instants à Δ minutes d'écart tombent dans
         # des tranches horaires distantes d'au plus ⌈Δ/60⌉. Aller plus loin ne trouverait que des candidats rejetés.
-        dh_max = min(portee, -(-(300 if portee == 6 else 180 if f["sport"] == "tennis" else 90) // 60))
+        dh_max = min(portee, -(-(300 if portee == 6 else lim_non_approx) // 60))
         for dh in range(-dh_max, dh_max + 1):
-            for r in index.get((f["sport"], h + dh), []):
-                ecart = abs((r["debut"] - f["debut"]).total_seconds()) / 60
-                if ecart > (300 if r["approx"] else 180 if f["sport"] == "tennis" else 90):
+            for r_mid, rts, r_approx, r_dbl, r_dom, r_ext, rd, re_ in index.get((sport, h + dh), ()):
+                ecart = abs(rts - fts) / 60.0
+                if ecart > (300 if r_approx else lim_non_approx):
                     continue                  # au-delà de la plus large tolérance ci-dessous : inutile de comparer les noms
                 # Simple contre double : la joueuse commune ne fait pas le même match (cas réel du 04/11/2026, OlyBet :
                 # « W. Falkowska – M. Rajeshwaran Revathi » associé au double « … / M. Rajeshwaran Revathi » de Pinnacle)
-                if individuel and (_double(f["domicile"]) or _double(f["exterieur"])) != (
-                        _double(r["domicile"]) or _double(r["exterieur"])):
+                if individuel and f_dbl != r_dbl:
                     continue
+                # Seuil minimal pour qu'une paire puisse passer les règles ci-dessous (0,6 sinon, ou 0,3 en secours ≤ 10 min).
+                seuil = 0.6 if (individuel or ecart > 10) else 0.3
                 # les deux ordres sont toujours essayés : un bookmaker peut inverser domicile et extérieur
                 # (Islanders – Rangers chez NetBet, Rangers – Islanders chez Pinnacle) et deux équipes de la
                 # même ville se ressemblent assez (0,82) pour que l'ordre direct passe à tort
-                paires = [((ressemblance(f["domicile"], r["domicile"]), ressemblance(f["exterieur"], r["exterieur"])), False),
-                          ((ressemblance(f["domicile"], r["exterieur"]), ressemblance(f["exterieur"], r["domicile"])), True)]
-                (s1, s2), inverse = max(paires, key=_ordre)
-                score = min(s1, s2)
+                s1d = sim(f_dom, fd, r_dom, rd, seuil)
+                s2d = sim(f_ext, fe, r_ext, re_, seuil)
+                s1i = sim(f_dom, fd, r_ext, re_, seuil)
+                s2i = sim(f_ext, fe, r_dom, rd, seuil)
+                paire_d = ((s1d, s2d), False)
+                paire_i = ((s1i, s2i), True)
+                (s1, s2), inverse = paire_d if _ordre(paire_d) >= _ordre(paire_i) else paire_i
+                score = s1 if s1 < s2 else s2
                 # tolérance sur l'heure : 20 min ; plus large si les deux noms sont très proches
                 # (heures approximatives : Kalshi, ordre de passage au tennis, erreurs d'horaire)
-                limite = 300 if r["approx"] else (180 if f["sport"] == "tennis" else 90) if score >= 0.85 else 20
+                limite = 300 if r_approx else (lim_non_approx if score >= 0.85 else 20)
                 if ecart > limite:
                     continue
                 # Deux noms seulement approchants (0,6 à 0,75) à la même heure : il faut qu'un des deux soit solide.
@@ -270,24 +377,27 @@ def associer(matchs_fr: dict[str, dict], matchs_ref: dict[str, dict]) -> dict[st
                 # (cas réels : Derby County – Stoke City associé à Newport County – York City le 17/10/2026, Pärnu JK
                 # Vaprus – Nõmme Kalju à Harju JK Laagri – Nõmme United le 13/10, Odense – Silkeborg à Viborg – Horsens
                 # le 01/11).
-                if score < 0.75 and not (score >= 0.6 and ecart <= 5 and max(s1, s2) >= SOLIDE):
+                max_s = s1 if s1 > s2 else s2
+                if score < 0.75 and not (score >= 0.6 and ecart <= 5 and max_s >= SOLIDE):
                     # une équipe identique, même heure, l'autre approchante (noms tronqués ou sponsors).
                     # « Identique » à 0,9 seulement si le nom du bookmaker n'a pas de mot en plus : « Carrick
                     # Rangers » n'est pas « Rangers », « Aris Limassol » n'est pas « Aris » (cas réels du
                     # 10/10/2026 : Dungannon – Carrick Rangers associé à Rangers – Kilmarnock).
                     # Jamais pour un sport individuel : un seul joueur reconnu, c'est un autre match (cas réel du
                     # 21/10/2026 : Onclin – Struff associé à Blockx – Struff).
-                    fr_fort, ref_fort = ((f["domicile"], r["exterieur" if inverse else "domicile"]) if s1 >= s2
-                                         else (f["exterieur"], r["domicile" if inverse else "exterieur"]))
-                    inclus = set(normaliser(fr_fort)[0]) <= set(normaliser(ref_fort)[0])
-                    if (not individuel and max(s1, s2) >= 0.9 and score >= 0.3 and ecart <= 10
-                            and (max(s1, s2) >= 0.99 or inclus or score >= 0.45)):
-                        score = 0.7
+                    if not individuel and max_s >= 0.9 and score >= 0.3 and ecart <= 10:
+                        fr_fort, ref_fort = ((f_dom, r_ext if inverse else r_dom) if s1 >= s2
+                                             else (f_ext, r_dom if inverse else r_ext))
+                        inclus = set(normaliser(fr_fort)[0]) <= set(normaliser(ref_fort)[0])
+                        if max_s >= 0.99 or inclus or score >= 0.45:
+                            score = 0.7
+                        else:
+                            continue
                     else:
                         continue
                 # à ressemblance égale, l'heure la plus proche (deux matchs des mêmes équipes le même jour)
                 if meilleur is None or (score, -ecart) > (meilleur[2], -meilleur[3]):
-                    meilleur = (r["match_id"], inverse, score, ecart)
+                    meilleur = (r_mid, inverse, score, ecart)
         if meilleur:
             res[mid] = meilleur
     return {mid: m[:3] for mid, m in _exclusifs(res, matchs_fr).items()}

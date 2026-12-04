@@ -63,3 +63,34 @@ test('edition, suppression et fusion import JSON sans écraser une entrée plus 
   assert.equal(c.journalSupprimer('p1'), true);
   assert.equal('p1' in c.journalLire(), false);
 });
+
+test('synchronisation cloud fusionne distant et local sans écraser les plus récents', async () => {
+  const token = 'a'.repeat(64);
+  const stock = {'cv-pushover-v1': JSON.stringify(token)};
+  let cloud = {
+    p1: {r: 'joue', cote: 2.2, mise: 10, le: '2026-12-04T10:00:00Z'},
+    p2: {r: 'plafonne', cote: 1.9, le: '2026-12-04T11:00:00Z'},
+  };
+  const appels = [];
+  const ctx = {
+    localStorage: {getItem: k => stock[k] ?? null, setItem: (k, v) => { stock[k] = String(v); }},
+    URLSearchParams, location: {hash: ''}, console,
+    D: {notifications: {api: 'https://example.test/cv-notifications'}},
+    fetch: async (url, init) => {
+      const body = JSON.parse(init.body);
+      appels.push([url, body]);
+      if (url.endsWith('/journal-lire')) return {ok: true, status: 200, json: async () => ({ok: true, entries: cloud})};
+      if (url.endsWith('/journal-ecrire')) { cloud = body.entries; return {ok: true, status: 200, json: async () => ({ok: true})}; }
+      return {ok: false, status: 404, json: async () => ({})};
+    },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(readFileSync(new URL('../web/journal.js', import.meta.url), 'utf8'), ctx);
+  ctx.journalNoter('p1', 'joue', {cote: 2.25, mise: 12}, new Date('2026-12-04T12:00:00Z'));
+  const msg = await ctx.journalSyncCloud({explicite: true});
+  assert.match(msg, /Synchronisé \(2 entrées\)/);
+  assert.equal(ctx.journalLire().p1.cote, 2.25);
+  assert.equal(ctx.journalLire().p2.r, 'plafonne');
+  assert.equal(cloud.p1.cote, 2.25);
+  assert.equal(appels.length, 2);
+});
