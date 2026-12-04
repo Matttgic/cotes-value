@@ -74,7 +74,8 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
 
 ## 5. Alertes
 
-- Pushover, sous 1 à 2 minutes, depuis le serveur en direct ([docs/serveur-direct.md](docs/serveur-direct.md)).
+- Pushover, depuis le serveur en direct (Contabo, États-Unis, un cycle toutes les 3 minutes environ :
+  [docs/serveur-direct.md](docs/serveur-direct.md)) ; la cote française a 102 s en médiane à la décision.
 - Stratégies cochées sur le site : **« Base · paris uniques »** (cette stratégie) et **surebets**.
 - Une alerte ne part que dans les 15 minutes qui suivent la décision, si la cote française est encore récente ; une
   2ᵉ alerte signale quand le pari n'est plus jouable (« plus jouable », « cote baissée »).

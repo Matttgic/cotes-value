@@ -1,7 +1,8 @@
 """Cotes Betfair Exchange, API du site lues sans compte (clé publique ``_ak`` du site, pas de session).
 
 Trois appels, relevés le 08/11/2026 depuis une IP finlandaise (l'Allemagne, la France et les États-Unis reçoivent
-« Restricted » : à lancer seulement depuis le serveur, s'il est en Finlande) :
+« Restricted ») ; le serveur en direct étant aux États-Unis (Contabo), il les lit par le relais Supabase en Irlande
+(``BETFAIR_RELAIS_URL``, docs/serveur-direct.md) :
 
 1. ``POST scan-inbf.betfair.com/www/sports/navigation/facet/v1/search`` : matchs à venir (Match Odds), du premier
    qui commence au suivant. Pas encore vérifié (POST impossible depuis l'outil de relevé) : la sonde

@@ -1,11 +1,13 @@
-# Serveur en direct (environ 6 €/mois)
+# Serveur en direct (Contabo, États-Unis)
 
-Un petit serveur fait tourner Cotes Value en continu, à la place de la chaîne GitHub Actions :
+Un serveur **Contabo aux États-Unis** (région US Central) fait tourner Cotes Value en continu, à la place de la
+chaîne GitHub Actions. Il est en service depuis le 01/12/2026 ; le serveur précédent, en Allemagne (Hetzner), a été
+abandonné parce que Pinnacle refuse l'Allemagne.
 
-| | GitHub Actions (aujourd'hui) | Serveur en direct |
+| | GitHub Actions (secours) | Serveur en direct |
 |---|---|---|
-| Fréquence des cycles | toutes les 5 min, parfois retardés ou sautés | dès qu'un cycle finit (environ 1 à 1,5 min) |
-| Délai cote → alerte | jusqu'à 5 min + 1 min 40 | environ 1 à 2 min |
+| Fréquence des cycles | toutes les 5 min, parfois retardés ou sautés | dès qu'un cycle finit : **environ 3 min** (médiane 179 s, de 163 à 205 s pour 8 cycles sur 10, mesuré le 04/12/2026) |
+| Âge de la cote française à la décision | jusqu'à 5 min et plus | médiane 102 s, 219 s pour 9 paris sur 10 (paris du 02 au 04/12/2026) |
 | Alertes | Pushover et Chrome | Pushover seulement (voir Limites) |
 | Clone des données | à chaque cycle | une fois, puis mises à jour |
 | Site | à chaque cycle | toutes les 5 min (workflow site.yml) |
@@ -15,18 +17,20 @@ GitHub reste la **roue de secours**. Le serveur pousse un battement (`serveur_di
 ne règle plus les paris. Si le serveur s'arrête ou tombe, GitHub reprend tout seul à sa prochaine surveillance
 (toutes les 30 minutes).
 
-## 1. Commander le serveur
+## 1. Le serveur
 
-[Hetzner Cloud](https://www.hetzner.com/cloud/) → nouveau projet → **Add server** :
+**Serveur actuel** : VPS Contabo, région US Central (États-Unis). Ce que son emplacement change :
 
-- emplacement : Allemagne ou Finlande ;
-- image : **Ubuntu 24.04** ;
-- type : **CX23** (2 vCPU, 4 Go, 40 Go). 5,99 €/mois affichés par Hetzner le 2/11/2026 ; vérifier le prix à la
-  commande ;
-- clé SSH : la tienne (ou mot de passe root envoyé par e-mail) ;
-- pare-feu conseillé : n'autoriser en entrée que SSH (port 22). Le serveur ne reçoit rien, il ne fait qu'appeler.
+- **Pinnacle** : lu (il refuse l'Allemagne, d'où le départ de Hetzner) ; il refuse encore parfois des requêtes
+  (HTTP 403, page Santé).
+- **Betfair** : refuse les États-Unis ; lu par le relais Supabase en Irlande (« Betfair par le relais » ci-dessous).
+- **Unibet** : refuse presque toujours l'accueil depuis ce serveur (224 pannes « accueil HTTP 403 » du 28/11 au
+  04/12/2026). Après 3 cycles refusés, un essai toutes les 15 min ; ses cotes de moins de 30 min servent de repli.
+  Une adresse IP française le débloquerait.
 
-Note l'adresse IP du serveur.
+**Pour installer un autre serveur** : un VPS Linux Ubuntu ou Debian (`serveur/installer.sh` utilise apt), 2 vCPU et
+4 Go conseillés, dans un pays que Pinnacle accepte (pas l'Allemagne). Clé SSH, et pare-feu conseillé : n'autoriser
+en entrée que SSH (port 22). Le serveur ne reçoit rien, il ne fait qu'appeler. Note son adresse IP.
 
 ## 2. Créer le jeton GitHub
 
@@ -75,10 +79,11 @@ journalctl -u cotes-value-direct -f        # journal en direct (Ctrl+C pour quit
 Au démarrage, le serveur pousse son battement, attend la fin du cycle GitHub en cours, puis enchaîne ses cycles.
 Ce qu'il faut voir :
 
-- dans le journal : « démarrage : cycle toutes les 60 s », puis des enregistrements toutes les 5 minutes ;
+- dans le journal : « démarrage : cycle toutes les 60 s » (le délai visé ; un cycle dure en pratique environ
+  3 min), puis des enregistrements toutes les 5 minutes ;
 - sur GitHub → Actions : les runs « Collecte et comparaison » s'arrêtent, « Publier le site » tourne toutes les
   5 minutes ;
-- sur le site : la page Santé indique des relevés toutes les minutes environ.
+- sur le site : la page Santé indique des relevés toutes les 3 minutes environ.
 
 ## Arrêter, revenir à GitHub
 
@@ -120,8 +125,8 @@ GitHub reprend à sa prochaine surveillance (30 minutes au plus). Pour reprendre
   d'échec, le code revient à la version précédente.
 - **Disque** : une fois par jour, tout étant poussé, la copie locale de `donnees` ne garde que le dernier commit.
 - **Winamax** : lu sur deux connexions en parallèle (`WINAMAX_SOCKETS`, 1 à 3 ; 2 par défaut ; 1 = comme avant).
-- **Unibet** : après 3 cycles refusés de suite (HTTP 403), un seul essai toutes les 15 minutes ; entre-temps, ses
-  cotes de moins de 30 minutes servent de repli.
+- **Unibet** : après 3 cycles refusés de suite (HTTP 403, presque permanent depuis ce serveur américain), un seul
+  essai toutes les 15 minutes ; entre-temps, ses cotes de moins de 30 minutes servent de repli.
 
 ## Betfair par le relais (serveur aux États-Unis)
 

@@ -1,7 +1,7 @@
 """Sonde Betfair Exchange : les API du site, lues sans compte, répondent-elles depuis cette machine ?
 
-À lancer sur le serveur (IP finlandaise ou britannique : France, Allemagne et États-Unis sont refusés, relevé du
-08/11/2026) :
+À lancer depuis une IP finlandaise ou britannique (France, Allemagne et États-Unis sont refusés, relevé du
+08/11/2026) ; inutile sur le serveur actuel, aux États-Unis (Contabo), qui passe par le relais Supabase :
 
     cd /opt/cotes-value && sudo -u cotes .venv/bin/python scripts/sonde_betfair.py
 

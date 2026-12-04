@@ -168,7 +168,7 @@ Chaque source est comparée à sa propre habitude récente (moyenne glissante d'
 | Cotes figées | Empreinte de toutes les cotes de la source | Aucun changement depuis 45 min (Betclic, NetBet, OlyBet), 60 min (PMU), 90 min (Unibet), 150 min (Winamax), avec au moins 200 cotes | Les six bookmakers français |
 
 - **Délais en minutes, pas en cycles** : 60 min d'apprentissage, 15 min d'anomalie avant l'alerte. Mêmes durées
-  sur GitHub (5 min) et sur le serveur (1 min).
+  sur GitHub (5 min) et sur le serveur (cycle visé 1 min, environ 3 min en pratique).
 - **Pendant l'anomalie l'habitude ne bouge pas.** Après 6 h, le nouveau niveau devient l'habitude : un changement
   durable est signalé une fois.
 - **Une source en panne, coupée ou servie depuis un cache n'est pas jugée** : la panne est déjà suivie. Une

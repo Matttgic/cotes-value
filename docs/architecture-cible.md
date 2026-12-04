@@ -62,7 +62,7 @@ Un commit et un push par cycle (toutes les 5 min sur GitHub, 5 min aussi sur le 
 | Archivage | `archivage-donnees.yml` | `17 3 5 * *` | release mensuelle des données brutes |
 | Tests | `tests.yml` | push et PR | secrets, pytest, node, deno |
 | Sondes, test Pushover | 3 workflows | à la main | diagnostic |
-| Serveur en direct | systemd, `serveur_direct.py` | cycle 60 s, push 5 min, code 1 h | remplace la chaîne GitHub |
+| Serveur en direct | systemd, `serveur_direct.py` (Contabo, États-Unis) | cycle visé 60 s (≈ 3 min mesurées le 04/12/2026), push 5 min, code 1 h | remplace la chaîne GitHub |
 | Dans le code | récap Pushover 11 h, révision des recommandées tous les 7 jours, publication de `controle.json` toutes les heures | — | — |
 
 Verrous : groupe de concurrence `donnees` sur GitHub ; battement `serveur_direct.json` entre GitHub et le serveur.
