@@ -40,7 +40,16 @@ SMARKETS_FRAIS_MIN = 15
 # direct ; leurs lignes rejoignent les autres après un contrôle de quelques 1N2 contre Pinnacle et le PMU.
 AVEC_CONTROLE = (("olybet", olybet_direct), ("netbet", netbet_direct), ("vbet", vbet_direct))
 _journal_lock = threading.Lock()
-MARGE_PINNACLE_S = 8.0            # temps de traduire les lignes lues avant que etape_bornee ne coupe
+MARGE_PINNACLE_S = 10.0           # temps de calculer proba_justes + harmoniser avant que etape_bornee ne coupe
+MARGE_POLYMARKET_S = 5.0          # arrêt de la pagination avant la coupure pour garder les pages déjà lues
+# Sources d'observation uniquement (jamais jouées selon STRATEGIE.md) : sautées sur les cycles rapides du serveur,
+# relues sur les cycles complets toutes les 5 min (CYCLE_COMPLET_S dans scripts/serveur_direct.py).
+OBSERVATION_CYCLE_RAPIDE = frozenset({"olybet", "vbet", "fanduel", "draftkings", "smarkets", "betfair"})
+
+
+def est_cycle_rapide() -> bool:
+    """True si ``CYCLE_RAPIDE`` vaut oui/1/true (serveur en direct entre deux cycles complets)."""
+    return os.environ.get("CYCLE_RAPIDE", "").strip().lower() in ("oui", "1", "true")
 
 
 
@@ -281,7 +290,10 @@ def unibet_en_pause(etat: dict, maintenant: datetime) -> bool:
 
 
 def noter_refus_unibet(etat: dict, meta: dict, maintenant: datetime) -> dict:
-    refus = isinstance(meta, dict) and any("accueil HTTP 403" in str(e) for e in meta.get("erreurs") or [])
+    refus = isinstance(meta, dict) and any(
+        "accueil HTTP 403" in str(e) or "jeton absent" in str(e)
+        for e in meta.get("erreurs") or []
+    )
     avant = (etat.get("refus") or 0) if isinstance(etat, dict) else 0
     return {"refus": avant + 1 if refus else 0, "essai": maintenant.isoformat(timespec="seconds")}
 
@@ -410,8 +422,8 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
 
         fpin = pool.submit(etape_bornee, "pinnacle", journal, BUDGETS["pinnacle"], _lire_pinnacle)
         def _lire_polymarket():
-            # échéance posée dans le fil : un fil abandonné garde la sienne, dépassée (audit du 20/11/2026)
-            polymarket._echeance = Echeance(BUDGETS["polymarket"])
+            # échéance posée dans le fil avec marge de fin : les pages déjà lues sont gardées si le budget arrive
+            polymarket._echeance = Reduite(Echeance(BUDGETS["polymarket"]), MARGE_POLYMARKET_S)
             try:
                 return polymarket.collecter(HORIZON_H)
             finally:
@@ -424,21 +436,30 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
             futurs[nom] = pool.submit(source_bornee, module, nom, journal, budget,
                                       fonction, *args, **kwargs)
 
+        rapide = est_cycle_rapide()
         modes_controle = {}
         for nom, module in AVEC_CONTROLE:
-            modes_controle[nom] = journal[f"{nom}_source"] = module.mode_source()
-        source_fd = fanduel_direct.mode()
+            if rapide and nom in OBSERVATION_CYCLE_RAPIDE:
+                modes_controle[nom] = journal[f"{nom}_source"] = "off"
+                journal["etapes"][nom] = {"secondes": 0.0, "ok": True, "desactive": True, "cycle_rapide": True}
+            else:
+                modes_controle[nom] = journal[f"{nom}_source"] = module.mode_source()
+        source_fd = "off" if rapide else fanduel_direct.mode()
         journal["fanduel_source"] = source_fd
         fd_lignes, fd_meta = [], {"ok": True, "erreurs": [], "requetes": 0, "props": 0, "mode": "off"}
-        if source_fd == "direct":
+        if rapide:
+            journal["etapes"]["fanduel"] = {"secondes": 0.0, "ok": True, "desactive": True, "cycle_rapide": True}
+        elif source_fd == "direct":
             # Référence props seulement : ne rejoint pas les cotes françaises ni les paris.
             lancer("fanduel", fanduel_direct, BUDGETS["fanduel"], fanduel_direct.collecter,
                    {"basket", "hockey"}, heures_directes, maintenant=maintenant)
 
-        source_dk = draftkings_direct.mode()
+        source_dk = "off" if rapide else draftkings_direct.mode()
         journal["draftkings_source"] = source_dk
         dk_lignes, dk_meta = [], {"ok": True, "erreurs": [], "requetes": 0, "props": 0, "mode": "off"}
-        if source_dk == "direct":
+        if rapide:
+            journal["etapes"]["draftkings"] = {"secondes": 0.0, "ok": True, "desactive": True, "cycle_rapide": True}
+        elif source_dk == "direct":
             # Référence seulement (matchs NBA, NHL, NFL, MLB et props NBA, NHL) : ni cotes françaises ni paris.
             lancer("draftkings", draftkings_direct, BUDGETS["draftkings"], draftkings_direct.collecter,
                    None, heures_directes, maintenant=maintenant)
@@ -446,6 +467,8 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
         def lancer_francais(sports_fr):
             """Bookmakers français du registre (cotes/sources/registre.py) : seul Unibet dépend du radar Pinnacle."""
             for s in registre_sources.ordre_de_lancement():
+                if rapide and s.nom in OBSERVATION_CYCLE_RAPIDE:
+                    continue
                 if s.mode() != "direct":
                     continue
                 sports_s = sports_fr & s.sports_test if mode == "test" and s.sports_test is not None else sports_fr
@@ -667,19 +690,28 @@ def collecter(ctx: Contexte) -> None:
     """Remplit les lignes du cycle (``ctx.pinnacle``, ``ctx.francais``, bourses…), ``ctx.references`` et
     ``ctx.hors_consensus`` ; écrit marches_inconnus.json et la mémoire de travail."""
     donnees, maintenant, journal, mode = ctx.donnees, ctx.maintenant, ctx.journal, ctx.mode
+    rapide = est_cycle_rapide()
+    if rapide:
+        journal["cycle_rapide"] = True
     # Matchbook ne dépend d'aucune autre source (sports fixes) : lu dès le départ, en parallèle de la collecte,
     # au lieu d'attendre Pinnacle, les bookmakers français puis Smarkets. Son résultat n'est lu qu'au même endroit.
     sports_mb = {"football"} if mode == "test" else {"football", "tennis"}
     pool_mb = ThreadPoolExecutor(max_workers=4, thread_name_prefix="bourses")
     futur_mb = pool_mb.submit(appliquer_matchbook, sports_mb, 12 if mode == "test" else HORIZON_H,
                               maintenant, journal)
-    # Betfair, même logique (sports fixes, aucune dépendance) ; éteint hors serveur. Basket, hockey et volley en plus.
-    sports_bf = {"football"} if mode == "test" else set(betfair_direct.SPORTS.values())
-    futur_bf = pool_mb.submit(appliquer_betfair, sports_bf, 12 if mode == "test" else HORIZON_H,
-                              maintenant, journal)
+    # Betfair, même logique (sports fixes, aucune dépendance) ; éteint hors serveur et sauté en cycle rapide.
+    futur_bf = None
+    if rapide:
+        journal["etapes"]["betfair"] = {"secondes": 0.0, "ok": True, "desactive": True, "cycle_rapide": True}
+        journal["betfair"] = {"mode": "off", "ok": True, "requetes": 0, "erreurs": [],
+                              "matchs": 0, "lignes": 0, "desactive": True, "cycle_rapide": True}
+    else:
+        sports_bf = {"football"} if mode == "test" else set(betfair_direct.SPORTS.values())
+        futur_bf = pool_mb.submit(appliquer_betfair, sports_bf, 12 if mode == "test" else HORIZON_H,
+                                  maintenant, journal)
     # Cotes boostées et défis (lectures réseau sans lien avec les cotes) : lus pendant la collecte, l'analyse reprend
     # leur résultat ; avant, ils étaient lus en série au milieu de l'analyse (jusqu'à 25 s, audit du 02/12/2026).
-    if mode == "complet":
+    if mode == "complet" and not rapide:
         try:
             if os.environ.get("SOURCE_BOOSTS", "direct").strip().lower() != "off":
                 from cotes.direct import boosts_sites
@@ -699,10 +731,15 @@ def collecter(ctx: Contexte) -> None:
                 inconnus.fusionner(lire_json(donnees / "marches_inconnus.json", {}), releve, maintenant))
     references = {"Pinnacle": pin, "Polymarket": poly}
     # Smarkets reste hors de `francais` : bookmaker « smarkets » n'est pas un book français.
-    sports_sm = {"football"} if mode == "test" else {l["sport"] for l in francais if l.get("sport")}
-    sm_lignes, sm_info = appliquer_smarkets(
-        donnees, sports_sm, 12 if mode == "test" else HORIZON_H,
-        smarkets.radar_depuis(francais), maintenant, journal)
+    if rapide:
+        sm_lignes, sm_info = [], {"ok": True, "erreurs": [], "requetes": 0, "desactive": True}
+        journal["etapes"]["smarkets"] = {"secondes": 0.0, "ok": True, "desactive": True, "cycle_rapide": True}
+        journal["smarkets_cache"] = {"reutilise": False, "perime": False, "desactive": True, "cycle_rapide": True}
+    else:
+        sports_sm = {"football"} if mode == "test" else {l["sport"] for l in francais if l.get("sport")}
+        sm_lignes, sm_info = appliquer_smarkets(
+            donnees, sports_sm, 12 if mode == "test" else HORIZON_H,
+            smarkets.radar_depuis(francais), maintenant, journal)
     erreurs_sm = list(sm_info.get("erreurs") or [])
     if journal.get("smarkets_cache", {}).get("perime") and "périmé" not in erreurs_sm:
         erreurs_sm.append("périmé")
@@ -718,12 +755,15 @@ def collecter(ctx: Contexte) -> None:
         mb_lignes = []
     if mb_lignes:
         references["Matchbook"] = mb_lignes
-    try:
-        bf_lignes = futur_bf.result()
-    except Exception as e:  # noqa: BLE001 - appliquer_betfair ne lève pas ; garde-fou
-        journal["betfair"] = {"mode": betfair_direct.mode(), "ok": False, "requetes": 0,
-                              "erreurs": [type(e).__name__], "matchs": 0, "lignes": 0}
+    if futur_bf is None:
         bf_lignes = []
+    else:
+        try:
+            bf_lignes = futur_bf.result()
+        except Exception as e:  # noqa: BLE001 - appliquer_betfair ne lève pas ; garde-fou
+            journal["betfair"] = {"mode": betfair_direct.mode(), "ok": False, "requetes": 0,
+                                  "erreurs": [type(e).__name__], "matchs": 0, "lignes": 0}
+            bf_lignes = []
     if bf_lignes:
         # Référence sharp attendue par les stratégies (Pinnacle, Betfair, Polymarket) et le Consensus, comme
         # avant la fin du flux Orbit. Hors du contrôle de conformité des intitulés, comme les autres bourses.

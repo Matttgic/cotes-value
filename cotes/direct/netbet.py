@@ -46,7 +46,7 @@ PAGES = {
 MODES = ("direct", "off")
 ECART_RELATIF = 0.15
 ECHANTILLON = 5
-_MARGE_S = 3.0
+_MARGE_S = 6.0
 AGE_RESERVE_MIN = 15    # comme controle.FENETRE_MIN : une cote plus vieille n'est plus comparée
 _EXCLU = re.compile(
     r"corner|carton|\bcards?\b|booking|pair\s*/\s*impair|impair\s*/\s*pair|"
@@ -605,7 +605,7 @@ class Client:
         if reste < _MARGE_S or not self.echeance.ok():
             self._noter("budget")
             return None
-        return min(12.0, max(1.0, reste - 1))
+        return min(10.0, max(1.0, reste - 3))
 
     def lire(self, chemin: str) -> str | None:
         delai = self._delai()

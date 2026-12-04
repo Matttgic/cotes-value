@@ -64,8 +64,10 @@ def _source(nom, role, budget, module, fonction="collecter", **kw) -> Source:
 
 
 SOURCES: tuple[Source, ...] = (
-    Source("pinnacle", "reference", 45, _en_lignes_meta(pinnacle), reference="Pinnacle"),
-    Source("polymarket", "reference", 30, _en_lignes_meta(polymarket), reference="Polymarket"),
+    # 65 s depuis le 4/12/2026 (45 s dépassé 17 fois/24 h sur le serveur américain, jetant les 143k cotes fraîches).
+    Source("pinnacle", "reference", 65, _en_lignes_meta(pinnacle), reference="Pinnacle"),
+    # 45 s depuis le 4/12/2026 (30 s dépassé 16 fois/24 h sur les pages gamma).
+    Source("polymarket", "reference", 45, _en_lignes_meta(polymarket), reference="Polymarket"),
     # Bookmakers français, lus en direct, lancés dans cet ordre (sauf Unibet, qui attend le radar Pinnacle).
     # Ajouter un bookmaker : un module de cotes/direct/ et une entrée ici ; `memoire` donne aussi `reserve=`.
     _source("pmu_direct", "francais", 75, pmu, memoire="pmu", concurrence=2),
@@ -76,9 +78,8 @@ SOURCES: tuple[Source, ...] = (
             concurrence=3),
     _source("olybet", "francais", 40, olybet, mode=_appel(olybet, "mode"), sports_test=frozenset({"football"})),
     # coupé par son budget à chaque cycle jusqu'au 2/11 (lecture tournante incomplète). Sa rotation remplit tout son
-    # budget : 55 s en faisaient le plancher de la collecte une fois Winamax lu sur deux sockets (02/12/2026). 40 s :
-    # moins de pages par cycle, mais des cycles plus courts, donc le même débit de pages par minute.
-    _source("netbet", "francais", 40, netbet, mode=_appel(netbet, "mode"), memoire="netbet",
+    # budget : 50 s depuis le 4/12/2026 (40 s donnait 8 « lecture interrompue »/24 h), toujours sous PMU/Betclic.
+    _source("netbet", "francais", 50, netbet, mode=_appel(netbet, "mode"), memoire="netbet",
             sports_test=frozenset({"football"})),
     # même plateforme swarm qu'OlyBet (cotes/direct/vbet.py) : mêmes réglages, lancé après NetBet
     _source("vbet", "francais", 40, vbet, mode=_appel(vbet, "mode"), sports_test=frozenset({"football"})),

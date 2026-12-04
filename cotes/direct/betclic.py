@@ -37,7 +37,7 @@ _FRAIS_MIN = 3
 # heure de lecture, sous la fenêtre de 15 minutes de la comparaison.
 ONGLETS_MIN = 10
 # Lectures de détail simultanées (5 en parallèle n'ont pas donné de 429).
-_CONCURRENCE = 4
+_CONCURRENCE = 5
 # Matchs proches : ceux sur lesquels on parie et on alerte (le prix doit avoir moins de 5 minutes). Une lecture
 # ratée ou vide y est retentée une fois dans le même passage ; si le détail revient sans aucun marché, les cotes
 # gardées du passage précédent sont retirées : il n'y a plus de prix à comparer, un ancien prix ne vaut rien.

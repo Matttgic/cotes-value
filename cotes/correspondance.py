@@ -183,13 +183,16 @@ def matchs_de(lignes: list[dict]) -> dict[str, dict]:
     """Un résumé par match (identifiant -> sport, équipes, début, ordre incertain)."""
     out = {}
     for l in lignes:
+        mid = l["match_id"]
+        if mid in out:
+            continue
         ligue = l.get("ligue") if l.get("source") == "pinnacle" else None
-        out.setdefault(l["match_id"], {"match_id": l["match_id"], "sport": l["sport"], "source": l.get("source"),
-                                       "domicile": avec_marqueurs_ligue(l["domicile"], ligue),
-                                       "exterieur": avec_marqueurs_ligue(l["exterieur"], ligue),
-                                       "debut": _heure(l["debut"]),
-                                       "approx": bool(l.get("debut_approximatif")),
-                                       "ordre_incertain": bool(l.get("ordre_incertain")) or l["source"] == "polymarket"})
+        out[mid] = {"match_id": mid, "sport": l["sport"], "source": l.get("source"),
+                    "domicile": avec_marqueurs_ligue(l["domicile"], ligue),
+                    "exterieur": avec_marqueurs_ligue(l["exterieur"], ligue),
+                    "debut": _heure(l["debut"]),
+                    "approx": bool(l.get("debut_approximatif")),
+                    "ordre_incertain": bool(l.get("ordre_incertain")) or l["source"] == "polymarket"}
     return out
 
 

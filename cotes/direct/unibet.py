@@ -211,20 +211,28 @@ def _etat(html: str) -> tuple[str | None, dict[str, int]]:
 _echeance = None
 
 
+# Durée de réutilisation d'un jeton X-LVS-HSToken gardé en mémoire entre cycles (/lvs-api le renouvelle à chaque
+# réponse ; évite de relire les pages HTML protégées par DataDome à chaque passage).
+AGE_JETON_MAX_H = 12
+
+
 class Client:
     """GET espacés. Le jeton de la réponse, s'il change, remplace le précédent."""
 
-    def __init__(self, session=None, page=None, pause: tuple[float, float] = (0.2, 0.4), echeance=None):
+    def __init__(self, session=None, page=None, pause: tuple[float, float] = (0.2, 0.4),
+                 echeance=None, jeton: str | None = None, noeuds: dict[str, int] | None = None):
         self.session = session or requests.Session()
         self.page = page
         self.pause = pause
         self.echeance = echeance
-        self.jeton: str | None = None
-        self.noeuds: dict[str, int] = {}
+        self.jeton: str | None = jeton
+        self.noeuds: dict[str, int] = dict(noeuds) if isinstance(noeuds, dict) else {}
         self.requetes = 0
         self.erreurs: list[str] = []
         self._premier = True
+        self._renouvele_html = False
         self._verrou = threading.Lock()
+        self._verrou_ouvrir = threading.Lock()
 
     def _espacer(self) -> None:
         if self._premier:
@@ -258,6 +266,7 @@ class Client:
         # second tour (SECOND_TOUR) après PAUSE_SECOND_TOUR_S, si le budget le permet, avant de renoncer. Une page
         # fournie (tests) est essayée deux fois.
         r = None
+        trouve = False
         ordre = EMPREINTES + SECOND_TOUR
         essais = 2 if self.page is not None else len(ordre)
         for essai in range(essais):
@@ -267,10 +276,11 @@ class Client:
                     r = lecteur.get(url, timeout=delai, headers={
                         "Accept": "text/html", "Accept-Language": "fr-FR"})
                     if getattr(r, "status_code", None) == 200 and _etat(getattr(r, "text", "") or "")[0]:
+                        trouve = True
                         break
             except (requests.RequestException, OSError):
                 r = None
-            if getattr(r, "status_code", None) == 200:
+            if trouve:
                 break
             restant = self.echeance.reste() if self.echeance is not None else None
             attente = PAUSE_SECOND_TOUR_S if self.page is None and essai == len(EMPREINTES) - 1 else 1.0
@@ -287,9 +297,22 @@ class Client:
         if not jeton:
             self._noter("jeton absent")
             return False
-        self.jeton = jeton
-        self.noeuds = noeuds
+        with self._verrou:
+            self.jeton = jeton
+            self.noeuds = noeuds
         return True
+
+    def _rafraichir_jeton(self, jeton_refuse: str) -> bool:
+        """Jeton réutilisé rejeté par /lvs-api (401/403) : une seule réouverture HTML par cycle, sous verrou."""
+        with self._verrou_ouvrir:
+            with self._verrou:
+                if self.jeton and self.jeton != jeton_refuse:
+                    return True
+                if self._renouvele_html:
+                    return False
+                self._renouvele_html = True
+                self.jeton = None
+            return self.ouvrir()
 
     def _renouveler(self, headers) -> None:
         if not headers:
@@ -325,6 +348,8 @@ class Client:
             with self._verrou:
                 self.requetes += 1
                 jeton = self.jeton
+            if not jeton:
+                return None
             try:
                 r = session.get(url, timeout=delai, headers={
                     "Accept": "application/json",
@@ -339,6 +364,12 @@ class Client:
                 continue
             with self._verrou:
                 self._renouveler(getattr(r, "headers", None))
+            if r.status_code in (401, 403):
+                if self._rafraichir_jeton(jeton):
+                    continue
+                if not any(e.startswith(("accueil", "jeton")) for e in self.erreurs):
+                    self._noter(f"HTTP {r.status_code}")
+                return None
             if r.status_code in (429, 500, 502, 503, 504):
                 dernier = f"HTTP {r.status_code}"
                 if self._delai() is None:
@@ -737,6 +768,20 @@ def _avec_reserve(lignes, meta, reserve):
     return lignes, meta
 
 
+def _jeton_en_reserve(bloc: dict, maintenant: datetime) -> tuple[str | None, dict[str, int]]:
+    """Jeton X-LVS-HSToken et nœuds de sports gardés du cycle précédent s'ils ont moins de AGE_JETON_MAX_H heures."""
+    jeton = bloc.get("jeton")
+    noeuds_bruts = bloc.get("noeuds")
+    moment = instant_utc(bloc.get("jeton_le"))
+    if not isinstance(jeton, str) or not jeton.strip() or not isinstance(noeuds_bruts, dict) or moment is None:
+        return None, {}
+    if not timedelta(0) <= maintenant - moment <= timedelta(hours=AGE_JETON_MAX_H):
+        return None, {}
+    noeuds = {k: v for k, v in noeuds_bruts.items()
+              if k in SPORTS and isinstance(v, int) and not isinstance(v, bool)}
+    return (jeton, noeuds) if noeuds else (None, {})
+
+
 def collecter(sports: set[str] | None = None, heures: float = 36, session=None, page=None,
               pause: tuple[float, float] = (0.2, 0.4),
               maintenant: datetime | None = None, echeance=None,
@@ -752,7 +797,9 @@ def collecter(sports: set[str] | None = None, heures: float = 36, session=None, 
     Avec une réserve (le cycle), le radar ne retire pas de match : chaque sport est
     suivi par ``nextEventId`` jusqu'à l'horizon, sur le marché principal à chaque cycle,
     et sur une tranche tournante des autres marchés (``_SECONDAIRES_PAR_CYCLE`` filtres).
-    La comparaison reçoit l'union avec le cache, fusionnée marché par marché.
+    La comparaison reçoit l'union avec le cache, fusionnée marché par marché. Le jeton
+    ``X-LVS-HSToken`` renouvelé par ``/lvs-api`` et les nœuds de sports y sont gardés d'un
+    cycle à l'autre pour éviter de relire les pages HTML protégées par DataDome.
     """
     maintenant = maintenant or datetime.now(timezone.utc)
     if echeance is None:
@@ -762,14 +809,18 @@ def collecter(sports: set[str] | None = None, heures: float = 36, session=None, 
         return _avec_reserve([], {"ok": True, "erreurs": [], "requetes": 0, "matchs": 0}, reserve)
     if echeance is not None:
         echeance = Reduite(echeance, MARGE_FIN_S)
-    client = Client(session, page, pause, echeance=echeance)
+    jeton_mem, noeuds_mem = _jeton_en_reserve(bloc, maintenant) if reserve is not None else (None, {})
+    jeton_reutilise = bool(jeton_mem and noeuds_mem)
+    client = Client(session, page, pause, echeance=echeance, jeton=jeton_mem, noeuds=noeuds_mem)
     if echeance is not None and not echeance.ok():
         client._noter("budget")
         return _avec_reserve(None, {"ok": False, "erreurs": list(client.erreurs),
                                     "requetes": 0, "matchs": 0}, reserve)
-    if not client.ouvrir():
-        return _avec_reserve(None, {"ok": False, "erreurs": list(client.erreurs),
-                                    "requetes": client.requetes, "matchs": 0}, reserve)
+    if not jeton_reutilise:
+        client._renouvele_html = True
+        if not client.ouvrir():
+            return _avec_reserve(None, {"ok": False, "erreurs": list(client.erreurs),
+                                        "requetes": client.requetes, "matchs": 0}, reserve)
     sac = {"events": {}, "markets": {}, "outcomes": {}}
     heures_lecture = float(heures)
     horizon = maintenant + timedelta(hours=heures_lecture)
@@ -931,10 +982,20 @@ def collecter(sports: set[str] | None = None, heures: float = 36, session=None, 
             "requetes": client.requetes, "matchs": matchs}
     if reserve is None:
         return lignes, meta
+    if not client.jeton and not lignes:
+        # Jeton en réserve rejeté et réouverture HTML en échec : on oublie le jeton périmé et on passe en repli.
+        sans_jeton = {k: v for k, v in bloc.items() if k not in ("jeton", "jeton_le")}
+        return _avec_reserve(None, {**meta, "ok": False}, sans_jeton)
     fusion = fusionner_marches(bloc.get("lignes") or [], lignes, maintenant, heures)
     meta["ok"] = not client.erreurs or bool(fusion)
     meta["matchs"] = len({l.get("match_id") for l in fusion})
-    meta["reserve"] = {"curseur": curseur_suivant, "curseur_cle": curseur_cle, "lignes": fusion}
+    reserve_suivante = {"curseur": curseur_suivant, "curseur_cle": curseur_cle, "lignes": fusion}
+    if client.jeton and client.noeuds:
+        reserve_suivante["jeton"] = client.jeton
+        reserve_suivante["noeuds"] = dict(client.noeuds)
+        reserve_suivante["jeton_le"] = moment
+    meta["reserve"] = reserve_suivante
+    meta["jeton_reutilise"] = jeton_reutilise
     if rotation:
         meta["rotation"] = rotation             # journal du cycle : vitesse réelle du tour des marchés secondaires
     return fusion, meta

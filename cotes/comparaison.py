@@ -191,12 +191,35 @@ def _date_avec_fuseau(l) -> bool:
     return isinstance(l, dict) and instant(l.get("debut")) is not None
 
 
+def _matchs_valides(lignes: list[dict], exige_id: bool = False) -> dict[str, dict]:
+    """Un résumé par match sans re-parser la date des centaines de lignes déjà vues du même match."""
+    vus: set = set()
+    premiers: list[dict] = []
+    for l in lignes:
+        if not isinstance(l, dict):
+            continue
+        if "match_id" in l:
+            mid = l["match_id"]
+            if exige_id and not mid:
+                continue
+            if mid in vus:
+                continue
+        elif exige_id:
+            continue
+        if instant(l.get("debut")) is None:
+            continue
+        if "match_id" in l:
+            vus.add(l["match_id"])
+        premiers.append(l)
+    return C.matchs_de(premiers)
+
+
 def indexer(francais: list[dict], references: dict[str, list[dict]]) -> dict[str, dict]:
     """nom de la référence -> {match français: {clé de marché: ligne de référence fiable}}.
 
     Chaque référence est associée à part : une erreur chez l'une (date illisible…) ne vide plus tout le cycle
     (audit du 20/11/2026) ; elle est notée dans ``ERREURS_INDEX`` et la référence reste sans comparaison."""
-    matchs_fr = C.matchs_de([l for l in francais if _date_avec_fuseau(l)])
+    matchs_fr = _matchs_valides(francais)
     index: dict[str, dict] = {}
     ERREURS_INDEX.clear()
     for nom, lignes in references.items():
@@ -214,7 +237,7 @@ def _indexer_reference(nom: str, lignes: list[dict], matchs_fr: dict[str, dict])
     # et un sosie prend sa place (cas réel du 30/10/2026 : Tappara – Ilves, Liiga, associé à l'envers chez six
     # bookmakers au match Pinnacle 1639061776 « Ilves – Tappara » d'une autre catégorie, score 0,85, alors que
     # le bon match 1639048394 existait ; 6 paris). Seules les lignes fiables servent ensuite à la comparaison.
-    tous = C.matchs_de([l for l in lignes if _date_avec_fuseau(l) and l.get("match_id")])
+    tous = _matchs_valides(lignes, exige_id=True)
     lignes = [x for x in (_lisible(nom, l) for l in lignes) if x is not None]
     par_match: dict[str, list[dict]] = {}
     for l in lignes:

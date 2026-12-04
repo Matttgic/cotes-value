@@ -236,15 +236,23 @@ def suivre(etat: dict, mesures: dict[str, dict], maintenant: datetime) -> tuple[
     return suivant, constats
 
 
+# Sources jouées (références et bookmakers de STRATEGIE.md) : seules celles-ci déclenchent une alerte Pushover
+# et un incident de dérive. Les sources observées (Smarkets, OlyBet, Vbet) restent mesurées dans ``constats`` sans bruit.
+SOURCES_ALERTEES = frozenset({"pinnacle", "polymarket", "matchbook", "pmu", "unibet-fr", "netbet", "betclic", "winamax"})
+
+
 def messages(constats: dict[str, list[dict]]) -> dict[str, list[str]]:
     """{étape du journal: [texte]} pour marquer les étapes dégradées (page Santé, journal d'incidents)."""
-    return {ETAPES[s]: [PREFIXE + c["detail"] for c in vus] for s, vus in constats.items() if s in ETAPES}
+    return {ETAPES[s]: [PREFIXE + c["detail"] for c in vus]
+            for s, vus in constats.items() if s in ETAPES and s in SOURCES_ALERTEES}
 
 
 def envoyer(constats: dict[str, list[dict]], env=None, ouvrir=urlopen) -> bool:
-    """Un message Pushover pour les constats nouveaux. Faux si rien n'est parti (pas de clé, échec)."""
+    """Un message Pushover pour les constats nouveaux des sources jouées. Faux si rien n'est parti."""
     lignes = [f"{NOMS.get(s, s)} : {c['detail']} (depuis {str(c['depuis'])[11:16]} UTC)"
-              for s, vus in constats.items() for c in vus if c.get("nouveau")]
+              for s, vus in constats.items() if s in SOURCES_ALERTEES for c in vus if c.get("nouveau")]
+    if not lignes:
+        return False
     return alerter_pushover(f"Source qui dérive ({len(lignes)})", "\n".join(lignes), env, ouvrir)
 
 
@@ -271,10 +279,12 @@ def mettre_a_jour(donnees, mesures: dict[str, dict], maintenant: datetime, env=N
     try:
         etat = memoire.lire(donnees, FICHIER, {}, ancien_aussi=False)
         suivant, constats = suivre(etat, mesures, maintenant)
-        nouveaux = sum(1 for vus in constats.values() for c in vus if c.get("nouveau"))
+        nouveaux = sum(1 for s, vus in constats.items() if s in SOURCES_ALERTEES for c in vus if c.get("nouveau"))
         envoye = bool(nouveaux) and envoyer(constats, env, ouvrir)
         if nouveaux and not envoye:         # pas parti : nouvel essai au cycle suivant
             for source, vus in constats.items():
+                if source not in SOURCES_ALERTEES:
+                    continue
                 for c in vus:
                     if c.get("nouveau"):
                         suivant[source]["alertes"].pop(c["genre"], None)

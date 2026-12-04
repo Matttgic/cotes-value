@@ -98,9 +98,9 @@ def sauvegarder(ctx: Contexte, reglement_seul: bool = False) -> None:
     historique = etat.get("historique", [])[-200:] + [{k: journal[k] for k in ("debut", "mode", "opportunites",
                                                                                 "nouveaux_paris")}]
     etat["historique"] = historique
-    ecrire_json(donnees / "etat.json", etat)
     from cotes import surveillance                                      # noqa: E402
-    journal["surveillance"] = surveillance.surveiller(donnees, journal.get("etapes", {}))
+    journal["surveillance"] = surveillance.surveiller(donnees, journal.get("etapes", {}), maintenant)
+    ecrire_json(donnees / "etat.json", etat)
 
 
 def reecrire_journal(ctx: Contexte, echecs_avant: int = 0) -> None:

@@ -134,27 +134,75 @@ def archiver(incidents: dict, ancien: dict, maintenant: datetime) -> dict:
             "jours": {**jours, jour: cumul}}
 
 
+# Sources jouées dont une panne prolongée (ou son rétablissement) mérite une alerte Pushover.
+# Les sources observées (OlyBet, Vbet, Smarkets, Betfair, FanDuel, DraftKings) restent sur la page Santé sans alerter.
+CRITIQUES_PUSHOVER = frozenset({"pinnacle", "polymarket", "matchbook", "pmu_direct", "unibet_direct",
+                                "netbet", "betclic_direct", "winamax_direct"})
+DUREE_PANNE_ALERTE_S = {"pinnacle": 15 * 60}
+DUREE_PANNE_DEFAUT_S = 30 * 60
+
+
+def _duree_s(depuis, maintenant: datetime) -> float:
+    try:
+        return max(0.0, (maintenant - datetime.fromisoformat(str(depuis))).total_seconds())
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def evaluer(etapes: dict, ancien: dict, maintenant: datetime) -> tuple[dict, list[tuple[str, str, str]]]:
     """(nouvel état, messages [(titre, corps, priorité)])."""
     courants, nouvel, messages = problemes(etapes), {}, []
+    iso = maintenant.isoformat(timespec="seconds")
     for nom, (niveau, detail) in courants.items():
         vu = ancien.get(nom, {})
         n = vu.get("cycles", 0) + 1
+        debut = vu.get("debut") if vu.get("niveau") == niveau and vu.get("debut") else iso
+        duree_s = _duree_s(debut, maintenant)
+        seuil_duree = DUREE_PANNE_ALERTE_S.get(nom, DUREE_PANNE_DEFAUT_S)
+        atteint = n >= SEUIL_CYCLES or (niveau == "panne" and nom in CRITIQUES_PUSHOVER and n >= 2 and duree_s >= seuil_duree)
         envoye = vu.get("envoye")
-        a_envoyer = n >= SEUIL_CYCLES and (
+        a_envoyer = atteint and (
             not envoye or vu.get("niveau") != niveau or maintenant - datetime.fromisoformat(envoye) >= RAPPEL)
         if a_envoyer:
-            envoye = maintenant.isoformat(timespec="seconds")
+            envoye = iso
             mot = "en panne" if niveau == "panne" else "en alerte"
-            messages.append((f"{noms(nom)} {mot}", f"{detail}\n{n} cycles de suite", "high" if niveau == "panne" else "default"))
-        nouvel[nom] = {"niveau": niveau, "cycles": n, "envoye": envoye}
+            minutes = int(round(duree_s / 60))
+            suffixe = f" ({minutes} min)" if minutes >= 1 else ""
+            messages.append((f"{noms(nom)} {mot}", f"{detail}\n{n} cycles de suite{suffixe}",
+                             "high" if niveau == "panne" else "default"))
+        nouvel[nom] = {"niveau": niveau, "cycles": n, "debut": debut, "envoye": envoye}
     for nom, vu in ancien.items():
         if nom not in courants and vu.get("envoye"):
             messages.append((f"{noms(nom)} rétablie", "Lecture normale", "default"))
     return nouvel, messages
 
 
-def surveiller(donnees: Path, etapes: dict, maintenant: datetime | None = None) -> dict:
+def _envoyer_pannes(messages: list[tuple[str, str, str]], ancien: dict, nouvel: dict,
+                    env=None, ouvrir=None) -> int:
+    """Envoie sur Pushover les pannes prolongées (et rétablissements de panne) des sources jouées."""
+    from urllib.request import urlopen
+    from .echecs import alerter_pushover
+    ouvrir = ouvrir or urlopen
+    critiques = {noms(c) for c in CRITIQUES_PUSHOVER}
+    n_envoyes = 0
+    for titre, corps, priorite in messages:
+        source = titre.split(" ", 1)[0]
+        if source not in critiques:
+            continue
+        est_panne = priorite == "high"
+        est_retour_panne = titre.endswith("rétablie") and any(
+            noms(k) == source and isinstance(v, dict) and v.get("niveau") == "panne"
+            for k, v in ancien.items() if k not in nouvel
+        )
+        if not (est_panne or est_retour_panne):
+            continue
+        if alerter_pushover(titre, corps, env, ouvrir):
+            n_envoyes += 1
+    return n_envoyes
+
+
+def surveiller(donnees: Path, etapes: dict, maintenant: datetime | None = None,
+               env=None, ouvrir=None) -> dict:
     try:
         maintenant = maintenant or datetime.now(timezone.utc)
         chemin = donnees / ETAT
@@ -162,7 +210,8 @@ def surveiller(donnees: Path, etapes: dict, maintenant: datetime | None = None) 
             ancien = json.loads(chemin.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             ancien = {}
-        nouvel, messages = evaluer(etapes, ancien if isinstance(ancien, dict) else {}, maintenant)
+        ancien_dict = ancien if isinstance(ancien, dict) else {}
+        nouvel, messages = evaluer(etapes, ancien_dict, maintenant)
         try:
             ancien_i = json.loads((donnees / INCIDENTS).read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -181,6 +230,10 @@ def surveiller(donnees: Path, etapes: dict, maintenant: datetime | None = None) 
         tmp = chemin.with_suffix(".tmp")
         tmp.write_text(json.dumps(nouvel, ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.replace(chemin)
-        return {"problemes": len(nouvel), "messages": [titre for titre, _, _ in messages]}
+        envoyees = _envoyer_pannes(messages, ancien_dict, nouvel, env, ouvrir) if messages else 0
+        res = {"problemes": len(nouvel), "messages": [titre for titre, _, _ in messages]}
+        if envoyees:
+            res["pushover_envoyees"] = envoyees
+        return res
     except Exception as e:  # noqa: BLE001
         return {"erreur": type(e).__name__}
