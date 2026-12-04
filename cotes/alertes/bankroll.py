@@ -128,16 +128,18 @@ def ligne(r: dict | None) -> str:
 def plafonner(alertes: list[dict], bankroll: float, ouvertes: dict) -> list[dict]:
     """Alertes à envoyer sous les plafonds de mise (``simulation.PLAFOND_TICKET`` et ``PLAFOND_MATCH``, 04/12/2026) :
     le ticket (mise unitaire × mises) ne dépasse pas 5 % de ``bankroll``, ni l'engagé sur le même match (alertes en
-    cours de ``ouvertes`` et alertes précédentes du lot). Mise unitaire réduite au besoin (``plafonnee``) ; une alerte
-    dont le match est au plafond ne part pas. Les alertes sans mise Kelly (surebets, boosts…) passent telles quelles."""
+    cours de ``ouvertes`` et alertes précédentes du lot, ``simulation.cles_match``). Mise unitaire réduite au besoin
+    (``plafonnee``) ; une alerte dont le ticket réduit passerait sous ``MISE_MIN_JEU`` pour 1 000 € ne part pas. Les
+    alertes sans mise Kelly (surebets, boosts…) passent telles quelles."""
     import math
     from cotes.alertes.pushover import BANKROLL_REFERENCE
     from cotes.recap_jouables import mise_arrondie
-    from cotes.simulation import PLAFOND_MATCH, PLAFOND_TICKET, cle_match
-    engage: dict[str, float] = {}
+    from cotes.simulation import MISE_MIN_JEU, PLAFOND_MATCH, PLAFOND_TICKET, cles_match
+    engages: list[tuple[set, float]] = []
     for o in ouvertes.values():
         if isinstance(o, dict) and o.get("match"):
-            engage[o["match"]] = engage.get(o["match"], 0.0) + (_nombre(o.get("mise")) or 0.0)
+            cles = {o["match"]} if isinstance(o["match"], str) else set(o["match"])   # str : alertes d'avant le 05/12
+            engages.append((cles, _nombre(o.get("mise")) or 0.0))
     out = []
     for a in alertes:
         kelly = _nombre(a.get("mise_kelly"))
@@ -146,15 +148,18 @@ def plafonner(alertes: list[dict], bankroll: float, ouvertes: dict) -> list[dict
             continue
         mises = a.get("mises") if isinstance(a.get("mises"), int) and not isinstance(a.get("mises"), bool) else 1
         mises = max(1, mises)
-        cle = cle_match(a)
-        plafond = min(PLAFOND_TICKET * bankroll, PLAFOND_MATCH * bankroll - engage.get(cle, 0.0))
+        cles = set(cles_match(a))
+        deja = sum(m for c, m in engages if c & cles)
+        plafond = min(PLAFOND_TICKET * bankroll, PLAFOND_MATCH * bankroll - deja)
         u_max = math.floor(round(plafond / mises, 6))
         if u_max < 1:
             continue
         u = mise_arrondie(kelly * bankroll / BANKROLL_REFERENCE) or 0
         if u > u_max:
+            if u_max * mises < MISE_MIN_JEU * bankroll / BANKROLL_REFERENCE:
+                continue
             a, u = {**a, "mise_kelly": u_max * BANKROLL_REFERENCE / bankroll, "plafonnee": True}, u_max
-        engage[cle] = engage.get(cle, 0.0) + u * mises
+        engages.append((cles, u * mises))
         out.append(a)
     return out
 
@@ -164,7 +169,7 @@ def noter(etat: dict, alertes: list[dict], maintenant: datetime) -> None:
     ``webhook.message_ntfy``. Une alerte sans mise conseillée n'est pas notée."""
     from cotes.alertes.pushover import BANKROLL_REFERENCE
     from cotes.recap_jouables import mise_arrondie
-    from cotes.simulation import cle_match
+    from cotes.simulation import cles_match
     for a in alertes:
         kelly = _nombre(a.get("mise_kelly"))
         if not kelly or kelly <= 0 or a["id"] in etat["ouvertes"]:
@@ -173,4 +178,4 @@ def noter(etat: dict, alertes: list[dict], maintenant: datetime) -> None:
         mises = a.get("mises") if isinstance(a.get("mises"), int) and not isinstance(a.get("mises"), bool) else 1
         etat["ouvertes"][a["id"]] = {"mise": float(u * max(1, mises)), "le": maintenant.isoformat(timespec="seconds"),
                                     "pari": str(a.get("selection") or a.get("pari") or "")[:80],
-                                    "cote": a.get("cote"), "match": cle_match(a)}  # plafond par match (plafonner)
+                                    "cote": a.get("cote"), "match": list(cles_match(a))}  # plafonner

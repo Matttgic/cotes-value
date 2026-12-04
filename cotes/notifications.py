@@ -14,7 +14,8 @@ from .convergence import cle_selection, paris_convergence
 from .laboratoire import DEBUT_SUIVI, REGLES, heure, selectionner
 from .liens import lien_info
 from .simulation import (AVANCE_MAX_JEU_H, REFERENCES, REFERENCES_JOUEES, cle_selection_unique, motif_hors_jeu,
-                         motif_hors_regle, premiers_par_selection, sources_par_selection)
+                         motif_hors_regle, nombre_sources, premiers_par_selection, source_comptee,
+                         sources_par_selection)
 from .strategie_qwen import QWEN
 from .strategies import registre as registre_strategies
 
@@ -119,8 +120,10 @@ def empreinte_prix(p: dict) -> str:
 
 
 def flux(actuelles: list[dict], paris: list[dict], retenus: dict[str, set[int]],
-         maintenant: datetime | None = None, retenues: list | None = None, exclues=()) -> dict:
-    """``retenues`` (facultatif, rempli sur place) : les prises décidées il y a moins de 15 min dont l'alerte est
+         maintenant: datetime | None = None, retenues: list | None = None, exclues=(),
+         paris_sources: list[dict] | None = None) -> dict:
+    """``paris_sources`` : tous les paris enregistrés, observés compris, pour compter les sources comme le bilan
+    (``simulation.compteur_sources``) ; ``paris`` par défaut. ``retenues`` (facultatif, rempli sur place) : les prises décidées il y a moins de 15 min dont l'alerte est
     écartée parce que la cote française est trop ancienne ; sert au diagnostic, jamais transmis. ``exclues`` : clés sans
     alerte (stratégies retirées, cotes/pauses.py), comptées quand même dans les votes de la convergence."""
     maintenant = maintenant or datetime.now(timezone.utc)
@@ -151,8 +154,10 @@ def flux(actuelles: list[dict], paris: list[dict], retenus: dict[str, set[int]],
     # Sources : références qui repèrent la même cote française, dans ce relevé ou déjà enregistrées (mise × sources).
     # Seulement les références jouées et les opportunités dans la règle de prise (audit du 02/12/2026 : Betfair, observé,
     # et un écart de 2 % jamais pris doublaient la mise et affichaient « à jouer en premier » ; revue du 04/12/2026 : le
-    # Consensus, moyenne des autres, et Smarkets non plus).
-    sources = sources_par_selection([p for p in paris if p.get("reference") in REFERENCES_JOUEES])
+    # Consensus, moyenne des autres, et Smarkets non plus). Relecture du 04/12/2026 : les paris observés comptent aussi
+    # (``paris_sources``), comme au bilan ; avant, une 1ʳᵉ référence observée disparue du relevé n'était plus comptée.
+    sources = sources_par_selection([p for p in (paris if paris_sources is None else paris_sources)
+                                     if source_comptee(p)])
     for o in actuelles:
         if (not o.get("suspect") and o.get("pariable") is not False and cle_selection_unique(o) and o.get("reference")
                 and o["reference"] in REFERENCES_JOUEES and motif_hors_regle(o, AVANCE_MAX_JEU_H) is None):
@@ -175,7 +180,7 @@ def flux(actuelles: list[dict], paris: list[dict], retenus: dict[str, set[int]],
         if not dates or not any(maintenant-timedelta(minutes=15) <= t <= maintenant for t in dates.values()):
             continue
         # 0 : opportunité du Consensus qu'aucune référence jouée ne repère (observée, simulation.motif_hors_jeu).
-        n_sources = len(sources.get(cle_selection_unique(o)) or ())
+        n_sources = nombre_sources(o.get("reference"), sources.get(cle_selection_unique(o)) or ())
         # Revérifiée à l'envoi, sur le prix du moment : un écart retombé sous le seuil de jeu (4 %, Betclic 10 %), une
         # référence seulement observée (Betfair) ou un Winamax d'une seule source ne partent plus (audit du 02/12/2026).
         if motif_hors_jeu(o, n_sources):

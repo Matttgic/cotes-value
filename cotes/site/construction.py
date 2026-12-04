@@ -1080,7 +1080,8 @@ def rendre_pages(blocs: dict, instant: datetime | None = None) -> dict:
     donnees_json = json_public(leger)
     differes_json = json_public({k: data[k] for k in BLOCS_DIFFERES if k in data})
     catalogue_json = json_public(data.get("catalogue") or {"champs": [], "lignes": []})   # même contrôle que le reste
-    flux_alertes = notifications_mod.flux(actuelles, paris, retenus, instant, exclues=set(RETIREES))
+    flux_alertes = notifications_mod.flux(actuelles, paris, retenus, instant, exclues=set(RETIREES),
+                                         paris_sources=paris + hors_plafond)
     alertes_json = json_public(flux_alertes)
     ordres_json = json_public(ordres_mod.construire(flux_alertes, actuelles, instant))
     web = RACINE / "web"

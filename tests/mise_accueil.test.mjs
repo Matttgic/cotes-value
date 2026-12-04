@@ -40,4 +40,7 @@ test('plafond par ticket : mise × sources, 5 % de la bankroll au plus (04/12/20
   const g=contexte(2000); g.D={plafond_ticket:50};
   assert.equal(g.sourcesAccueil({mise_kelly:34, sources:3}),
     '<i class="acc-mise">Mise 99 € (3 × 33 €)</i><small class="acc-ref">3 sources</small>');
+  // une source : l'arrondi au supérieur ne dépasse pas non plus le plafond (1 050 € : 5 % = 52,50 €)
+  const h=contexte(1050); h.D={plafond_ticket:50};
+  assert.equal(h.sourcesAccueil({mise_kelly:50}), '<i class="acc-mise">Mise 52 €</i>');
 });
