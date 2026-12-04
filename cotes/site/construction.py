@@ -24,7 +24,8 @@ from cotes.strategie_recommandee import FUSIONS_AUTO, RECOMMANDEE_FUSION, charge
 from cotes.reglement import GAIN, taux_manuel  # noqa: E402
 from cotes.sources_resultats import ou_chercher  # noqa: E402
 from cotes.stockage import lire_archives, fusionner_paris  # noqa: E402
-from cotes.simulation import (COTE_MAX_PRISE, SOURCES_MAX, cle_selection_unique, compteur_sources,  # noqa: E402
+from cotes.simulation import (COTE_MAX_PRISE, KELLY_BANKROLL_CONSEIL, PLAFOND_TICKET, SOURCES_MAX,  # noqa: E402
+                              cle_selection_unique, compteur_sources,
                               dans_regle_sauf_bookmaker, motif_hors_jeu, motif_hors_regle, sources_par_selection)
 from cotes import liens as liens_mod  # noqa: E402
 from cotes import winamax_suivi as winamax_suivi_mod  # noqa: E402
@@ -450,7 +451,9 @@ def catalogue_paris(paris: list[dict], retenus: dict[str, set[int]], regles: dic
                  strategies=[cle for cle in retenus if id(p) in retenus[cle]], convergence=id(p) in convergents,
                  mise=p.get("mise"), mise_kelly=mise_du_mode("kelly", p), unique_bilan=id(p) in uniques,
                  regles=[cle for cle in regles if id(p) in regles[cle]],      # règles Pinnacle/Polymarket (« Mes stratégies »)
-                 sources=len(sources.get(cle_selection_unique(p)) or ()) or 1)   # références qui ont repéré la cote
+                 # références jouées qui ont repéré la cote à sa décision (charger_entrees), sinon toutes
+                 sources=p["sources_jouees"] if isinstance(p.get("sources_jouees"), int)
+                 else len(sources.get(cle_selection_unique(p)) or ()) or 1)
         rows.append([f[k] for k in champs])
     return {"champs": champs, "lignes": rows}
 
@@ -703,7 +706,7 @@ def resume_hors_plafond(paris: list[dict]) -> dict:
     regles = [p for p in paris if p.get("statut") not in ("en_cours", "a_regler")]
     motifs: dict[str, int] = {}
     for p in paris:
-        m = motif_hors_jeu(p) or "autre"
+        m = motif_hors_jeu(p, p.get("sources_jouees")) or "autre"
         motifs[m] = motifs.get(m, 0) + 1
     return {"plafond": COTE_MAX_PRISE, "paris": len(paris), "regles": len(regles),
             "gain": round(sum(p.get("gain") or 0 for p in regles), 2),
@@ -737,10 +740,14 @@ def charger_entrees(donnees: Path) -> dict:
     # paris seulement observés (écart < 4 %, Betclic : choix du 30/11, simulation.motif_hors_jeu) : retirés de tous les
     # bilans du site, jamais supprimés des données ; listés dans site/hors_plafond.json (archive). La règle figée du
     # 14/11 reste jugée sur tous ses paris, observés compris (``paris_regle``).
+    # Sources : références jouées connues à la décision du pari (simulation.compteur_sources, revue du 04/12/2026),
+    # notées sur le pari pour la mise × sources du bilan (lignes_paris).
     n_sources = compteur_sources(paris)
-    hors_plafond = [p for p in paris if motif_hors_jeu(p, n_sources(p))]
+    for p in paris:
+        p["sources_jouees"] = n_sources(p)
+    hors_plafond = [p for p in paris if motif_hors_jeu(p, p["sources_jouees"])]
     paris_regle = [p for p in paris if not motif_hors_regle(p)]
-    paris = [p for p in paris if not motif_hors_jeu(p, n_sources(p))]
+    paris = [p for p in paris if not motif_hors_jeu(p, p["sources_jouees"])]
     journal_alertes = _lire(donnees / "notifications_diagnostic.json", {"cycles": []})
     demandes = {a["id"]: c.get("envoi_demande_le") for c in journal_alertes.get("cycles", [])
                 for a in c.get("alertes", []) if a.get("id")}
@@ -1036,6 +1043,7 @@ def calculer_blocs(entrees: dict, donnees: Path, echecs_strategies: dict | None 
     data["durees_strategies"] = durees_strategies
     data["surebets"] = surebets_publies(entrees.get("surebets"), _maintenant(instant))
     data["sources_max"] = SOURCES_MAX
+    data["plafond_ticket"] = KELLY_BANKROLL_CONSEIL * PLAFOND_TICKET   # mise × sources : 50 € pour 1 000 € au plus
     data["boosts"] = boosts_publies(entrees.get("boosts"), _maintenant(instant), entrees.get("boosts_resultats"))
     data["winamax_a_part"] = winamax_a_part(entrees.get("actuelles"), _maintenant(instant))
     suivi_wx = entrees.get("winamax_suivi")

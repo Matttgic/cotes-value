@@ -10,7 +10,8 @@
      comparaison, pas jouées ;
    - tout ce qui est dans [docs/historique/](docs/historique/README.md) : archives.
 4. Données : branche `donnees`, `paris.json`. Pour reproduire les résultats joués, garde les paris pour lesquels
-   `motif_hors_jeu(p, sources)` vaut `None`, puis un seul par cote française (`premiers_par_selection`), mise
-   `mise_conseillee(p) × facteur_sources(sources)`.
+   `motif_hors_jeu(p, sources)` vaut `None` (`sources = compteur_sources(tous_les_paris)(p)` : références jouées
+   connues à la décision), puis un seul par cote française (`premiers_par_selection` sur ces paris joués), mise
+   `mise_jouee(p, sources)` (Kelly ⅛ × sources, 5 % au plus), ramenée au plafond de 5 % par match par `mises_jouees`.
 5. Les résultats d'avant le 03/12/2026 ont servi à choisir les filtres : ils sont optimistes. Seuls les paris
    suivants jugent vraiment la stratégie.

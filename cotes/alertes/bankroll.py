@@ -125,11 +125,46 @@ def ligne(r: dict | None) -> str:
     return texte
 
 
+def plafonner(alertes: list[dict], bankroll: float, ouvertes: dict) -> list[dict]:
+    """Alertes à envoyer sous les plafonds de mise (``simulation.PLAFOND_TICKET`` et ``PLAFOND_MATCH``, 04/12/2026) :
+    le ticket (mise unitaire × mises) ne dépasse pas 5 % de ``bankroll``, ni l'engagé sur le même match (alertes en
+    cours de ``ouvertes`` et alertes précédentes du lot). Mise unitaire réduite au besoin (``plafonnee``) ; une alerte
+    dont le match est au plafond ne part pas. Les alertes sans mise Kelly (surebets, boosts…) passent telles quelles."""
+    import math
+    from cotes.alertes.pushover import BANKROLL_REFERENCE
+    from cotes.recap_jouables import mise_arrondie
+    from cotes.simulation import PLAFOND_MATCH, PLAFOND_TICKET, cle_match
+    engage: dict[str, float] = {}
+    for o in ouvertes.values():
+        if isinstance(o, dict) and o.get("match"):
+            engage[o["match"]] = engage.get(o["match"], 0.0) + (_nombre(o.get("mise")) or 0.0)
+    out = []
+    for a in alertes:
+        kelly = _nombre(a.get("mise_kelly"))
+        if a.get("type") or not kelly or kelly <= 0 or bankroll <= 0:
+            out.append(a)
+            continue
+        mises = a.get("mises") if isinstance(a.get("mises"), int) and not isinstance(a.get("mises"), bool) else 1
+        mises = max(1, mises)
+        cle = cle_match(a)
+        plafond = min(PLAFOND_TICKET * bankroll, PLAFOND_MATCH * bankroll - engage.get(cle, 0.0))
+        u_max = math.floor(round(plafond / mises, 6))
+        if u_max < 1:
+            continue
+        u = mise_arrondie(kelly * bankroll / BANKROLL_REFERENCE) or 0
+        if u > u_max:
+            a, u = {**a, "mise_kelly": u_max * BANKROLL_REFERENCE / bankroll, "plafonnee": True}, u_max
+        engage[cle] = engage.get(cle, 0.0) + u * mises
+        out.append(a)
+    return out
+
+
 def noter(etat: dict, alertes: list[dict], maintenant: datetime) -> None:
     """Note la mise affichée de chaque alerte envoyée (mise unitaire × nombre de stratégies cochées), comme
     ``webhook.message_ntfy``. Une alerte sans mise conseillée n'est pas notée."""
     from cotes.alertes.pushover import BANKROLL_REFERENCE
     from cotes.recap_jouables import mise_arrondie
+    from cotes.simulation import cle_match
     for a in alertes:
         kelly = _nombre(a.get("mise_kelly"))
         if not kelly or kelly <= 0 or a["id"] in etat["ouvertes"]:
@@ -138,4 +173,4 @@ def noter(etat: dict, alertes: list[dict], maintenant: datetime) -> None:
         mises = a.get("mises") if isinstance(a.get("mises"), int) and not isinstance(a.get("mises"), bool) else 1
         etat["ouvertes"][a["id"]] = {"mise": float(u * max(1, mises)), "le": maintenant.isoformat(timespec="seconds"),
                                     "pari": str(a.get("selection") or a.get("pari") or "")[:80],
-                                    "cote": a.get("cote")}
+                                    "cote": a.get("cote"), "match": cle_match(a)}  # plafond par match (plafonner)

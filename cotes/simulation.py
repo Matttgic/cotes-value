@@ -111,32 +111,51 @@ BOOKMAKERS_OBSERVES = ("Betclic",)
 ECART_MIN_BETCLIC = 0.10
 SOURCES_MIN_WINAMAX = 2
 REFERENCES_SEULES_OBSERVEES = ("Polymarket",)
-# Références reprises à l'essai : leurs paris sont pris et réglés, jamais alertés ni comptés, jusqu'à ce que leur CLV
-# soit jugée. Betfair (relais en Irlande, 2/12/2026) : 68 paris d'octobre, ROI +2,6 %, sans CLV mesurée ; à juger.
-REFERENCES_OBSERVEES = ("Betfair",)
+# Références jouées : les seules comptées comme sources (mise × sources, Winamax et Polymarket à 2 références).
+# Revue du 04/12/2026 (docs/analyses-filtres/2026-12-04-revue.md) : le Consensus, moyenne des autres références,
+# comptait comme une source de plus (mise × 3 pour 2 vraies références ; Polymarket « confirmé » par sa propre moyenne :
+# 10 paris, ROI −19,5 %, CLV −5,5 %). Il reste une référence de prise, jouée si une référence jouée repère la cote.
+REFERENCES_JOUEES = ("Pinnacle", "Polymarket", "Matchbook")
+# Références observées : leurs paris sont pris et réglés, jamais alertés ni comptés. Betfair (relais en Irlande,
+# 2/12/2026) : à juger sur sa CLV. Smarkets : hors décision (README). Kalshi : arrêté en octobre (04/12/2026).
+REFERENCES_OBSERVEES = ("Betfair", "Smarkets", "Kalshi")
+# Âge réel du prix Pinnacle (en-tête Age du cache, ``age_prix_pinnacle_s``) : la fraîcheur de 5 min ne contrôle que
+# l'heure de notre lecture. Revue du 04/12/2026, 1 014 paris Pinnacle de la règle à 36 h : CLV +2,8 % sous 1 min,
+# +2,2 % de 3 à 5 min, +0,8 % de 5 à 8 min, −0,6 % au-delà (−3,0 % depuis le 20/11). Au-delà de 8 min, un pari
+# Pinnacle (ou Consensus, qui en dépend) d'une seule référence jouée est observé ; une 2ᵉ référence confirme le prix.
+AGE_PINNACLE_MAX_S = 480
+REFERENCES_AGE_PINNACLE = ("Pinnacle", "Consensus")
 
 
 def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
     """Pourquoi un pari n'est ni alerté ni compté dans les bilans, ou None s'il est joué : hors règle de prise à 36 h
     (``motif_hors_regle``), ou dans la règle mais seulement observé (écart < 4 %, Betclic sous 10 % d'écart, Winamax ou
-    Polymarket d'une seule source, référence Betfair, mise Kelly ⅛ × sources sous ``MISE_MIN_JEU`` pour 1 000 €). Même
-    règle pour tous les paris, quelle que soit leur date.
-    ``sources`` : nombre de références qui repèrent la même cote française (``compteur_sources``) ; inconnu = une."""
+    Polymarket d'une seule source, référence observée, Consensus sans référence jouée, prix Pinnacle de plus de 8 min en
+    une source, mise Kelly ⅛ × sources sous ``MISE_MIN_JEU`` pour 1 000 €). Même règle pour tous les paris, quelle que
+    soit leur date.
+    ``sources`` : nombre de références jouées qui repèrent la même cote française (``compteur_sources``, 0 possible) ;
+    inconnu (None) = une."""
     motif = motif_hors_regle(p, AVANCE_MAX_JEU_H)
     if motif:
         return motif
+    n = 1 if sources is None else sources
     ecart = p.get("ecart")
     if _nombre_fini(ecart) and round(ecart, 6) < ECART_MIN_JEU:
         return "écart < 4 % (observé)"
     if p.get("bookmaker") in BOOKMAKERS_OBSERVES and (not _nombre_fini(ecart) or round(ecart, 6) < ECART_MIN_BETCLIC):
         return f"{p['bookmaker']} (observé)"
-    if p.get("bookmaker") == "Winamax" and (sources or 1) < SOURCES_MIN_WINAMAX:
+    if p.get("bookmaker") == "Winamax" and n < SOURCES_MIN_WINAMAX:
         return "Winamax, 1 source (observé)"
-    if p.get("reference") in REFERENCES_SEULES_OBSERVEES and (sources or 1) < 2:
+    if p.get("reference") in REFERENCES_SEULES_OBSERVEES and n < 2:
         return f"{p['reference']} seul (observé)"
     if p.get("reference") in REFERENCES_OBSERVEES:
         return f"référence {p['reference']} (observé)"
-    if MISE_MIN_JEU and mise_conseillee(p) * facteur_sources(sources or 1) < MISE_MIN_JEU:
+    if p.get("reference") == "Consensus" and n < 1:
+        return "Consensus sans référence jouée (observé)"
+    age = p.get("age_prix_pinnacle_s")
+    if p.get("reference") in REFERENCES_AGE_PINNACLE and n < 2 and _nombre_fini(age) and age > AGE_PINNACLE_MAX_S:
+        return "prix Pinnacle de plus de 8 min (observé)"
+    if MISE_MIN_JEU and mise_conseillee(p) * facteur_sources(n) < MISE_MIN_JEU:
         return "mise < 4 € (observé)"
     return None
 
@@ -147,11 +166,47 @@ def observe(p: dict, sources: int | None = None) -> bool:
     return motif_hors_regle(p, AVANCE_MAX_OBSERVATION_H) is None and motif_hors_jeu(p, sources) is not None
 
 
+# Sources comptées comme l'alerte en direct les voit (notifications.flux), sans regard vers l'avenir : les références
+# jouées qui ont repéré la cote au plus tard dans le relevé de la décision (MEME_RELEVE_S) ; si le pari n'est pas
+# jouable ainsi (Winamax ou Polymarket d'une source, prix Pinnacle ancien…), celles arrivées dans les
+# FENETRE_SOURCES_MIN minutes où l'alerte peut encore partir. Revue du 04/12/2026 : en comptant toutes les références qui
+# avaient fini par repérer la cote, 28 paris joués au bilan (+60 €) n'auraient jamais été alertés.
+MEME_RELEVE_S = 60
+FENETRE_SOURCES_MIN = 15
+
+
+def _decide_le(p: dict) -> datetime | None:
+    """Heure de décision d'un pari : sa détection, ou ``decide_le`` si la décision est venue après."""
+    t, d = _heure(p.get("detecte")), _heure(p.get("decide_le"))
+    if t is None or t.tzinfo is None:
+        return None
+    return d if d is not None and d.tzinfo is not None and d > t else t
+
+
 def compteur_sources(paris: list[dict]):
-    """Fonction pari -> nombre de références jouées qui repèrent sa cote française parmi ``paris`` (1 au moins). Une
-    référence seulement observée (``REFERENCES_OBSERVEES``) ne compte pas : elle ne doit pas rendre un Winamax jouable."""
-    sources = sources_par_selection([p for p in paris if p.get("reference") not in REFERENCES_OBSERVEES])
-    return lambda p: max(1, len(sources.get(cle_selection_unique(p)) or ()))
+    """Fonction pari -> nombre de références jouées (``REFERENCES_JOUEES``) qui repèrent sa cote française parmi
+    ``paris``, connues à sa décision (voir ``FENETRE_SOURCES_MIN``). Ni une référence observée ni le Consensus (moyenne
+    des autres) ne comptent. 0 pour un pari du Consensus qu'aucune référence jouée ne repère ; 1 au moins sinon."""
+    premieres: dict[tuple, dict[str, datetime]] = {}
+    for p in paris:
+        k, r, t = cle_selection_unique(p), p.get("reference"), _decide_le(p)
+        if k is None or r not in REFERENCES_JOUEES or t is None:
+            continue
+        d = premieres.setdefault(k, {})
+        if r not in d or t < d[r]:
+            d[r] = t
+
+    def compter(p: dict) -> int:
+        d = premieres.get(cle_selection_unique(p)) or {}
+        propre = 1 if p.get("reference") in REFERENCES_JOUEES else 0
+        t = _decide_le(p)
+        if t is None:
+            return max(propre, len(d))
+        n = max(propre, sum(1 for x in d.values() if x <= t + timedelta(seconds=MEME_RELEVE_S)))
+        if motif_hors_jeu(p, n) is not None:
+            n = max(propre, sum(1 for x in d.values() if x <= t + timedelta(minutes=FENETRE_SOURCES_MIN)))
+        return n
+    return compter
 
 
 def dans_regle_sauf_bookmaker(p: dict) -> bool:
@@ -584,6 +639,42 @@ def raison_priorite(ecart, n_sources) -> str | None:
 def facteur_sources(n: int) -> int:
     """Nombre de mises d'un pari repéré par ``n`` références : 1 à SOURCES_MAX."""
     return max(1, min(SOURCES_MAX, int(n or 0)))
+
+
+# Plafonds de mise (revue du 04/12/2026) : un ticket (mise × sources) et un match (tous ses paris, tous bookmakers)
+# ne dépassent pas 5 % de la bankroll. Avant : 5 % avant le × sources (15 % possibles), et jusqu'à 19 % de la bankroll
+# sur un seul match (Canada – Guatemala, 16/11 : 11 paris). Alertes en direct : cotes/alertes/bankroll.py › plafonner.
+PLAFOND_TICKET = 0.05
+PLAFOND_MATCH = 0.05
+
+
+def mise_jouee(p: dict, sources: int | None) -> float:
+    """Mise d'un pari joué pour 1 000 € : Kelly ⅛ corrigé × sources, ``PLAFOND_TICKET`` au plus (sans le plafond par
+    match, ``mises_jouees``)."""
+    return round(min(mise_conseillee(p) * facteur_sources(1 if sources is None else sources),
+                     KELLY_BANKROLL_CONSEIL * PLAFOND_TICKET), 2)
+
+
+def cle_match(p: dict) -> str:
+    """Le match réel, tous bookmakers confondus : son nom chez la référence et le jour du coup d'envoi ; à défaut,
+    l'identifiant du match chez le bookmaker."""
+    nom = p.get("match_reference")
+    nom = str(nom).strip().lower() if nom else str(p.get("match_id") or p.get("id") or "")
+    return f"{nom}|{str(p.get('debut') or '')[:10]}"
+
+
+def mises_jouees(paris: list[dict], sources) -> dict[int, float]:
+    """id(pari) -> mise jouée pour 1 000 €, dans l'ordre des décisions : ``mise_jouee``, ramenée à ce qui reste sous
+    ``PLAFOND_MATCH`` pour son match (0 : plafond atteint, pari non joué). ``sources`` : fonction pari -> nombre."""
+    engage: dict[str, float] = {}
+    out = {}
+    for p in sorted(paris, key=lambda p: _decide_le(p) or datetime.max.replace(tzinfo=timezone.utc)):
+        k = cle_match(p)
+        reste = max(0.0, KELLY_BANKROLL_CONSEIL * PLAFOND_MATCH - engage.get(k, 0.0))
+        m = round(min(mise_jouee(p, sources(p)), reste), 2)
+        engage[k] = engage.get(k, 0.0) + m
+        out[id(p)] = m
+    return out
 
 
 def premiers_par_selection(paris: list[dict]) -> set[int]:

@@ -109,6 +109,8 @@ def message_ntfy(a: dict, mises: int = 1, defaut: float = 10.0) -> tuple[str, st
     if len(sources) > 1:                     # plusieurs références : la mise est multipliée (pushover.alertes_pushover)
         lignes.append(f"Repéré par {len(sources)} sources : {', '.join(sources)}")
     lignes += _lignes_mise(a.get("mise_kelly"), mises, defaut)
+    if a.get("plafonnee"):                   # cotes/alertes/bankroll.py › plafonner
+        lignes.append("Mise plafonnée : 5 % de la bankroll par ticket et par match")
     titre = f'{a.get("bookmaker") or "—"} – {_sport(a.get("sport"))}'
     return (f"⭐ {titre}" if priorite else titre), "\n".join(lignes)
 
