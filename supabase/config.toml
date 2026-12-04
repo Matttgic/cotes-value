@@ -1,8 +1,11 @@
-# La passerelle ne vérifie pas de JWT : pinnacle-rechauffe et betfair-relais contrôlent x-secret.
+# La passerelle ne vérifie pas de JWT : pinnacle-rechauffe, betfair-relais et unibet-relais contrôlent x-secret.
 # Déployer cette fonction seule (ne pas redéployer toutes les fonctions d'un coup).
 
 [functions.pinnacle-rechauffe]
 verify_jwt = false
 
 [functions.betfair-relais]
+verify_jwt = false
+
+[functions.unibet-relais]
 verify_jwt = false

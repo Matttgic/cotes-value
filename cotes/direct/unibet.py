@@ -12,6 +12,7 @@ lus dans l'état de la page, pas des identifiants figés.
 from __future__ import annotations
 
 import json
+import os
 import random
 import re
 import threading
@@ -214,6 +215,35 @@ _echeance = None
 # Durée de réutilisation d'un jeton X-LVS-HSToken gardé en mémoire entre cycles (/lvs-api le renouvelle à chaque
 # réponse ; évite de relire les pages HTML protégées par DataDome à chaque passage).
 AGE_JETON_MAX_H = 12
+REGION_RELAIS = "eu-west-3"      # Paris : passe DataDome sur les pages HTML Unibet
+
+
+def relais(environ=None) -> tuple[str, str, str] | None:
+    """(URL, secret, région) du relais Supabase Unibet, ou None s'il n'est pas configuré (https et secret exigés)."""
+    env = os.environ if environ is None else environ
+    url = env.get("UNIBET_RELAIS_URL", "").strip()
+    secret = env.get("UNIBET_RELAIS_SECRET", "").strip()
+    if not url.lower().startswith("https://") or not secret:
+        return None
+    return url, secret, env.get("UNIBET_RELAIS_REGION", "").strip() or REGION_RELAIS
+
+
+def relais_api_actif(environ=None) -> bool:
+    """True si ``UNIBET_RELAIS_API`` vaut oui/1/true : relaie aussi /lvs-api par Paris (sinon jeton seul)."""
+    env = os.environ if environ is None else environ
+    return env.get("UNIBET_RELAIS_API", "").strip().lower() in ("oui", "1", "true")
+
+
+class _ReponseRelais:
+    """Enveloppe minimale d'une réponse /lvs-api renvoyée par unibet-relais, compatible avec requests.Response."""
+
+    def __init__(self, status_code: int, text: str, jeton: str | None = None):
+        self.status_code = status_code
+        self.text = text
+        self.headers = {"X-Lvs-Hstoken": jeton} if isinstance(jeton, str) and jeton else {}
+
+    def json(self):
+        return json.loads(self.text)
 
 
 class Client:
@@ -253,6 +283,44 @@ class Client:
             return None
         return min(_TIMEOUT_APPEL, max(1.0, reste - 1))
 
+    def _ouvrir_par_relais(self, delai: float) -> bool:
+        """Lit le jeton et les nœuds de sports depuis Paris (supabase/functions/unibet-relais).
+
+        Ne journalise ni l'URL, ni le secret, ni le jeton. En cas d'échec, renvoie False pour laisser le repli direct."""
+        cfg = relais()
+        if cfg is None:
+            return False
+        url, secret, region = cfg
+        poste = getattr(self.session, "post", None) or requests.post
+        try:
+            r = poste(url, json={"action": "jeton"}, timeout=min(12.0, max(1.0, delai)),
+                      headers={"x-secret": secret, "x-region": region, "Content-Type": "application/json"})
+        except (requests.RequestException, OSError):
+            return False
+        code = getattr(r, "status_code", None)
+        if code != 200:
+            if code in (401, 403, 404):
+                self._noter(f"relais HTTP {code}")
+            return False
+        try:
+            doc = r.json()
+        except (ValueError, TypeError, AttributeError):
+            return False
+        if not isinstance(doc, dict):
+            return False
+        jeton = doc.get("jeton")
+        noeuds_bruts = doc.get("noeuds")
+        if not isinstance(jeton, str) or not jeton or not isinstance(noeuds_bruts, dict):
+            return False
+        noeuds = {k: v for k, v in noeuds_bruts.items()
+                  if k in SPORTS and isinstance(v, int) and not isinstance(v, bool)}
+        if not noeuds:
+            return False
+        with self._verrou:
+            self.jeton = jeton
+            self.noeuds = noeuds
+        return True
+
     def ouvrir(self) -> bool:
         delai = 8.0 if self.echeance is not None else 30.0
         if self.echeance is not None:
@@ -262,6 +330,8 @@ class Client:
                 return False
             if reste is not None:
                 delai = min(8.0, max(1.0, reste - 1))
+        if self.page is None and self._ouvrir_par_relais(delai):
+            return True
         # Refus 403 de l'accueil (DataDome) : un essai par empreinte de navigateur, après une courte pause, puis un
         # second tour (SECOND_TOUR) après PAUSE_SECOND_TOUR_S, si le budget le permet, avant de renoncer. Une page
         # fournie (tests) est essayée deux fois.
@@ -327,11 +397,34 @@ class Client:
         if isinstance(nouveau, str) and nouveau:
             self.jeton = nouveau
 
+    def _get_par_relais(self, chemin: str, params: dict | None, jeton: str, delai: float, session):
+        cfg = relais()
+        if cfg is None:
+            return None
+        url, secret, region = cfg
+        poste = getattr(session, "post", None) or requests.post
+        r = poste(url, json={"action": "api", "chemin": chemin.lstrip("/"), "params": params or {}, "jeton": jeton},
+                  timeout=min(15.0, max(1.0, delai)),
+                  headers={"x-secret": secret, "x-region": region, "Content-Type": "application/json"})
+        code = getattr(r, "status_code", None)
+        if code != 200:
+            if code in (401, 403, 404):
+                self._noter(f"relais HTTP {code}")
+            return _ReponseRelais(code or 0, "")
+        doc = r.json()
+        if not isinstance(doc, dict):
+            return _ReponseRelais(0, "")
+        statut = doc.get("status")
+        if not isinstance(statut, int) or isinstance(statut, bool) or statut <= 0:
+            raise requests.RequestException("relais reseau")
+        return _ReponseRelais(statut, str(doc.get("corps") or ""), doc.get("jeton"))
+
     def get(self, chemin: str, params: dict | None = None, session=None, espacer=None) -> dict | None:
         url = f"{BASE}/{chemin.lstrip('/')}"
         if params:
             url = f"{url}?{urlencode(params)}"
         session = session or self.session
+        via_relais = relais_api_actif() and relais() is not None
         dernier = "réseau"
         for essai in range(3):
             delai = self._delai()
@@ -351,13 +444,16 @@ class Client:
             if not jeton:
                 return None
             try:
-                r = session.get(url, timeout=delai, headers={
-                    "Accept": "application/json",
-                    "Accept-Language": "fr-FR",
-                    "Referer": ACCUEIL,
-                    "X-LVS-HSToken": jeton,
-                })
-            except (requests.RequestException, OSError):
+                if via_relais:
+                    r = self._get_par_relais(chemin, params, jeton, delai, session)
+                else:
+                    r = session.get(url, timeout=delai, headers={
+                        "Accept": "application/json",
+                        "Accept-Language": "fr-FR",
+                        "Referer": ACCUEIL,
+                        "X-LVS-HSToken": jeton,
+                    })
+            except (requests.RequestException, OSError, ValueError):
                 dernier = "réseau"
                 if self._delai() is not None:
                     _pause(0.5 * (essai + 1))
@@ -367,7 +463,7 @@ class Client:
             if r.status_code in (401, 403):
                 if self._rafraichir_jeton(jeton):
                     continue
-                if not any(e.startswith(("accueil", "jeton")) for e in self.erreurs):
+                if not any(e.startswith(("accueil", "jeton", "relais")) for e in self.erreurs):
                     self._noter(f"HTTP {r.status_code}")
                 return None
             if r.status_code in (429, 500, 502, 503, 504):
@@ -377,7 +473,8 @@ class Client:
                 _pause(0.5 * (essai + 1))
                 continue
             if r.status_code != 200:
-                self._noter(f"HTTP {r.status_code}")
+                if not any(e.startswith("relais") for e in self.erreurs):
+                    self._noter(f"HTTP {r.status_code}")
                 return None
             try:
                 doc = r.json()
