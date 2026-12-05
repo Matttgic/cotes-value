@@ -71,3 +71,50 @@ ses marchés de basket et de hockey sont comparés depuis.
   par match, à deux écarts-types).
 - Relancer l'étude quand la loi corrigée aura une centaine de matchs réglés : « facteur_sigma_restant » doit être
   proche de 1. Si c'est le cas, et seulement alors, la loi normale peut revenir dans `MODELES_FIABLES`.
+
+---
+
+# Deuxième audit et stratégie milieux (04/12/2026)
+
+Données : 17 807 milieux réglés sur 398 matchs (17/11 → 04/12/2026), dont **874 milieux (147 matchs)** depuis la
+refonte du 29/11.
+
+## Constats majeurs
+
+1. **Deux bugs sur la loi normale (`cotes/euria.py`)** :
+   - **Mélange de deux sigmas incompatibles** : `FACTEUR_SIGMA` (×1,6 / ×1,8) n'était appliqué qu'à la jambe estimée,
+     tandis que l'autre jambe gardait la probabilité brute de Pinnacle. Dans les queues, `p1 + p2 − 1` inventait 5× à
+     8× trop de probabilité (361/383 milieux basket post-29/11 gonflés de plus de 50 % : 37,6 attendus sur HANDICAP
+     pour 15,9 réels attendus et 14 tombés). Au centre, ×1,6/×1,8 écrasait `p_milieu` de 22 à 44 %, faisant disparaître
+     les vrais milieux +EV sous −2 %.
+   - **`FACTEUR_SIGMA` faux pour la NBA + *winner's curse* à 2 lignes** : sur la NBA post-29/11, le `sigma` brut colle
+     déjà aux scores réels (`z_sd = 0,94` sur 59 matchs HANDICAP, `0,97` sur 39 matchs TOTAL ; `1,00–1,07` en NFL).
+     En revanche, l'ajustement `x(z)` sur 2 lignes seulement produisait un biais d'atténuation (`σ = 6,1` en NBA ou
+     `6,6` en Top 14), créant de faux milieux +EV. Recalculée avec un `sigma` brut cohérent, la loi normale post-29/11
+     est calibrée (12 tombés / 13,8 attendus ; sur `EV > 0` : 5 / 5,3, ROI +3,8 %).
+2. **Modèles exacts (1 par match)** :
+   - `pinnacle` (2 lignes chez la référence) `EV > 0` : **+15,2 %** sur 13 matchs (7 tombés / 4,4 attendus ; +17,1 %
+     hors OlyBet ; +23,2 % avec `ref = Pinnacle` seul). Volume faible (~0,7 match/j) et 0 alerte envoyée à 2 %.
+   - `poisson` Football `TOTAL` : parfaitement calibré (45 tombés / 44,8 attendus sur 55 matchs). **Hockey `TOTAL`** :
+     non calibré (1 / 2,5, −16,3 % — cage vide / prolongations).
+   - `autre_reference` (38/42 = Pinnacle + Polymarket) : −11,4 % (9 / 12,7 attendus). Polymarket bruité sur alt lines.
+3. **Sensibilité au coût hors milieu** : une erreur relative de 10 % sur `p_milieu` coûte `0,10 × |hors_100|` (−0,60 €
+   à `hors = −4 €` contre −3,82 € à `hors = −35 €`).
+
+## Règles appliquées le 04/12/2026 (`cotes/euria.py`, `cotes/alertes/promos.py`, `cotes/pipeline/analyse.py`)
+
+1. **Loi normale réparée (toujours en observation, hors `MODELES_FIABLES`)** : `FACTEUR_SIGMA` retiré, régression
+   `z(x)` sur au moins `LIGNES_NORMALE_MIN = 5` lignes, plancher physique `SIGMA_MIN`, et différence cohérente
+   `p_milieu = S(bas) − S(haut)` sur la même courbe.
+2. **Filtres de jeu Phase A (`en_value`)** :
+   - Modèles fiables : `pinnacle` (2 lignes), `poisson` sur Football `TOTAL` uniquement (hockey retiré de `POISSON`,
+     `TOTAL_DOM/EXT` en observation), `autre_reference` hors Polymarket (`REFERENCES_FIABLES`).
+   - Bookmakers jouables : hors Vbet et hors OlyBet (`BOOKS_EXCLUS_JEU`).
+   - Qualité : `esperance_100 ≥ +0,5 €`, `hors_100 ≥ −20 €`, `min(cotes) ≥ 1,35`.
+3. **Alertes & mise Kelly (`promos.py`)** : seuil d'alerte ramené de 2 % à **1 %**, **1 seule alerte par match**
+   (meilleure EV), mise **¼ Kelly milieu** plafonnée à **10 % de la bankroll** et **1,5 % de risque hors milieu**.
+4. **Milieux dynamiques (`milieux_dynamiques`)** : détection sur les paris `HANDICAP`/`TOTAL` déjà pris et à venir
+   de couvertures chez un autre bookmaker créant un **milieu garanti** (`hors_100 ≥ 0`, freeroll) ou une couverture
+   peu chère et +EV (`hors_100 ≥ −12 €`, `EV ≥ +1 %`, marge couverture ≤ 3 %), publiés dans `euria.json` et alertés
+   sous la case `milieux`.
+
