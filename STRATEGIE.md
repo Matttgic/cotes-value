@@ -1,6 +1,6 @@
 # Stratégie jouée (à lire en premier)
 
-> **Document de référence, à jour au 4 décembre 2026 (soir).** C'est la seule stratégie réellement jouée et alertée sur
+> **Document de référence, à jour au 5 décembre 2026.** C'est la seule stratégie réellement jouée et alertée sur
 > Pushover. Tout le reste du dépôt (laboratoire de dizaines de stratégies, « Règle du 14/11 », stratégies Claude,
 > ChatGPT, Gemini, Jules, Eden, Néon, défis…) est **suivi pour comparaison ou archivé**, et n'est **pas** joué.
 > En cas de doute, le code fait foi : `cotes/simulation.py` (`motif_hors_regle`, `motif_hors_jeu`, `mise_conseillee`).
@@ -19,7 +19,8 @@ la repèrent à la décision (3 au plus), **5 % de la bankroll au plus par ticke
 - **Consensus** (moyenne des références) : référence de prise, jamais comptée comme source ; joué seulement si une
   référence jouée repère la même cote, Polymarket seul ne suffisant pas.
 - **Observées** (prises et réglées, jamais jouées) : Betfair, Smarkets, Kalshi (`REFERENCES_OBSERVEES`).
-- **Bookmakers français** (cotes à jouer) : PMU, Unibet, NetBet, Betclic, Winamax (OlyBet exclu).
+- **Bookmakers français** (cotes à jouer) : PMU, Unibet, NetBet, Betclic, Winamax (OlyBet exclu). Genybet (lu par
+  le relais de Paris depuis le 04/12) est seulement observé (`BOOKMAKERS_SEULEMENT_OBSERVES`).
 - **Écart** = cote française × probabilité juste − 1 (`cotes/comparaison.py`).
 
 ## 2. Règle de prise (le pari est enregistré)
@@ -44,6 +45,7 @@ Un pari pris n'est **joué** que s'il passe aussi `cotes/simulation.py › motif
 | --- | --- |
 | Écart | ≥ 4 % (`ECART_MIN_JEU`) |
 | Betclic | écart ≥ 10 % (`ECART_MIN_BETCLIC`) |
+| Genybet | jamais joué, seulement observé (`BOOKMAKERS_SEULEMENT_OBSERVES`) |
 | Winamax | repéré par au moins 2 références (`SOURCES_MIN_WINAMAX`) |
 | Polymarket | jamais seul : une 2ᵉ référence jouée doit repérer la même cote |
 | Consensus | une référence jouée doit repérer la même cote (Polymarket seul ne suffit pas) |
@@ -77,7 +79,8 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
 
 - Pushover, depuis le serveur en direct (Contabo, États-Unis, un cycle toutes les 3 minutes environ :
   [docs/serveur-direct.md](docs/serveur-direct.md)) ; la cote française a 102 s en médiane à la décision.
-- Stratégies cochées sur le site : **« Base · paris uniques »** (cette stratégie) et **surebets**.
+- Stratégie cochée sur le site : **« Base · paris uniques »** (cette stratégie) seulement ; alertes surebets coupées
+  le 04/12 (`cv_pushover_choix`).
 - Une alerte ne part que dans les 15 minutes qui suivent la décision, si la cote française est encore récente ; une
   2ᵉ alerte signale quand le pari n'est plus jouable (« plus jouable », « cote baissée »).
 
@@ -90,6 +93,10 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
   corrections du 04/12 :
   614 paris, +1 026 € (ROI +17,5 %, CLV +6,43 %), gonflés par le Consensus compté comme une source et par des
   références arrivées après la décision ([revue](docs/analyses-filtres/2026-12-04-revue.md)).
+- **Au 05/12/2026** : 453 paris, +704 € (ROI +18,7 %) avec le plafond par ticket ; 439 paris, +571 € avec aussi
+  celui par match. Courbe plate depuis le 17/11 : volume divisé par 4 (environ 150 € misés par semaine au lieu de
+  650 €), CLV des paris joués tombée à +2,0 % ± 2,8 depuis le 20/11, et gain passé supérieur de 426 € à ce que la CLV
+  laissait attendre (+278 €). [Analyse](docs/analyses-filtres/2026-12-05-stagnation.md).
 - **Attention** : les filtres du 30/11 au 03/12 ont été choisis sur ces mêmes paris puis appliqués rétroactivement à
   tout le bilan. Ce chiffre est donc **optimiste** ; seuls les paris joués après le 03/12/2026 le jugent vraiment.
 - Le meilleur signal reste la **CLV** contre la clôture Pinnacle (positive et significative pour la règle témoin
@@ -115,5 +122,7 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
 | 03/12/2026 | Polymarket seul observé ; 24–36 h joués ; mise minimale 4 € pour 1 000 €. |
 | 04/12/2026 | Revue de l'analyse de Jiminy Néon : seules Pinnacle, Polymarket et Matchbook comptent comme sources, connues à la décision (Consensus jamais compté ; Smarkets et Kalshi observés) ; prix Pinnacle de plus de 8 min observé en une source ; plafonds de 5 % de la bankroll par ticket et par match. Kelly ⅛ gardé (1/6 reporté). |
 | 04/12/2026 | Relecture de Gemini : Consensus que seul Polymarket repère observé ; sources comptées dans la règle de prise (écart ≥ 3 %), observées comprises, au bilan comme en direct ; match reconnu aussi par l'identifiant du bookmaker ; reste sous 4 € au plafond par match non joué. Bilan : 433 paris, +585 €. |
+| 04/12/2026 | PR de Gemini (#192) : Genybet lu par le relais de Paris, seulement observé ; alertes surebets coupées (seule « Base · paris uniques » reste alertée). |
+| 05/12/2026 | Revue des PR de Gemini (#189 à #192 : sans effet sur le bilan) et de la stagnation : aucune règle changée ; juger sur la CLV des paris joués depuis le 03/12, il faut environ 100 paris mesurés, soit 4 à 5 semaines. |
 
 Détail : [docs/analyses-filtres/](docs/analyses-filtres/).
