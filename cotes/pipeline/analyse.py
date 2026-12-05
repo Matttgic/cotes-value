@@ -115,8 +115,9 @@ def props_du_cycle(ctx: Contexte) -> None:
 
 def euria_et_defis(ctx: Contexte) -> None:
     controle_du_cycle = (ctx.etat_controle, ctx.suspects)
-    # Page Euria : milieux en value et meilleures conversions de freebets (cotes/euria.py).
-    ctx.journal["euria"] = euria_du_cycle(ctx.donnees, ctx.francais, ctx.index, controle_du_cycle, ctx.journal)
+    # Page Euria : milieux en value, milieux dynamiques sur les paris ouverts et conversions de freebets (cotes/euria.py).
+    ctx.journal["euria"] = euria_du_cycle(ctx.donnees, ctx.francais, ctx.index, controle_du_cycle, ctx.journal,
+                                          paris=ctx.paris or None)
     # Défis des bookmakers (page Défis) : défis relus au plus toutes les 30 min (cycle complet hors cycle rapide),
     # réserve de paris à chaque cycle (cotes/defis.py).
     ctx.journal["defis"] = defis_du_cycle(ctx.donnees, ctx.francais, ctx.index, controle_du_cycle, ctx.journal,
@@ -148,13 +149,42 @@ def surebets_du_cycle(donnees: Path, francais: list[dict], index: dict, controle
         return {"erreur": echecs.noter(journal, "surebets", e, maintenant)}
 
 
+def _paris_ouverts_milieux(donnees: Path, paris: list[dict] | None, maintenant: datetime) -> list[dict]:
+    """Paris joués (règle de jeu, uniques), en cours et à venir sur un marché à demi-ligne (milieux dynamiques)."""
+    from cotes import simulation
+    if paris is not None:
+        tous = paris
+    else:
+        doc = lire_json(donnees / "paris.json", {})
+        tous = doc.get("paris") if isinstance(doc, dict) else doc
+    if not isinstance(tous, list) or not tous:
+        return []
+    sources = simulation.compteur_sources(tous)
+    joues = [p for p in tous if isinstance(p, dict) and simulation.motif_hors_jeu(p, sources(p)) is None]
+    uniques = simulation.premiers_par_selection(joues)
+    out = []
+    for p in joues:
+        if id(p) not in uniques or p.get("statut") != "en_cours":
+            continue
+        if p.get("marche") not in surebets.DEMI_LIGNE or not surebets.demi_ligne(p.get("ligne")):
+            continue
+        debut = surebets._t(p.get("debut"))
+        if debut is None or debut <= maintenant:
+            continue
+        m = simulation.mise_jouee(p, sources(p))
+        out.append({**p, "mise_kelly": m} if m > 0 and not p.get("mise_kelly") else p)
+    return out
+
+
 def euria_du_cycle(donnees: Path, francais: list[dict], index: dict, controle_du_cycle: tuple[dict, dict] | None,
-                   journal: dict, maintenant: datetime | None = None) -> dict:
-    """Milieux et conversions de freebets du cycle, écrits dans ``euria.json`` (page Euria). Jamais bloquant."""
+                   journal: dict, maintenant: datetime | None = None,
+                   paris: list[dict] | None = None) -> dict:
+    """Milieux, milieux dynamiques et conversions de freebets du cycle, écrits dans ``euria.json``. Jamais bloquant."""
     try:
         from cotes import euria
         maintenant = maintenant or datetime.now(timezone.utc)
-        calcul = euria.calculer(francais, index, maintenant, controle_du_cycle)
+        ouverts = _paris_ouverts_milieux(donnees, paris, maintenant)
+        calcul = euria.calculer(francais, index, maintenant, controle_du_cycle, paris_ouverts=ouverts)
         etat = lire_json(donnees / "euria.json", {})
         etat = etat if isinstance(etat, dict) else {}
         # milieux réglés : archivés d'abord (euria_regles/AAAA-MM.json, gardés pour toujours), retirés de euria.json
@@ -172,8 +202,12 @@ def euria_du_cycle(donnees: Path, francais: list[dict], index: dict, controle_du
         episodes = euria.suivre(etat, calcul["milieux"], maintenant, {e["cle"] for e in regles})
         ecrire_json(donnees / "euria.json", euria.publier(calcul, episodes, maintenant), compact=True)
         value = sum(1 for m in calcul["milieux"] if m.get("en_value", True))
-        return {"milieux": value, "hors_value": len(calcul["milieux"]) - value,
-                "conversions": sum(len(x) for x in calcul["conversions"].values()), "archives": archives}
+        dyn = len(calcul.get("milieux_dynamiques") or [])
+        res = {"milieux": value, "hors_value": len(calcul["milieux"]) - value,
+               "conversions": sum(len(x) for x in calcul["conversions"].values()), "archives": archives}
+        if dyn:
+            res["dynamiques"] = dyn
+        return res
     except Exception as e:  # noqa: BLE001 - la page Euria ne doit jamais arrêter le cycle
         return {"erreur": echecs.noter(journal, "euria", e, maintenant)}
 

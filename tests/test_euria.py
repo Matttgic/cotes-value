@@ -291,30 +291,46 @@ def test_chance_estimee_par_poisson_quand_pinnacle_n_a_qu_une_ligne():
     assert E.milieux(*_calcul(loin, index), T) == []
 
 
-def test_chance_estimee_par_loi_normale_sur_deux_lignes_connues():
-    """Basket : Pinnacle a 210,5 et 213,5 ; Moins de 214,5 (sans Pinnacle) estimé par la loi normale ajustée, écart-type
-    élargi (FACTEUR_SIGMA). Suivi, jamais en value : la loi normale n'est pas vérifiée (MODELES_FIABLES)."""
+def test_chance_estimee_par_loi_normale_coherente_sur_cinq_lignes():
+    """Basket : moins de LIGNES_NORMALE_MIN (5) lignes → pas d'estimation (anti winner's curse). Sur 5 lignes avec
+    sigma >= SIGMA_MIN : régression z(x) sans FACTEUR_SIGMA, p_milieu cohérent S(bas) − S(haut) sur la même courbe,
+    suivi mais jamais en value (hors MODELES_FIABLES)."""
     from statistics import NormalDist
-    fr = [*TOTAUX[:3], _l("Betclic", 2, "TOTAL", "MOINS", 1.80, 213.5), _l("Unibet", 3, "TOTAL", "MOINS", 1.95, 214.5)]
-    index = _index(J_TOTAUX, J_TOTAUX)
-    index["Pinnacle"]["unibet|3"] = _ref(AUTRE)
-    out = E.milieux(*_calcul(fr, index), T)
-    assert out and out[0]["jambes"][1]["ligne"] == 214.5 and out[0]["estime"] is True
+    # 2 lignes seulement : pas d'estimation normale
+    fr2 = [*TOTAUX[:3], _l("Betclic", 2, "TOTAL", "MOINS", 1.80, 213.5), _l("Unibet", 3, "TOTAL", "MOINS", 1.95, 214.5)]
+    idx2 = _index(J_TOTAUX, J_TOTAUX)
+    idx2["Pinnacle"]["unibet|3"] = _ref(AUTRE)
+    assert all(not m.get("estime") for m in E.milieux(*_calcul(fr2, idx2), T))
+    # 5 lignes connues sur une vraie normale N(212, 16) : Moins de 215,5 estimé
+    N = NormalDist(212.0, 16.0)
+    lignes_pin = [206.5, 209.5, 211.5, 213.5, 214.5]
+    j5 = {}
+    fr5 = []
+    for x in lignes_pin:
+        p_plus = round(1 - N.cdf(x), 5)
+        j5[_cle("TOTAL", x, "PLUS")] = p_plus
+        j5[_cle("TOTAL", x, "MOINS")] = round(1 - p_plus, 5)
+        fr5.append(_l("Winamax", 1, "TOTAL", "PLUS", round(1 / p_plus * 0.96, 2), x))
+        fr5.append(_l("Betclic", 2, "TOTAL", "MOINS", round(1 / (1 - p_plus) * 0.96, 2), x))
+    # On booste Plus 209,5 et on ajoute Moins 215,5 (absent chez Pinnacle)
+    fr5[2] = _l("Winamax", 1, "TOTAL", "PLUS", 1.90, 209.5)
+    fr5.append(_l("Unibet", 3, "TOTAL", "MOINS", 1.80, 215.5))
+    idx5 = _index(j5, j5)
+    idx5["Pinnacle"]["unibet|3"] = _ref(AUTRE)
+    out = [m for m in E.milieux(*_calcul(fr5, idx5), T) if m["jambes"][1]["ligne"] == 215.5 and m["jambes"][0]["ligne"] == 209.5]
+    assert len(out) == 1
     m = out[0]
-    z1, z2 = NormalDist().inv_cdf(0.45), NormalDist().inv_cdf(0.53)          # P(Plus) = 55 % à 210,5 et 47 % à 213,5
-    sigma = 3 / (z2 - z1)
-    mu = 210.5 - sigma * z1
-    assert m["modele"] == "normale" and m["sigma"] == pytest.approx(1.8 * sigma, abs=0.01)
-    assert m["mu"] == pytest.approx(mu, abs=0.01)
-    assert m["jambes"][1]["proba_juste"] == pytest.approx(NormalDist(mu, 1.8 * sigma).cdf(214.5), abs=1e-4)
-    assert m["esperance_100"] > 0 and m["en_value"] is False
-    seul = {k: v for k, v in J_TOTAUX.items() if k[2] == 210.5}                  # une seule ligne : pas d'estimation
-    assert all(not m.get("estime") for m in E.milieux(*_calcul(fr, _index(seul, seul)), T))
+    assert m["modele"] == "normale" and m["estime"] is True and m["en_value"] is False
+    assert m["mu"] == pytest.approx(212.0, abs=0.2) and m["sigma"] == pytest.approx(16.0, abs=0.2)
+    assert m["p_milieu"] == pytest.approx(N.cdf(215.5) - N.cdf(209.5), abs=0.002)
+    # Sigma effondré (< SIGMA_MIN) : rejeté
+    N_petit = NormalDist(212.0, 6.0)
+    assert E._survie("basket", "TOTAL", {x: 1 - N_petit.cdf(x) for x in lignes_pin}) is None
 
 
 def test_echelle_de_lignes_alternatives_ecartee():
-    """Plus de 200,5 à 1,13 : avec Moins de 212,5 (12 résultats, une cote sous 1,25) écarté ; avec Moins de 210,5
-    (10 résultats) gardé."""
+    """Plus de 200,5 à 1,13 : avec Moins de 212,5 (12 résultats, une cote sous 1,25) écarté du suivi ; avec Moins de
+    210,5 (10 résultats) suivi mais hors jeu (cote < COTE_MIN_JEU et hors_100 < HORS_MIN_JEU)."""
     fr = [_l("Winamax", 1, "TOTAL", "PLUS", 1.13, 200.5), _l("Betclic", 2, "TOTAL", "MOINS", 1.85, 212.5),
           _l("Unibet", 3, "TOTAL", "MOINS", 2.04, 210.5)]
     j = {_cle("TOTAL", 200.5, "PLUS"): 0.90, _cle("TOTAL", 200.5, "MOINS"): 0.10,
@@ -322,7 +338,7 @@ def test_echelle_de_lignes_alternatives_ecartee():
          _cle("TOTAL", 210.5, "PLUS"): 0.50, _cle("TOTAL", 210.5, "MOINS"): 0.50}
     index = {"Pinnacle": {f"{b}|{i}": _ref(j) for i, b in enumerate(("winamax", "betclic", "unibet"), 1)}}
     out = E.milieux(*_calcul(fr, index), T)
-    assert [(m["de"], m["a"]) for m in out] == [(201, 210)] and out[0]["en_value"] is True
+    assert [(m["de"], m["a"]) for m in out] == [(201, 210)] and out[0]["en_value"] is False
 
 
 def test_modele_des_anciens_milieux():
@@ -536,3 +552,127 @@ def test_milieu_avec_un_pari_vbet_suivi_jamais_en_value():
     assert e["jouable"] is False and e["en_value"] is False
     (m,) = E.milieux(*_calcul(TOTAUX, _index(J_TOTAUX, J_TOTAUX)), T)
     assert (m["jouable"], m["en_value"]) == (True, True)
+
+
+def test_filtres_phase_a_jeu():
+    """Phase A (04/12) : OlyBet exclu du jeu, Polymarket exclu (pivot ou autre_reference), hockey retiré de Poisson,
+    football TOTAL_DOM suivi mais hors jeu, espérance < 0,5 % hors jeu."""
+    # OlyBet : suivi mais pas en_value
+    fr_oly = [TOTAUX[0], _l("OlyBet", 2, "TOTAL", "MOINS", 2.00, 213.5)]
+    idx_oly = {"Pinnacle": {"winamax|1": _ref(J_TOTAUX), "olybet|2": _ref(J_TOTAUX)}}
+    (m,) = E.milieux(*_calcul(fr_oly, idx_oly), T)
+    assert (m["jouable"], m["en_value"]) == (False, False)
+    # Polymarket seul : suivi mais pas en_value
+    idx_poly = {"Polymarket": {"winamax|1": _ref(J_TOTAUX), "betclic|2": _ref(J_TOTAUX)}}
+    (m,) = E.milieux(*_calcul(TOTAUX, idx_poly), T)
+    assert m["modele"] == "pinnacle" and m["en_value"] is False
+    # Polymarket en autre_reference : suivi mais pas en_value
+    pin = {k: v for k, v in J_TOTAUX.items() if k[2] == 210.5}
+    idx_ar = {"Pinnacle": {"winamax|1": _ref(pin), "betclic|2": _ref(pin)},
+              "Polymarket": {"winamax|1": _ref_lignes(J_TOTAUX), "betclic|2": _ref_lignes(J_TOTAUX)}}
+    (m,) = E.calculer(TOTAUX, idx_ar, T)["milieux"]
+    assert (m["modele"], m["autre_reference"], m["en_value"]) == ("autre_reference", "Polymarket", False)
+    # Hockey TOTAL : plus estimé par Poisson
+    fr_h = [_l("Betclic", 1, "TOTAL", "PLUS", 1.90, 5.5, sport="hockey"),
+            _l("PMU", 2, "TOTAL", "MOINS", 1.55, 6.5, sport="hockey")]
+    idx_h = {"Pinnacle": {"betclic|1": _ref({_cle("TOTAL", 5.5, "PLUS"): 0.55, _cle("TOTAL", 5.5, "MOINS"): 0.45}),
+                          "pmu|2": _ref(AUTRE)}}
+    assert E.milieux(*_calcul(fr_h, idx_h), T) == []
+    # Football TOTAL_DOM : estimé par Poisson mais pas en_value (seul football TOTAL est validé)
+    fr_dom = [_l("Betclic", 1, "TOTAL_DOM", "PLUS", 1.90, 1.5, sport="football"),
+              _l("PMU", 2, "TOTAL_DOM", "MOINS", 1.50, 2.5, sport="football")]
+    idx_dom = {"Pinnacle": {"betclic|1": _ref({_cle("TOTAL_DOM", 1.5, "PLUS"): 0.55, _cle("TOTAL_DOM", 1.5, "MOINS"): 0.45}),
+                            "pmu|2": _ref(AUTRE)}}
+    (m,) = E.milieux(*_calcul(fr_dom, idx_dom), T)
+    assert m["modele"] == "poisson" and m["en_value"] is False
+
+
+def test_mise_milieu_kelly_et_plafonds():
+    """Mise ¼ Kelly plafonnée à 10 % de la bankroll et à 1,5 % de perte hors milieu."""
+    # Freeroll (hors >= 0) -> plafond 10 % BR = 100 €
+    assert E.mise_milieu({"esperance_100": 5.0, "milieu_100": 102.0, "hors_100": 1.0}, 1000) == 100
+    # Peu cher (hors = −4 €, EV = +2 %, milieu = +96 %) : ¼ Kelly = 13 % -> plafonné à 10 % = 100 €
+    assert E.mise_milieu({"esperance_100": 2.0, "milieu_100": 96.0, "hors_100": -4.0}, 1000) == 100
+    # Moyen (hors = −10 €, EV = +2 %, milieu = +90 %) : ¼ Kelly = 5,56 % = 56 € (risque hors 5,60 € <= 15 €)
+    assert E.mise_milieu({"esperance_100": 2.0, "milieu_100": 90.0, "hors_100": -10.0}, 1000) == 56
+    # Cher avec grosse EV (hors = −35 €, EV = +5 %, milieu = +50 %) : plafond risque hors 1,5 % / 0,35 = 4,29 % = 43 €
+    assert E.mise_milieu({"esperance_100": 5.0, "milieu_100": 50.0, "hors_100": -35.0}, 1000) == 43
+
+
+def test_alerte_un_seul_milieu_par_match_et_seuil_1_pct():
+    """alertes_milieux : seuil 1 % par défaut, un seul milieu (le meilleur) par match, bloqué si le match a déjà été alerté."""
+    from cotes.alertes import promos
+    fr = [*TOTAUX, _l("Unibet", 3, "TOTAL", "MOINS", 2.05, 212.5)]
+    j = {**J_TOTAUX, _cle("TOTAL", 212.5, "MOINS"): 0.50, _cle("TOTAL", 212.5, "PLUS"): 0.50}
+    idx = _index(J_TOTAUX, J_TOTAUX)
+    idx["Pinnacle"]["unibet|3"] = _ref(j)
+    calcul = E.calculer(fr, idx, T)
+    assert len(calcul["milieux"]) >= 2
+    doc = E.publier(calcul, E.suivre({}, calcul["milieux"], T), T)
+    a = promos.alertes_milieux(doc, {}, T + timedelta(minutes=2))
+    assert len(a) == 1 and a[0]["jambes"][1]["ligne"] == 213.5                  # le meilleur du match
+    # Match déjà alerté sur une autre paire de lignes : aucune 2e alerte sur le même match
+    assert promos.alertes_milieux(doc, {f'milieu:Pinnacle|88|TOTAL|MATCH|210.5|212.5|{ISO}': ISO},
+                                  T + timedelta(minutes=2)) == []
+
+
+def test_milieux_dynamiques_garanti_et_ev_positif(tmp_path):
+    """Couverture en milieu sur un pari HANDICAP/TOTAL déjà pris : freeroll garanti (hors >= 0), couverture +EV,
+    rejet même bookmaker / OlyBet / couverture trop margée, et alerte Pushover dédiée."""
+    from cotes.alertes import promos
+    from cotes.alertes.pushover import message_pushover
+    # 1. Freeroll garanti : pari initial Winamax Plus 210,5 @ 2,05, Betclic propose Moins 213,5 @ 2,05
+    fr = [_l("Betclic", 2, "TOTAL", "MOINS", 2.05, 213.5),
+          _l("Winamax", 1, "TOTAL", "MOINS", 2.15, 213.5),                       # même bookmaker -> ignoré
+          _l("OlyBet", 4, "TOTAL", "MOINS", 2.20, 213.5)]                        # OlyBet -> ignoré
+    idx = {"Pinnacle": {"betclic|2": _ref(J_TOTAUX), "winamax|1": _ref(J_TOTAUX), "olybet|4": _ref(J_TOTAUX)}}
+    pari_init = {"id": "p1", "bookmaker": "Winamax", "match_id": "winamax|1", "sport": "basket",
+                 "domicile": "Lakers", "exterieur": "Celtics", "debut": DEBUT, "marche": "TOTAL",
+                 "periode": "MATCH", "ligne": 210.5, "issue": "PLUS", "cote": 2.05, "statut": "en_cours",
+                 "mise_kelly": 25.0}
+    calcul = E.calculer(fr, idx, T, paris_ouverts=[pari_init])
+    (d,) = calcul["milieux_dynamiques"]
+    assert d["garanti"] is True and d["couverture"]["bookmaker"] == "Betclic"
+    assert (d["de"], d["a"]) == (211, 213) and d["hors_100"] == pytest.approx(2.5, abs=0.05)
+    assert d["milieu_100"] == pytest.approx(105.0, abs=0.1) and d["ratio_couverture"] == pytest.approx(1.0)
+    # Alerte Pushover + message
+    doc = E.publier(calcul, [], T)
+    (tmp_path / "euria.json").write_text(json.dumps(doc))
+    a = promos.alertes(tmp_path, {}, {"milieux"}, T + timedelta(minutes=2))
+    assert [x["type"] for x in a] == ["milieu_dynamique"]
+    msg = message_pushover(a[0], env={"PUSHOVER_BANKROLL": "1000"}, maintenant=T + timedelta(minutes=2))
+    assert msg["title"].startswith("Milieu garanti +2,5 % · Lakers – Celtics")
+    assert "Pari pris : Winamax" in msg["message"] and "Couverture : Betclic" in msg["message"] and "garanti." in msg["message"]
+    assert promos.alertes(tmp_path, {a[0]["id"]: ISO}, {"milieux"}, T + timedelta(minutes=2)) == []
+    # 2. Couverture non garantie mais peu chère +EV (hors = −2,5 €, EV > 1 %, marge couverture >= −3 %)
+    fr_ev = [_l("Betclic", 2, "TOTAL", "MOINS", 1.88, 213.5)]                     # juste 1/0,53 = 1,887 -> ecart = −0,36 %
+    pari_ev = {**pari_init, "id": "p2", "cote": 2.02, "match_id": "inconnu|99"}   # teste aussi le repli par noms d'équipes
+    idx_ev = {"Pinnacle": {"betclic|2": _ref(J_TOTAUX)}}
+    (d2,) = E.calculer(fr_ev, idx_ev, T, paris_ouverts=[pari_ev])["milieux_dynamiques"]
+    assert d2["garanti"] is False and d2["hors_100"] > E.HORS_MIN_DYNAMIQUE and d2["esperance_100"] >= E.ESPERANCE_MIN_DYNAMIQUE
+    msg2 = message_pushover({**d2, "type": "milieu_dynamique"}, env={"PUSHOVER_BANKROLL": "1000"}, maintenant=T)
+    assert msg2["title"].startswith("Couverture milieu +")
+    # 3. Couverture trop margée (ecart < −3 %) et non garantie -> ignorée
+    fr_marge = [_l("Betclic", 2, "TOTAL", "MOINS", 1.75, 213.5)]                  # ecart = −7,25 %
+    assert E.calculer(fr_marge, idx_ev, T, paris_ouverts=[pari_ev])["milieux_dynamiques"] == []
+
+
+def test_bilan_et_stats_relus_avec_filtres_phase_a():
+    """publie() et stats() relisent les archives avec les règles Phase A et un seul milieu par match : un ancien
+    milieu normal biaisé ou une cote < 1,35 sort du bilan et passe hors value dans les Stats."""
+    bon1 = {"cle": "Pinnacle|88|TOTAL|MATCH|210.5|213.5", "id": "a1", "premier": ISO, "debut": DEBUT,
+            "sport": "basket", "marche": "TOTAL", "periode": "MATCH", "de": 211, "a": 213, "reference": "Pinnacle",
+            "bookmakers": ["Betclic", "Winamax"], "cotes": [1.95, 2.0], "esperance_initiale": 6.0,
+            "p_milieu_initiale": 0.08, "hors_100": -1.27, "milieu_100": 97.47, "resultat_100": 97.47,
+            "tombe": True, "estime": False, "en_value": True}
+    bon2_meme_match = {**bon1, "cle": "Pinnacle|88|TOTAL|MATCH|210.5|212.5", "id": "a2", "esperance_initiale": 2.0}
+    vieux_normal = {**bon1, "cle": "Pinnacle|99|HANDICAP|MATCH|-5.5|-2.5", "id": "n1", "estime": True, "en_value": True}
+    cote_basse = {**bon1, "cle": "Pinnacle|77|TOTAL|MATCH|200.5|210.5", "id": "c1", "cotes": [1.15, 2.0], "hors_100": -25.0}
+    d = E.publie({}, None, None, T + timedelta(hours=6), archive=[bon1, bon2_meme_match, vieux_normal, cote_basse])
+    assert d["bilan_regle"]["tout"]["n"] == 1 and d["regles"][0]["id"] == "a1"
+    s = E.stats([bon1, vieux_normal, cote_basse])
+    par_id = {dict(zip(s["colonnes"], l))["esperance"] if False else i: dict(zip(s["colonnes"], l))["en_value"]
+              for i, l in enumerate(s["lignes"])}
+    assert sum(par_id.values()) == 1
+
+

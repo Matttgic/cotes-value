@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from cotes import euria as E
 from cotes.alertes.webhook import JOURS, _fr
 from cotes.surebets import repartir
 from cotes.temps import instant_utc
@@ -25,7 +26,7 @@ SPECIALES = {"surebets": "Surebets (gain garanti sur le papier)", "boosts": "Cot
              "milieux": "Milieux en value (page Euria)"}
 DETAILS = {"surebets": "Rendement ≥ 1 % · mises réparties sur 10 % de la bankroll Pushover · et boosts couverts",
            "boosts": "Value ≥ 3 % contre la cote juste · mise maximale du boost · et boosts couverts",
-           "milieux": "Espérance ≥ 2 % de la mise · mises réparties sur 10 % de la bankroll Pushover"}
+           "milieux": "Espérance ≥ 1 % · ¼ Kelly plafonné à 10 % BR (risque hors ≤ 1,5 %) · 1/match · et couvertures en milieu"}
 FRAICHEUR = timedelta(minutes=12)
 PARIS = ZoneInfo("Europe/Paris")
 TTL_MAX_S = 86400
@@ -106,27 +107,45 @@ def alertes_couverts(doc: dict, envoyes: dict, maintenant: datetime, seuil: floa
 
 
 def alertes_milieux(doc: dict, envoyes: dict, maintenant: datetime, seuil: float | None = None) -> list[dict]:
-    """Milieux du dernier relevé (cotes/euria.py) dont l'espérance atteint ``MILIEU_SEUIL_ALERTE`` (2 % de la mise),
-    une fois par épisode."""
-    minimum = _seuil(os.environ.get("MILIEU_SEUIL_ALERTE"), 0.02) if seuil is None else seuil
+    """Milieux du dernier relevé (cotes/euria.py) dont l'espérance atteint ``MILIEU_SEUIL_ALERTE`` (1 % par défaut),
+    un seul par match (le meilleur) et une fois par épisode."""
+    minimum = _seuil(os.environ.get("MILIEU_SEUIL_ALERTE"), E.SEUIL_ALERTE_MILIEU) if seuil is None else seuil
     if not _frais(doc, maintenant):
         return []
     premiers = {e.get("cle"): str(e.get("premier") or "") for e in doc.get("episodes_milieux") or [] if isinstance(e, dict)}
+    matchs_envoyes = {f"{p[0]}|{p[1]}" for k in envoyes if k.startswith("milieu:")
+                      for p in [k[7:].split("|")] if len(p) >= 2}
+    candidats = [m for m in doc.get("milieux") or []
+                 if isinstance(m, dict) and (m.get("esperance_100") or 0) >= 100 * minimum
+                 and _a_venir(m, maintenant) and len(m.get("jambes") or []) == 2]
     out = []
-    for m in doc.get("milieux") or []:
-        if not isinstance(m, dict) or (m.get("esperance_100") or 0) < 100 * minimum or not _a_venir(m, maintenant) \
-                or len(m.get("jambes") or []) != 2:
-            continue
+    for m in E.un_par_match(candidats):
         ident = f'milieu:{m.get("cle")}|{premiers.get(m.get("cle"), "")}'
-        if ident not in envoyes:
+        if ident not in envoyes and E.cle_match_milieu(m) not in matchs_envoyes:
             out.append({**m, "type": "milieu", "id": ident})
+    return out
+
+
+def alertes_milieux_dynamiques(doc: dict, envoyes: dict, maintenant: datetime) -> list[dict]:
+    """Couvertures en milieu (« steam middles ») détectées sur des paris ouverts, une fois par couple (pari, couverture)."""
+    if not _frais(doc, maintenant):
+        return []
+    out = []
+    for m in doc.get("milieux_dynamiques") or []:
+        if not isinstance(m, dict) or not _a_venir(m, maintenant) or not m.get("couverture"):
+            continue
+        ident = f'milieu_dyn:{m.get("cle")}'
+        if ident not in envoyes:
+            out.append({**m, "type": "milieu_dynamique", "id": ident})
     return out
 
 
 def alertes(donnees: Path, envoyes: dict, choisies: set[str], maintenant: datetime) -> list[dict]:
     out = []
     if "milieux" in choisies:
-        out += alertes_milieux(_lire(donnees / "euria.json"), envoyes, maintenant)
+        doc_euria = _lire(donnees / "euria.json")
+        out += alertes_milieux(doc_euria, envoyes, maintenant)
+        out += alertes_milieux_dynamiques(doc_euria, envoyes, maintenant)
     if "surebets" in choisies:
         out += alertes_surebets(_lire(donnees / "surebets.json"), envoyes, maintenant)
     if "surebets" in choisies or "boosts" in choisies:
@@ -199,13 +218,18 @@ def message_couvert(c: dict) -> dict:
     return champs
 
 
+def _zone_milieu(m: dict) -> str:
+    de, a = m.get("de"), m.get("a")
+    plage = f'{de}' if de == a else f'{de} à {a}'
+    return (f'écart {plage}' if m.get("ecart") else plage) + (f' {m["unite"]}' if m.get("unite") else "")
+
+
 def message_milieu(m: dict, bankroll: float) -> dict:
-    """Titre, corps et lien Pushover d'un milieu : les deux mises, le résultat dans et hors du milieu, l'espérance."""
-    total = max(10.0, round(bankroll / 10))
+    """Titre, corps et lien Pushover d'un milieu : mises ¼ Kelly plafonnées, résultat dans/hors milieu, espérance."""
+    total = E.mise_milieu(m, bankroll) or max(10.0, round(bankroll / 10))
     k = total / 100
     (a, b), (m1, m2) = m["jambes"], m["mises_100"]
-    zone = (f'écart {m.get("de")} à {m.get("a")}' if m.get("ecart") else f'{m.get("de")} à {m.get("a")}') \
-        + (f' {m["unite"]}' if m.get("unite") else "")
+    zone = _zone_milieu(m)
     lignes = [f'{_heure(m.get("debut"))}',
               f'{a.get("bookmaker")} : {a.get("pari")} {_fr(a.get("cote"), 2)} → {_fr(m1 * k, 0)} €',
               f'{b.get("bookmaker")} : {b.get("pari")} {_fr(b.get("cote"), 2)} → {_fr(m2 * k, 0)} €',
@@ -213,11 +237,45 @@ def message_milieu(m: dict, bankroll: float) -> dict:
               f'sinon {"+" if m["hors_100"] >= 0 else ""}{_fr(m["hors_100"] * k, 2)} €.',
               f'Chance du milieu {_fr(100 * m["p_milieu"], 1)} % ({m.get("reference")}'
               f'{", estimée" if m.get("estime") else ""}) · espérance '
-              f'+{_fr(m["esperance_100"] * k, 2)} € pour {_fr(total, 0)} €.']
+              f'+{_fr(m["esperance_100"] * k, 2)} € pour {_fr(total, 0)} € (¼ Kelly).']
     champs = {"title": f'Milieu +{_fr(m["esperance_100"], 1)} % · {m.get("match")}'[:250],
               "message": "\n".join(lignes)[:1000]}
     premiere = next((j for j in m["jambes"] if j.get("lien") and not j.get("lien_repli")), a)
     _lien(champs, premiere.get("lien"), premiere.get("bookmaker") or "le bookmaker")
+    return champs
+
+
+def message_milieu_dynamique(m: dict, bankroll: float) -> dict:
+    """Titre, corps et lien Pushover d'une couverture en milieu sur un pari déjà pris."""
+    init, couv = m["pari_initial"], m["couverture"]
+    ratio = float(m.get("ratio_couverture") or 1.0)
+    mise_init = init.get("mise_initiale")
+    if isinstance(mise_init, (int, float)) and not isinstance(mise_init, bool) and mise_init > 0:
+        m1 = mise_init * bankroll / 1000.0
+        m2 = m1 * ratio
+        total = m1 + m2
+        k = total / 100.0
+        texte_init = f'Pari pris : {init.get("bookmaker")} · {init.get("pari")} {_fr(init.get("cote"), 2)} ({_fr(m1, 0)} €)'
+        texte_couv = f'Couverture : {couv.get("bookmaker")} · {couv.get("pari")} {_fr(couv.get("cote"), 2)} → {_fr(m2, 0)} €'
+    else:
+        total = 100.0
+        k = 1.0
+        texte_init = f'Pari pris : {init.get("bookmaker")} · {init.get("pari")} {_fr(init.get("cote"), 2)}'
+        texte_couv = (f'Couverture : {couv.get("bookmaker")} · {couv.get("pari")} {_fr(couv.get("cote"), 2)} '
+                      f'→ ×{_fr(ratio, 2)} ta mise initiale')
+    zone = _zone_milieu(m)
+    hors_eur = m["hors_100"] * k
+    mil_eur = m["milieu_100"] * k
+    lignes = [f'{_heure(m.get("debut"))}', texte_init, texte_couv,
+              f'Milieu ({zone}) : +{_fr(mil_eur, 2)} € ; sinon {"+" if hors_eur >= 0 else ""}{_fr(hors_eur, 2)} €'
+              + (" garanti." if m.get("garanti") else ".")]
+    if m.get("p_milieu") is not None and m.get("esperance_100") is not None:
+        lignes.append(f'Chance du milieu {_fr(100 * m["p_milieu"], 1)} % ({m.get("reference")}) · '
+                      f'espérance +{_fr(m["esperance_100"], 1)} %.')
+    prefixe = (f'Milieu garanti +{_fr(m["hors_100"], 1)} %' if m.get("garanti")
+               else f'Couverture milieu +{_fr(m["esperance_100"], 1)} %')
+    champs = {"title": f'{prefixe} · {m.get("match")}'[:250], "message": "\n".join(lignes)[:1000]}
+    _lien(champs, couv.get("lien"), couv.get("bookmaker") or "le bookmaker")
     return champs
 
 
