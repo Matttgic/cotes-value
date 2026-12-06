@@ -1,6 +1,6 @@
 {
  "dernier_cycle": {
-  "debut": "2026-12-06T16:44:11+00:00",
+  "debut": "2026-12-06T16:52:28+00:00",
   "mode": "complet",
   "etapes": {
    "betfair": {
@@ -40,35 +40,39 @@
     "cycle_rapide": true
    },
    "matchbook": {
-    "secondes": 2.5,
+    "secondes": 2.6,
     "ok": true
    },
    "betclic_direct": {
-    "secondes": 3.8,
+    "secondes": 4.4,
     "ok": true
    },
    "polymarket": {
-    "secondes": 13.8,
+    "secondes": 13.0,
     "ok": true
    },
    "pinnacle": {
-    "secondes": 26.5,
-    "ok": true
+    "secondes": 24.2,
+    "ok": true,
+    "degrade": true,
+    "erreurs": [
+     "sport 19 matchups : HTTP 403"
+    ]
    },
    "winamax_direct": {
-    "secondes": 41.5,
+    "secondes": 41.3,
     "ok": true
    },
    "netbet": {
-    "secondes": 44.8,
+    "secondes": 44.2,
     "ok": true
    },
    "pmu_direct": {
-    "secondes": 44.9,
+    "secondes": 44.8,
     "ok": true
    },
    "unibet_direct": {
-    "secondes": 71.2,
+    "secondes": 70.5,
     "ok": true,
     "degrade": true,
     "erreurs": [
@@ -86,7 +90,7 @@
     "ok": true
    },
    "comparaison": {
-    "secondes": 2.3,
+    "secondes": 2.4,
     "ok": true
    },
    "origine": {
@@ -99,14 +103,14 @@
    }
   },
   "phases": {
-   "demarrage": 0.2,
+   "demarrage": 0.3,
    "hors_cycle_precedent": 0.0,
-   "collecte": 75.5,
-   "analyse": 10.4,
+   "collecte": 74.8,
+   "analyse": 10.7,
    "prise": 1.5,
    "reglement": 0.0,
    "sauvegarde": 0.7,
-   "alertes": 5.9
+   "alertes": 5.6
   },
   "cycle_rapide": true,
   "betfair": {
@@ -134,28 +138,28 @@
    "requetes": 2,
    "erreurs": [],
    "matchs": 171,
-   "lignes": 6482
+   "lignes": 6443
   },
   "matchbook_fraicheur": {
-   "lignes": 6482,
-   "source_connue": 6482,
+   "lignes": 6443,
+   "source_connue": 6443,
    "source_inconnue": 0,
    "source_invalide": 0,
    "mouvement_min_s": 0,
-   "mouvement_max_s": 85264,
-   "reception": "2026-12-06T16:44:11+00:00"
+   "mouvement_max_s": 85761,
+   "reception": "2026-12-06T16:52:28+00:00"
   },
   "pinnacle_fraicheur": {
    "seuil_min": 10,
    "seuil_loin_min": 16,
    "proche_h": 2,
-   "age_max_s": 859,
-   "age_min_s": 77,
-   "lignes": 84417,
-   "lignes_perimees": 2732,
+   "age_max_s": 787,
+   "age_min_s": 32,
+   "lignes": 85493,
+   "lignes_perimees": 952,
    "rechauffeur": "ok",
    "rechauffeur_cause": null,
-   "rechauffeur_duree_s": 8.0,
+   "rechauffeur_duree_s": 7.7,
    "rechauffeur_detail": {
     "statuts": {
      "matchups_200": 22,
@@ -165,17 +169,20 @@
     "extrait": null
    },
    "choix_prix": {
-    "head_200": 58,
-    "choisi_autre": 3,
-    "head_403": 5,
-    "complement": 5,
-    "complement_marches": 5668,
-    "choisi_fixe": 4,
-    "ortho_refusee": 2
+    "head_200": 54,
+    "choisi_autre": 4,
+    "head_403": 3,
+    "complement": 3,
+    "complement_marches": 2216,
+    "reprise_403": 1,
+    "matchups_sans_speciaux": 1,
+    "ortho_refusee": 2,
+    "choisi_fixe": 1,
+    "sport_vide": 2
    }
   },
   "polymarket_flux": {
-   "jetons": 384,
+   "jetons": 373,
    "utilises": 323
   },
   "reprise": {
@@ -211,10 +218,10 @@
   },
   "unibet_rotation": {
    "secondaires": 63,
-   "depart": 55,
+   "depart": 53,
    "lances": 31,
    "props": 7,
-   "requetes": 80
+   "requetes": 75
   },
   "betclic_onglets": {},
   "netbet_controle": {
@@ -225,69 +232,78 @@
     {
      "match": "Atlético Penarol URU – Liverpool Montevideo",
      "source": "Pinnacle",
-     "cote_netbet": 1.75,
+     "cote_netbet": 1.7,
      "cote_reference": 2.02,
-     "ecart_relatif": 0.1337,
-     "aberrant": false
+     "ecart_relatif": 0.1584,
+     "aberrant": true
     },
     {
-     "match": "Beitar Jerusalem – Hapoel Be'er Sheva",
+     "match": "Rodez – Reims",
      "source": "Pinnacle",
-     "cote_netbet": 2.25,
-     "cote_reference": 2.43,
-     "ecart_relatif": 0.0741,
+     "cote_netbet": 2.7,
+     "cote_reference": 2.85,
+     "ecart_relatif": 0.0526,
      "aberrant": false
     },
     {
-     "match": "Beitar Jerusalem – Hapoel Be'er Sheva",
+     "match": "Rodez – Reims",
      "source": "PMU",
-     "cote_netbet": 2.25,
+     "cote_netbet": 2.7,
+     "cote_reference": 2.7,
+     "ecart_relatif": 0.0,
+     "aberrant": false
+    },
+    {
+     "match": "Virtus Entella – Empoli",
+     "source": "Pinnacle",
+     "cote_netbet": 1.92,
+     "cote_reference": 2.12,
+     "ecart_relatif": 0.0943,
+     "aberrant": false
+    },
+    {
+     "match": "Virtus Entella – Empoli",
+     "source": "PMU",
+     "cote_netbet": 1.92,
+     "cote_reference": 1.87,
+     "ecart_relatif": 0.0267,
+     "aberrant": false
+    },
+    {
+     "match": "Benfica B – Lusitania de Lourosa FC",
+     "source": "Pinnacle",
+     "cote_netbet": 2.2,
      "cote_reference": 2.4,
-     "ecart_relatif": 0.0625,
+     "ecart_relatif": 0.0833,
      "aberrant": false
     },
     {
-     "match": "Maccabi Netanya – Maccabi Petah Tikva",
-     "source": "Pinnacle",
-     "cote_netbet": 1.55,
-     "cote_reference": 1.662,
-     "ecart_relatif": 0.0676,
-     "aberrant": false
-    },
-    {
-     "match": "Maccabi Netanya – Maccabi Petah Tikva",
+     "match": "Benfica B – Lusitania de Lourosa FC",
      "source": "PMU",
-     "cote_netbet": 1.55,
-     "cote_reference": 1.6,
-     "ecart_relatif": 0.0312,
+     "cote_netbet": 2.2,
+     "cote_reference": 2.23,
+     "ecart_relatif": 0.0135,
      "aberrant": false
     },
     {
-     "match": "Bnei Sakhnin – Hapoel Tel Aviv",
-     "source": "Pinnacle",
-     "cote_netbet": 6.0,
-     "cote_reference": 6.54,
-     "ecart_relatif": 0.0826,
-     "aberrant": false
-    },
-    {
-     "match": "Horsens – FC Copenhague",
-     "source": "Pinnacle",
-     "cote_netbet": 5.4,
-     "cote_reference": 6.32,
-     "ecart_relatif": 0.1456,
-     "aberrant": false
-    },
-    {
-     "match": "Horsens – FC Copenhague",
+     "match": "Torreense – Sporting CP II",
      "source": "PMU",
-     "cote_netbet": 5.4,
-     "cote_reference": 5.3,
-     "ecart_relatif": 0.0189,
+     "cote_netbet": 2.22,
+     "cote_reference": 2.25,
+     "ecart_relatif": 0.0133,
      "aberrant": false
     }
    ],
-   "aberrants": []
+   "aberrants": [
+    {
+     "match": "Atlético Penarol URU – Liverpool Montevideo",
+     "source": "Pinnacle",
+     "cote_netbet": 1.7,
+     "cote_reference": 2.02,
+     "ecart_relatif": 0.1584,
+     "aberrant": true
+    }
+   ]
   },
   "fanduel": {
    "mode": "off",
@@ -297,7 +313,7 @@
   },
   "props_fanduel": {
    "fanduel": 0,
-   "pinnacle": 1206,
+   "pinnacle": 1232,
    "rapproches": 0,
    "non_rapproches": 0,
    "ecart_proba_moyen": null,
@@ -314,7 +330,7 @@
   },
   "props_draftkings": {
    "draftkings": 0,
-   "pinnacle": 1206,
+   "pinnacle": 1232,
    "rapproches": 0,
    "non_rapproches": 0,
    "ecart_proba_moyen": null,
@@ -333,14 +349,14 @@
    "reference_seule": true
   },
   "fraicheur_prematch": {
-   "pinnacle_premiere_lecture": "2026-12-06T16:44:22+00:00",
-   "pinnacle_derniere_lecture": "2026-12-06T16:44:34+00:00",
+   "pinnacle_premiere_lecture": "2026-12-06T16:52:39+00:00",
+   "pinnacle_derniere_lecture": "2026-12-06T16:52:50+00:00",
    "books_premiere_lecture": "2026-12-06T15:41:22+00:00",
-   "books_derniere_lecture": "2026-12-06T16:44:12+00:00",
-   "ecart_enveloppe_secondes": 3792.0
+   "books_derniere_lecture": "2026-12-06T16:52:29+00:00",
+   "ecart_enveloppe_secondes": 4288.0
   },
   "historique_cotes": {
-   "lignes": 481
+   "lignes": 877
   },
   "marches_inconnus": {
    "winamax": 11,
@@ -362,40 +378,40 @@
    "conforme": 533,
    "a_verifier": 7,
    "non_conforme": 8,
-   "mesures": 26792,
+   "mesures": 27483,
    "matchs_suspects": 0
   },
   "mouvement": {
    "actif": true,
-   "ancres": 16198,
-   "mesures": 13715,
-   "annotees": 3,
+   "ancres": 17290,
+   "mesures": 14702,
+   "annotees": 7,
    "figees": 0
   },
   "surebets": {
    "surebets": 0,
    "suspects": 0,
    "verifies": 0,
-   "familles": 10397
+   "familles": 10393
   },
   "origine": {},
   "reglement": false,
   "resultats": {
    "saute": true,
-   "dernier_reglement": "2026-12-06T15:49:04+00:00"
+   "dernier_reglement": "2026-12-06T16:45:46+00:00"
   },
   "controle_publie": false,
-  "fin": "2026-12-06T16:45:39+00:00",
+  "fin": "2026-12-06T16:53:56+00:00",
   "cotes": {
-   "francaises": 83608,
-   "pinnacle": 84417,
-   "polymarket": 15175,
+   "francaises": 83541,
+   "pinnacle": 85493,
+   "polymarket": 15204,
    "smarkets": 0,
-   "matchbook": 6482,
+   "matchbook": 6443,
    "betfair": 0
   },
   "matchs_francais": 753,
-  "opportunites": 13,
+  "opportunites": 12,
   "opportunites_suspectes": 0,
   "nouveaux_paris": 0,
   "surveillance": {
@@ -407,30 +423,6 @@
   }
  },
  "historique": [
-  {
-   "debut": "2026-12-06T10:15:48+00:00",
-   "mode": "complet",
-   "opportunites": 6,
-   "nouveaux_paris": 0
-  },
-  {
-   "debut": "2026-12-06T10:18:40+00:00",
-   "mode": "complet",
-   "opportunites": 5,
-   "nouveaux_paris": 0
-  },
-  {
-   "debut": "2026-12-06T10:20:40+00:00",
-   "mode": "complet",
-   "opportunites": 3,
-   "nouveaux_paris": 0
-  },
-  {
-   "debut": "2026-12-06T10:22:14+00:00",
-   "mode": "complet",
-   "opportunites": 3,
-   "nouveaux_paris": 0
-  },
   {
    "debut": "2026-12-06T10:24:10+00:00",
    "mode": "complet",
@@ -1611,6 +1603,30 @@
    "debut": "2026-12-06T16:44:11+00:00",
    "mode": "complet",
    "opportunites": 13,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-06T16:47:33+00:00",
+   "mode": "complet",
+   "opportunites": 11,
+   "nouveaux_paris": 2
+  },
+  {
+   "debut": "2026-12-06T16:49:41+00:00",
+   "mode": "complet",
+   "opportunites": 8,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-06T16:51:17+00:00",
+   "mode": "complet",
+   "opportunites": 8,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-06T16:52:28+00:00",
+   "mode": "complet",
+   "opportunites": 12,
    "nouveaux_paris": 0
   }
  ],
