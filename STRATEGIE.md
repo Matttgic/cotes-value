@@ -83,6 +83,9 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
   le 04/12 (`cv_pushover_choix`).
 - Une alerte ne part que dans les 15 minutes qui suivent la décision, si la cote française est encore récente ; une
   2ᵉ alerte signale quand le pari n'est plus jouable (« plus jouable », « cote baissée »).
+- **Unibet revérifié juste avant l'envoi** (06/12, `cotes/alertes/verif_unibet.py`) : la page du match est relue ;
+  match retiré ou commencé (410), cote retirée ou sous la cote minimale : l'alerte est retenue et relue au cycle
+  suivant. Sinon elle part avec la cote relue. Lecture impossible : l'alerte part telle quelle.
 
 ## 6. Résultats et comment les lire
 
@@ -124,5 +127,6 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
 | 04/12/2026 | Relecture de Gemini : Consensus que seul Polymarket repère observé ; sources comptées dans la règle de prise (écart ≥ 3 %), observées comprises, au bilan comme en direct ; match reconnu aussi par l'identifiant du bookmaker ; reste sous 4 € au plafond par match non joué. Bilan : 433 paris, +585 €. |
 | 04/12/2026 | PR de Gemini (#192) : Genybet lu par le relais de Paris, seulement observé ; alertes surebets coupées (seule « Base · paris uniques » reste alertée). |
 | 05/12/2026 | Revue des PR de Gemini (#189 à #192 : sans effet sur le bilan) et de la stagnation : aucune règle changée ; juger sur la CLV des paris joués depuis le 03/12, il faut environ 100 paris mesurés, soit 4 à 5 semaines. |
+| 06/12/2026 | Alertes Unibet revérifiées sur la page du match juste avant l'envoi Pushover : match retiré ou commencé, cote retirée ou sous la cote minimale, l'alerte est retenue (constat : pages « expirées », cote Unibet souvent changée en 2 à 15 min). Règle de prise et de jeu inchangées. |
 
 Détail : [docs/analyses-filtres/](docs/analyses-filtres/).

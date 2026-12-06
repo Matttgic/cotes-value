@@ -236,6 +236,14 @@ quand le téléphone l'associe à son site.
 - **Origine de la value** (`cotes/origine.py`) : à la prise, l'historique des cotes du jour dit si le bookmaker
   venait de monter sa cote (`hausse`), de la baisser, si elle est apparue dans l'heure, ou si seule la référence a
   bougé (`stable`). Champ `origine` du pari, ligne « Origine : … » dans l'alerte. Informatif : aucune règle n'en dépend.
+- **Revérification Unibet** (`cotes/alertes/verif_unibet.py`, 06/12/2026) : juste avant l'envoi Pushover, la page du
+  match (le lien de l'alerte) est relue avec curl_cffi. Son état serveur (« serverApp-state » › `EventsDetail`) porte
+  tous les marchés ; ils passent par la traduction de la collecte (`unibet.marche_depuis`, `pulsescore.traduire`),
+  vérifiée identique sur 189 cotes d'un match. Match absent (HTTP 404/410, liste vide : retiré ou commencé), sélection
+  absente ou suspendue, ou cote sous la cote minimale : l'alerte est retenue, non notée comme envoyée, relue au cycle
+  suivant. Sinon elle part avec la cote relue (écart et mise recalculés). Lecture impossible, lien de repli ou pari
+  introuvable : elle part telle quelle. Six pages au plus par cycle. Les retenues sont dans
+  `notifications_diagnostic.json` › `pushover.retenues_unibet` (motif, cote relue).
 - **Statut vivant** (`cotes/alertes/statut.py`) : la cote relue des alertes des 3 dernières heures. Sous la cote
   alertée : « Cote baissée » ; sous la cote minimale : « Plus jouable ». Pushover : une relance discrète
   (priorité −1) par statut. Web push : `statuts` dans `notifications.json`, et `web/sw.js` remplace la notification
