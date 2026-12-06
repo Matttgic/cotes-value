@@ -4,7 +4,7 @@ Chaque cycle relit la cote des paris déjà alertés (``prix_revu`` de ``simulat
 depuis moins de ``FENETRE_H`` heures, dont le match n'a pas commencé, passe :
 
 - « cote baissée » : la cote relue est sous la cote alertée, mais encore au-dessus de la cote minimale ;
-- « plus jouable » : la cote relue est sous la cote minimale (écart < 2 %).
+- « plus jouable » : la cote relue est sous la cote minimale (l'écart de jeu ne tient plus : ``simulation.cote_min_jeu``).
 
 Pushover ne sait pas remplacer un message : une relance discrète (priorité −1) part une seule fois par statut.
 Le web push reçoit les statuts dans ``notifications.json`` (``statuts``) et remplace la notification (même ``tag``).
@@ -27,13 +27,13 @@ def _fr(x: float) -> str:
 
 def statut(p: dict) -> tuple[str, float] | None:
     """(statut, cote relue) d'un pari alerté, ou None s'il reste jouable ou n'a pas été relu."""
-    from cotes.notifications import COTE_MIN_MARGE, COTE_MIN_PLANCHER
-    prix, cote, juste = p.get("prix_revu"), p.get("cote"), p.get("cote_juste")
+    from cotes.simulation import cote_min_jeu
+    prix, cote = p.get("prix_revu"), p.get("cote")
     if not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (prix, cote)):
         return None
     if prix >= cote - 1e-9:
         return None
-    cote_min = max(COTE_MIN_PLANCHER, juste * COTE_MIN_MARGE) if isinstance(juste, (int, float)) else None
+    cote_min = cote_min_jeu(p.get("cote_juste"), p.get("bookmaker"))
     if cote_min is not None and prix < cote_min - 1e-9:
         return PLUS_JOUABLE, prix
     return COTE_BAISSEE, prix

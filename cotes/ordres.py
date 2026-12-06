@@ -1,7 +1,7 @@
 """Ordres de pari : ce que vous (ou une IA avec ordinateur) devez jouer, avec ses garde-fous.
 
 Le fichier ``ordres.json`` reprend les alertes du moment avec ce qu'il faut pour parier sans se tromper :
-le match exact, le marché, l'issue, la cote minimale acceptable (jamais sous la cote juste × 1,02), la mise, l'heure limite et le lien vers
+le match exact, le marché, l'issue, la cote minimale acceptable (jamais sous l'écart de jeu, ``cote_min_jeu``), la mise, l'heure limite et le lien vers
 le bookmaker quand il est connu. Ce module ne place aucun pari et ne contient aucun identifiant de compte.
 """
 from __future__ import annotations
@@ -11,7 +11,8 @@ from datetime import datetime, timedelta, timezone
 
 from .laboratoire import heure
 from .liens import lien_info
-from .notifications import COTE_MIN_MARGE, COTE_MIN_PLANCHER, empreinte_prix
+from .notifications import empreinte_prix
+from .simulation import cote_min_jeu
 
 MISE_EUR = 10.0               # mise de la simulation ; à régler ici avant tout pari réel
 TOLERANCE_COTE = 0.03         # on accepte une cote jusqu'à 3 % plus basse que celle relevée
@@ -42,11 +43,11 @@ def _nombre(x) -> float | None:
 
 def cote_minimale(cote: float, a: dict, o: dict) -> float:
     """Cote la plus basse acceptable : la tolérance de 3 % sous la cote relevée, jamais sous le plancher de valeur
-    (cote juste × 1,02, au moins 1,30 ; celui de l'alerte s'il est donné), arrondi au centime supérieur."""
+    (``simulation.cote_min_jeu`` ; celui de l'alerte s'il est donné), arrondi au centime supérieur."""
     plancher = _nombre(a.get("cote_min"))
     juste = _nombre(o.get("cote_juste"))
     if plancher is None and juste:
-        plancher = max(COTE_MIN_PLANCHER, juste * COTE_MIN_MARGE)
+        plancher = cote_min_jeu(juste, o.get("bookmaker") or a.get("bookmaker"))
     tolerance = round(cote * (1 - TOLERANCE_COTE), 2)
     if plancher is None:
         return tolerance

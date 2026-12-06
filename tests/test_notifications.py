@@ -100,7 +100,7 @@ def test_alerte_porte_edge_cotes_ligue_et_cote_min():
     p = prise_pin2()
     a = flux([dict(p)], [p], {PIN2: {id(p)}}, NOW)["alertes"][0]
     assert (a["ecart"], a["cote_juste"], a["cote_pinnacle"], a["ligue"]) == (.0516, 1.835, 1.80, "Euroligue")
-    assert a["cote_min"] == round(1.835 * 1.02, 3) and a["marche"] == "HANDICAP" and a["selection"] == "Galatasaray SK -7,5"
+    assert a["cote_min"] == round(1.835 * 1.04, 3) and a["marche"] == "HANDICAP" and a["selection"] == "Galatasaray SK -7,5"
     bas = prise_pin2(cote_juste=1.20)
     assert flux([dict(bas)], [bas], {PIN2: {id(bas)}}, NOW)["alertes"][0]["cote_min"] == 1.30      # plancher
 
@@ -222,7 +222,7 @@ def test_paris_redecides_repris_meme_apres_15_minutes_tant_que_le_match_n_a_pas_
     base = prise_pin2(detecte=(NOW - timedelta(hours=1)).isoformat(), debut=(NOW + timedelta(hours=20)).isoformat(),
                       selections_figees={PIN2: {}}, redecision_lecture_posterieure=NOW.isoformat())
     a, = alertes_recheck([base], PIN2, NOW)
-    assert a["recheck"] is True and a["strategies"] == [PIN2] and a["cote_min"] == round(1.835 * 1.02, 3)
+    assert a["recheck"] is True and a["strategies"] == [PIN2] and a["cote_min"] == round(1.835 * 1.04, 3)
     assert a["ligue"] == "Euroligue" and a["cote_pinnacle"] == 1.80 and a["ecart"] == .0516
     assert not alertes_recheck([{**base, "debut": (NOW - timedelta(minutes=1)).isoformat()}], PIN2, NOW)
     assert not alertes_recheck([{**base, "statut": "a_regler"}], PIN2, NOW)

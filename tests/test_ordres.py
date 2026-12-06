@@ -1,6 +1,8 @@
 """Ordres de pari : garde-fous, expiration, liens."""
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from cotes import ordres
 from cotes.notifications import empreinte_prix
 
@@ -49,17 +51,25 @@ def test_lien_de_l_alerte_sinon_celui_du_prix_et_repli_annonce():
 
 
 def test_cote_min_jamais_sous_le_plancher_de_valeur():
-    # Cote juste 2,00 relevée à 2,05 (+2,5 %) : 3 % de tolérance donnerait 1,99, sous la cote juste.
-    o = opportunite(cote=2.05, cote_juste=2.00)
+    # Cote juste 2,00 relevée à 2,10 (+5 %) : 3 % de tolérance donnerait 2,04, sous l'écart de jeu (4 % : 2,08).
+    o = opportunite(cote=2.10, cote_juste=2.00)
     (x,) = ordres.construire({"alertes": [alerte(o)]}, [o], NOW)["ordres"]
-    assert x["cote_min"] == 2.04
-    # Gros écart : la tolérance (2,13) est au-dessus du plancher (2,04) et reste la règle.
+    assert x["cote_min"] == 2.08
+    # Gros écart : la tolérance (2,13) est au-dessus du plancher (2,08) et reste la règle.
     o = opportunite(cote=2.20, cote_juste=2.00)
     assert ordres.construire({"alertes": [alerte(o)]}, [o], NOW)["ordres"][0]["cote_min"] == 2.13
 
 
+@pytest.mark.regle_betclic
+def test_cote_min_betclic_a_son_ecart_de_jeu():
+    o = opportunite(cote=2.30, cote_juste=2.00, bookmaker="Betclic")     # 10 % : plancher 2,20, tolérance 2,23
+    assert ordres.construire({"alertes": [alerte(o)]}, [o], NOW)["ordres"][0]["cote_min"] == 2.23
+    o = opportunite(cote=2.40, cote_juste=2.20, bookmaker="Betclic")     # plancher 2,42 au-dessus de la cote : pas d'ordre
+    assert ordres.construire({"alertes": [alerte(o)]}, [o], NOW)["ordres"] == []
+
+
 def test_ordre_non_emis_sous_le_plancher_et_plancher_de_l_alerte_prioritaire():
-    o = opportunite(cote=2.02, cote_juste=2.00)                  # +1 % seulement
+    o = opportunite(cote=2.06, cote_juste=2.00)                  # +3 % seulement, sous l'écart de jeu
     assert ordres.construire({"alertes": [alerte(o)]}, [o], NOW)["ordres"] == []
     o = opportunite(cote=2.20, cote_juste=2.00)
     (x,) = ordres.construire({"alertes": [{**alerte(o), "cote_min": 2.151}]}, [o], NOW)["ordres"]

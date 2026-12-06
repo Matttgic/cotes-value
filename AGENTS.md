@@ -14,4 +14,5 @@
    connues à la décision), puis un seul par cote française (`premiers_par_selection` sur ces paris joués), mise
    `mise_jouee(p, sources)` (Kelly ⅛ × sources, 5 % au plus), ramenée au plafond de 5 % par match par `mises_jouees`.
 5. Les résultats d'avant le 03/12/2026 ont servi à choisir les filtres : ils sont optimistes. Seuls les paris
-   suivants jugent vraiment la stratégie.
+   suivants jugent vraiment la stratégie, sur leur **CLV jouable** (`simulation.clv_jouable` : prix relu 3 min après la
+   décision) : `python scripts/bilan_joue.py` (diagnostic du 06/12, `docs/analyses-filtres/2026-12-06-diagnostic.md`).

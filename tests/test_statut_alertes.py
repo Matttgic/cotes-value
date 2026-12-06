@@ -1,6 +1,8 @@
 """Statut vivant des alertes (cotes/alertes/statut.py)."""
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from cotes.alertes import statut as S
 from cotes.alertes.pushover import message_pushover
 from cotes.notifications import empreinte_prix
@@ -13,9 +15,14 @@ P = {"statut": "en_cours", "match_id": "pmu|1", "marche": "RESULTAT_1N2", "perio
 
 def test_statut_selon_la_cote_relue():
     assert S.statut({**P, "prix_revu": 2.2}) is None
-    assert S.statut({**P, "prix_revu": 2.15}) == (S.COTE_BAISSEE, 2.15)            # min = 2,1 × 1,02 = 2,142
-    assert S.statut({**P, "prix_revu": 2.1}) == (S.PLUS_JOUABLE, 2.1)
+    assert S.statut({**P, "prix_revu": 2.19}) == (S.COTE_BAISSEE, 2.19)            # min = 2,1 × 1,04 = 2,184
+    assert S.statut({**P, "prix_revu": 2.15}) == (S.PLUS_JOUABLE, 2.15)            # écart de jeu (4 %) perdu
     assert S.statut(P) is None
+
+
+@pytest.mark.regle_betclic
+def test_betclic_plus_jouable_sous_son_ecart_de_jeu():
+    assert S.statut({**P, "bookmaker": "Betclic", "prix_revu": 2.19}) == (S.PLUS_JOUABLE, 2.19)   # min 2,1 × 1,10
 
 
 def test_seulement_les_alertes_envoyees_recentes_et_une_relance_par_statut():
