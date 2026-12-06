@@ -277,6 +277,15 @@ def pushover(donnees: Path, flux: dict, env=None, paris: list[dict] | None = Non
         recents = {k: v for k, v in envoyes.items() if isinstance(v, str) and (v >= limite or v == "")}
         paris = lire_paris(donnees) if paris is None else paris
         a_envoyer = alertes_pushover(flux, paris, recents, choisies, maintenant, amorcage)
+        # Revérification Unibet (06/12/2026, cotes/alertes/verif_unibet.py) : page du match relue juste avant l'envoi ;
+        # match retiré, cote retirée ou sous la cote minimale : alerte retenue (non notée, relue au cycle suivant).
+        from cotes.alertes import verif_unibet
+        try:
+            a_envoyer, retenues_ub = verif_unibet.filtrer(a_envoyer, paris, maintenant)
+        except Exception as e:  # noqa: BLE001 - sans revérification, les alertes partent telles quelles
+            retenues_ub = [{"motif": f"revérification impossible ({type(e).__name__})"}]
+        if retenues_ub:
+            base["retenues_unibet"] = retenues_ub[:10]
         from cotes.alertes import promos                  # surebets et cotes boostées, cases à part
         a_envoyer += promos.alertes(donnees, recents, choisies, maintenant)
         # Bankroll automatique (cotes/alertes/bankroll.py) : les mises suivent la bankroll calculée, pas le chiffre fixe.

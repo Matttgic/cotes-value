@@ -6,6 +6,8 @@ Un test qui veut observer les pauses remplace `module.time.sleep` lui-même, com
 
 Aucun test n'ouvre le WebSocket swarm (OlyBet, Vbet) : `Swarm` lève une erreur. Un test de cycle qui ne remplace pas
 `collecter` d'un de ces lecteurs ne joint donc pas le site depuis l'intégration continue (curl_cffi y est installé).
+La revérification Unibet avant l'envoi Pushover (cotes/alertes/verif_unibet.py) n'ouvre pas de session non plus : les
+alertes partent « non vérifiées », comme avant elle.
 """
 import hashlib
 import time
@@ -80,3 +82,12 @@ def _regle_betclic_reelle(request, monkeypatch):
     if request.node.get_closest_marker("regle_mise"):
         from cotes import simulation
         monkeypatch.setattr(simulation, "MISE_MIN_JEU", 4.0)
+
+
+@pytest.fixture(autouse=True)
+def _sans_verif_unibet_reelle(monkeypatch):
+    from cotes.alertes import verif_unibet
+
+    def interdit():
+        raise ConnectionError("unibet.fr : pas de réseau dans les tests")
+    monkeypatch.setattr(verif_unibet, "_session", interdit)
