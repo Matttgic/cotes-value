@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 from .convergence import cle_selection, paris_convergence
 from .laboratoire import DEBUT_SUIVI, REGLES, heure, selectionner
 from .liens import lien_info
-from .simulation import (AVANCE_MAX_JEU_H, REFERENCES, REFERENCES_JOUEES, cle_selection_unique, motif_hors_jeu,
+from .simulation import (AVANCE_MAX_JEU_H, REFERENCES, REFERENCES_JOUEES, cle_selection_unique, cote_min_jeu, motif_hors_jeu,
                          motif_hors_regle, nombre_sources, premiers_par_selection, source_comptee,
                          sources_par_selection)
 from .strategie_qwen import QWEN
@@ -75,8 +75,6 @@ def selections_bases(paris: list[dict]) -> dict[str, set[int]]:
 
 
 PIN2 = "labo:PIN-1.3-2-e2-h36"       # Pinnacle 2 : alerte webhook
-COTE_MIN_PLANCHER = 1.30
-COTE_MIN_MARGE = 1.02
 
 
 def _nombre(x):
@@ -97,7 +95,8 @@ def pari_id(o: dict) -> str | None:
 
 
 def champs_valeur(o: dict) -> dict:
-    """Edge, cote juste, cote Pinnacle brute, ligue, cote minimale (garde l'edge ≥ 2 % : juste × 1,02), équipes et lien."""
+    """Edge, cote juste, cote Pinnacle brute, ligue, cote minimale (garde l'écart de jeu : ``simulation.cote_min_jeu``),
+    équipes et lien."""
     # Mise conseillée : Kelly 1/8 sur l'avantage compté (corrigé) (analyse du 19/11 ; docs/strategie-optimisee.md). Les bilans
     # du site gardent leur mode Kelly ¼ (simulation.mise_kelly), déjà publié.
     from .strategie_optimisee import mise_conseillee
@@ -111,7 +110,7 @@ def champs_valeur(o: dict) -> dict:
             "match_id": o.get("match_id"), "match_reference": o.get("match_reference"),   # plafond par match
             "lien": lien, "lien_repli": repli, "origine": o.get("origine"),
             "pari_id": pari_id(o),
-            "cote_min": round(max(COTE_MIN_PLANCHER, juste * COTE_MIN_MARGE), 3) if juste else None}
+            "cote_min": cote_min_jeu(juste, o.get("bookmaker"))}
 
 
 def empreinte_prix(p: dict) -> str:

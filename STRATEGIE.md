@@ -1,6 +1,6 @@
 # Stratégie jouée (à lire en premier)
 
-> **Document de référence, à jour au 5 décembre 2026.** C'est la seule stratégie réellement jouée et alertée sur
+> **Document de référence, à jour au 6 décembre 2026.** C'est la seule stratégie réellement jouée et alertée sur
 > Pushover. Tout le reste du dépôt (laboratoire de dizaines de stratégies, « Règle du 14/11 », stratégies Claude,
 > ChatGPT, Gemini, Jules, Eden, Néon, défis…) est **suivi pour comparaison ou archivé**, et n'est **pas** joué.
 > En cas de doute, le code fait foi : `cotes/simulation.py` (`motif_hors_regle`, `motif_hors_jeu`, `mise_conseillee`).
@@ -77,8 +77,11 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
 
 ## 5. Alertes
 
-- Pushover, depuis le serveur en direct (Contabo, États-Unis, un cycle toutes les 3 minutes environ :
+- Pushover, depuis le serveur en direct (Contabo, États-Unis, un cycle par minute environ, médiane 62 s le 06/12 :
   [docs/serveur-direct.md](docs/serveur-direct.md)) ; la cote française a 102 s en médiane à la décision.
+- **Cote minimale** (« min » de l'alerte, 06/12) : la cote la plus basse à jouer garde l'écart de jeu, cote juste ×
+  1,04 (Betclic × 1,10), 1,30 au moins (`cote_min_jeu`). Avant : × 1,02. Sous cette cote, ne pas jouer ; la relance
+  « plus jouable » part à ce seuil.
 - Stratégie cochée sur le site : **« Base · paris uniques »** (cette stratégie) seulement ; alertes surebets coupées
   le 04/12 (`cv_pushover_choix`).
 - Une alerte ne part que dans les 15 minutes qui suivent la décision, si la cote française est encore récente ; une
@@ -102,6 +105,13 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
   laissait attendre (+278 €). [Analyse](docs/analyses-filtres/2026-12-05-stagnation.md).
 - **Attention** : les filtres du 30/11 au 03/12 ont été choisis sur ces mêmes paris puis appliqués rétroactivement à
   tout le bilan. Ce chiffre est donc **optimiste** ; seuls les paris joués après le 03/12/2026 le jugent vraiment.
+- **Au 06/12/2026** ([diagnostic](docs/analyses-filtres/2026-12-06-diagnostic.md)) : 457 paris, +549 € (ROI +15,1 %)
+  avec les deux plafonds. Sur toutes les détections, la CLV passe de +3,1 % (05/10 – 19/11) à +0,8 % (20 – 30/11)
+  puis −2,3 % ± 1,3 (décembre), pour tous les bookmakers et tranches d'écart. Paris joués depuis le 20/11 : CLV
+  +2,1 % à la détection, environ +0,8 % au prix relu 3 min après la décision : à l'équilibre, rien de prouvé.
+- **CLV jouable** (depuis le 06/12) : la cote relue au premier relevé d'au moins 3 min après la décision
+  (`cote_jouable`, `clv_jouable`) ; `python scripts/bilan_joue.py` donne le bilan par semaine avec elle. C'est elle
+  qui juge la stratégie : il faut environ 100 paris joués avec une CLV jouable mesurée.
 - Le meilleur signal reste la **CLV** contre la clôture Pinnacle (positive et significative pour la règle témoin
   après son gel, [docs/historique/audit-26-11-strategie.md](docs/historique/audit-26-11-strategie.md)). Le ROI, lui,
   ne prouve encore rien.
@@ -127,6 +137,7 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
 | 04/12/2026 | Relecture de Gemini : Consensus que seul Polymarket repère observé ; sources comptées dans la règle de prise (écart ≥ 3 %), observées comprises, au bilan comme en direct ; match reconnu aussi par l'identifiant du bookmaker ; reste sous 4 € au plafond par match non joué. Bilan : 433 paris, +585 €. |
 | 04/12/2026 | PR de Gemini (#192) : Genybet lu par le relais de Paris, seulement observé ; alertes surebets coupées (seule « Base · paris uniques » reste alertée). |
 | 05/12/2026 | Revue des PR de Gemini (#189 à #192 : sans effet sur le bilan) et de la stagnation : aucune règle changée ; juger sur la CLV des paris joués depuis le 03/12, il faut environ 100 paris mesurés, soit 4 à 5 semaines. |
+| 06/12/2026 | Diagnostic : l'avantage a disparu depuis fin novembre sur toutes les détections ; chaque minute de retard coûte environ 0,5 point de CLV. Cote minimale des alertes au seuil de jeu (4 %, Betclic 10 %) au lieu de 2 % ; cote jouable enregistrée (3 min après la décision) et bilan par semaine (`scripts/bilan_joue.py`). Règle de prise et de jeu inchangées ; recommandation : couper ou réduire les mises tant que la CLV jouable n'est pas positive. |
 | 06/12/2026 | Alertes Unibet revérifiées sur la page du match juste avant l'envoi Pushover : match retiré ou commencé, cote retirée ou sous la cote minimale, l'alerte est retenue (constat : pages « expirées », cote Unibet souvent changée en 2 à 15 min). Règle de prise et de jeu inchangées. |
 
 Détail : [docs/analyses-filtres/](docs/analyses-filtres/).

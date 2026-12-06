@@ -44,9 +44,9 @@ def test_garde_seulement_ce_qui_est_encore_jouable(tmp_path):
     ])
     cotes = R.dernieres_cotes(tmp_path, {R.cle_historique(p) for p in cands}, NOW)
     garde = R.jouables(cands, cotes)
-    assert [p["id"] for p in garde] == ["a"] and garde[0]["cote_actuelle"] == 2.05     # 1,95 × 1,02 = 1,989 ≤ 2,05
+    assert [p["id"] for p in garde] == ["a"] and garde[0]["cote_actuelle"] == 2.05     # 1,95 × 1,04 = 2,028 ≤ 2,05
     m = R.messages(garde, 1000, NOW)[0]
-    assert "Lens @ " not in m["message"] and "@ 2,05 (min 1,99)" in m["message"] and "mise" in m["message"]
+    assert "Lens @ " not in m["message"] and "@ 2,05 (min 2,03)" in m["message"] and "mise" in m["message"]
     assert '<a href="https://www.pmu.fr/sport/event/1">ouvrir</a>' in m["message"] and m["html"] == "1"
 
 

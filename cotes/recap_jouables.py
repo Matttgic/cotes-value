@@ -111,15 +111,15 @@ def candidats(paris: list[dict], envoyes: dict, depuis: datetime, maintenant: da
 
 def jouables(paris: list[dict], cotes: dict[tuple, tuple[str, float]]) -> list[dict]:
     """Les candidats dont la dernière cote relevée atteint la cote minimale, avec la cote actuelle."""
-    from .notifications import COTE_MIN_MARGE, COTE_MIN_PLANCHER
+    from .simulation import cote_min_jeu
     out = []
     for p in paris:
         juste = p.get("cote_juste")
         actuelle = cotes.get(cle_historique(p))
         if not isinstance(juste, (int, float)) or actuelle is None:
             continue
-        minimum = max(COTE_MIN_PLANCHER, juste * COTE_MIN_MARGE)
-        if actuelle[1] + 1e-9 >= minimum:
+        minimum = cote_min_jeu(juste, p.get("bookmaker"))
+        if minimum is not None and actuelle[1] + 1e-9 >= minimum:
             out.append({**p, "cote_actuelle": actuelle[1], "cote_actuelle_le": actuelle[0], "cote_min": minimum})
     return out
 

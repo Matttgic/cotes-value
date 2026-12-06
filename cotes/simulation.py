@@ -128,6 +128,27 @@ AGE_PINNACLE_MAX_S = 480
 REFERENCES_AGE_PINNACLE = ("Pinnacle", "Consensus")
 
 
+def ecart_min_jeu(bookmaker) -> float:
+    """Écart minimal joué chez ce bookmaker : ``ECART_MIN_BETCLIC`` chez Betclic, ``ECART_MIN_JEU`` ailleurs."""
+    return ECART_MIN_BETCLIC if bookmaker in BOOKMAKERS_OBSERVES else ECART_MIN_JEU
+
+
+# Cote minimale des alertes (diagnostic du 06/12/2026, docs/analyses-filtres/2026-12-06-diagnostic.md) : la règle de jeu
+# doit encore tenir au prix trouvé en ouvrant l'alerte. Avant : cote juste × 1,02 (écart 2 %), alors que la règle joue à
+# 4 % (Betclic 10 %). Paris du 10/11 au 06/12 relus 3 min après la décision : joués à ce prix s'il garde l'écart de
+# jeu, CLV +1,7 % (316) ; ceux qu'on jouait encore entre 2 % et le seuil, CLV −2,7 % (204), négative sur chaque période.
+COTE_MIN_PLANCHER = 1.30
+
+
+def cote_min_jeu(juste, bookmaker) -> float | None:
+    """Cote la plus basse à jouer : cote juste × (1 + écart minimal joué chez ce bookmaker), 1,30 au moins ; None sans
+    cote juste."""
+    j = _nombre_fini_valeur(juste)
+    if j is None or j <= 1:
+        return None
+    return round(max(COTE_MIN_PLANCHER, j * (1 + ecart_min_jeu(bookmaker))), 3)
+
+
 def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
     """Pourquoi un pari n'est ni alerté ni compté dans les bilans, ou None s'il est joué : hors règle de prise à 36 h
     (``motif_hors_regle``), ou dans la règle mais seulement observé (écart < 4 %, Betclic sous 10 % d'écart, Genybet
@@ -350,8 +371,16 @@ def _age_s(lecture, decision) -> int | None:
     return max(0, round((decision - t).total_seconds()))
 
 
+# Cote jouable (diagnostic du 06/12/2026) : la cote relue au premier relevé fait au moins DELAI_JOUABLE_S après la
+# décision, c'est-à-dire à peu près ce qu'on trouve en ouvrant l'alerte. Au-delà de FENETRE_JOUABLE_S sans relevé, elle
+# reste inconnue. La CLV à ce prix (``clv_jouable``) juge la stratégie mieux que la CLV à la cote de détection.
+DELAI_JOUABLE_S = 180
+FENETRE_JOUABLE_S = 900
+
+
 def suivre_prix(paris: list[dict], lignes: list[dict]) -> None:
-    """Dernier prix relu du même contrat ; la cote de prise et les bilans restent intacts.
+    """Dernier prix relu du même contrat (``prix_revu``) et cote jouable (``cote_jouable``, une fois) ; la cote de prise
+    et les bilans restent intacts.
 
     Une disparition n'est pas une baisse : aucune valeur n'est inventée si la
     ligne n'est plus dans le flux. Le navigateur affiche l'âge de la dernière lecture.
@@ -372,6 +401,11 @@ def suivre_prix(paris: list[dict], lignes: list[dict]) -> None:
         if not vu:
             continue
         t, prix = vu
+        decision = _decide_le(p)
+        if "cote_jouable" not in p and decision is not None \
+                and DELAI_JOUABLE_S <= (t - decision).total_seconds() <= FENETRE_JOUABLE_S:
+            p["cote_jouable"] = prix
+            p["cote_jouable_le"] = t.isoformat(timespec="seconds")
         avant = _heure(p.get("prix_revu_le"))
         if avant and avant.tzinfo and t < avant:
             continue
@@ -509,6 +543,29 @@ def clv_finale(p: dict) -> float | None:
     if not t or not debut or t.tzinfo is None or debut.tzinfo is None:
         return None
     return p["clv"] if 0 < (debut - t).total_seconds() <= CLOTURE_MAX_MIN * 60 else None
+
+
+def clv_pinnacle(p: dict) -> float | None:
+    """CLV contre la clôture Pinnacle : ``clv_finale`` pour un pari Pinnacle, ``clv_pinnacle_propre`` sinon."""
+    return clv_finale(p) if p.get("reference") == "Pinnacle" else clv_pinnacle_propre(p)
+
+
+def clv_jouable(p: dict) -> float | None:
+    """CLV au prix trouvé en ouvrant l'alerte (``cote_jouable``, voir ``DELAI_JOUABLE_S``), contre la même clôture
+    Pinnacle que ``clv_pinnacle`` ; None si l'une manque. Sous ``cote_min_jeu``, le pari n'aurait pas été joué :
+    ``jouable_au_prix`` le dit."""
+    clv, cote, jouable = clv_pinnacle(p), _nombre_fini_valeur(p.get("cote")), _nombre_fini_valeur(p.get("cote_jouable"))
+    if clv is None or not cote or cote <= 1 or jouable is None or jouable <= 1:
+        return None
+    return jouable * (1 + clv) / cote - 1
+
+
+def jouable_au_prix(p: dict) -> bool | None:
+    """La cote jouable garde-t-elle l'écart de jeu (``cote_min_jeu``) ? None si elle n'a pas été relue."""
+    jouable, mini = _nombre_fini_valeur(p.get("cote_jouable")), cote_min_jeu(p.get("cote_juste"), p.get("bookmaker"))
+    if jouable is None or mini is None:
+        return None
+    return jouable >= mini - 1e-9
 
 
 def suivre_cloture(paris: list[dict], justes: dict[tuple, dict[str, tuple]], maintenant: datetime | None = None,

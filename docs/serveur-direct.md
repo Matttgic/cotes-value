@@ -6,7 +6,7 @@ abandonné parce que Pinnacle refuse l'Allemagne.
 
 | | GitHub Actions (secours) | Serveur en direct |
 |---|---|---|
-| Fréquence des cycles | toutes les 5 min, parfois retardés ou sautés | dès qu'un cycle finit : **environ 3 min** (médiane 179 s, de 163 à 205 s pour 8 cycles sur 10, mesuré le 04/12/2026) |
+| Fréquence des cycles | toutes les 5 min, parfois retardés ou sautés | **environ 1 min** (`PERIODE_S`, 60 s ; médiane 62 s, de 60 à 80 s pour 8 cycles sur 10 sur les 200 derniers, mesuré le 06/12/2026 ; un cycle complet toutes les 5 min, des cycles rapides entre) |
 | Âge de la cote française à la décision | jusqu'à 5 min et plus | médiane 102 s, 219 s pour 9 paris sur 10 (paris du 02 au 04/12/2026) |
 | Alertes | Pushover et Chrome | Pushover seulement (voir Limites) |
 | Clone des données | à chaque cycle | une fois, puis mises à jour |
@@ -84,7 +84,7 @@ Ce qu'il faut voir :
   3 min), puis des enregistrements toutes les 5 minutes ;
 - sur GitHub → Actions : les runs « Collecte et comparaison » s'arrêtent, « Publier le site » tourne toutes les
   5 minutes ;
-- sur le site : la page Santé indique des relevés toutes les 3 minutes environ.
+- sur le site : la page Santé indique des relevés toutes les minutes environ.
 
 ## Arrêter, revenir à GitHub
 

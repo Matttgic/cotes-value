@@ -132,7 +132,7 @@ envoyée en JSON, une requête par alerte, à l'URL du secret GitHub `ALERTE_WEB
 `ALERTE_WEBHOOK_CLE_ENTETE`). Sans `ALERTE_WEBHOOK_URL`, rien n'est envoyé. L'URL doit être en https.
 
 Corps : `id`, `match`, `ligue`, `debut` (UTC), `marche`, `selection`, `bookmaker`, `cote`, `cote_min`
-(max(1,30 ; cote juste × 1,02) : en dessous, l'edge tombe sous 2 %), `cote_juste`, `cote_pinnacle` (cote brute,
+(max(1,30 ; cote juste × 1,04, × 1,10 chez Betclic) : en dessous, l'écart de jeu ne tient plus, `simulation.cote_min_jeu`), `cote_juste`, `cote_pinnacle` (cote brute,
 marge comprise), `ecart` (edge) et `recheck`.
 
 - Les paris ajoutés par la re-décision (`redecider_ouverts`) sont envoyés avec `recheck: true`, tant que le match
