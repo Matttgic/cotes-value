@@ -15,7 +15,7 @@ import pytest
 from cotes.site import construction
 from scripts.site_web import construire
 from tests.outils_site import donnees_site
-from tests.test_strategie_chatgpt import pari
+from tests.outils_paris import pari_total as pari
 
 RACINE = Path(__file__).resolve().parents[1]
 MODELE = (RACINE / "web/modele.html").read_text(encoding="utf-8")
@@ -110,14 +110,14 @@ const assert = require("assert");
 def test_fiches_remplies_sur_place_a_l_arrivee_du_catalogue():
     section = MODELE[MODELE.index("const recentes ="):MODELE.index("var CLES_MISE")]
     catalogue = {"champs": ["id", "mise", "gain", "strategies", "simulation"],
-                 "lignes": [["a", 10, 5, ["jules"], "D"], ["b", 10, None, [], "D"]]}
-    _node(DOM + "const D = {strategies_badges: {jules: 'Jules'}};\n" + section + f'''
+                 "lignes": [["a", 10, 5, ["base_uniques"], "D"], ["b", 10, None, [], "D"]]}
+    _node(DOM + "const D = {};\n" + section + f'''
 const meme = fiches;
 assert.equal(catalogueEnAttente, true); assert.equal(fiches.length, 0);
 remplirFiches({json.dumps(catalogue)});
 assert.equal(fiches, meme);                                  // même tableau : les vues gardent leur référence
 assert.equal(catalogueEnAttente, false);
-assert.deepEqual(fiches.map(f => [f.id, f.jules, f.mise_fixe, f.gain_fixe, f.sims[0]]), [["a", true, 10, 5, "D"], ["b", false, 10, null, "D"]]);
+assert.deepEqual(fiches.map(f => [f.id, f.strategies, f.mise_fixe, f.gain_fixe, f.sims[0]]), [["a", ["base_uniques"], 10, 5, "D"], ["b", [], 10, null, "D"]]);
 ''')
     # catalogue embarqué dans D (tests, anciens sites) : lu tout de suite, rien à attendre
     _node(DOM + "const D = " + json.dumps({"catalogue": catalogue}) + ";\n" + section + '''

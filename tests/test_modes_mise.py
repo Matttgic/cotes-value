@@ -1,6 +1,5 @@
 """Menu « Mise des bilans » : plusieurs modes de mise, Kelly ¼ par défaut, bankroll de départ modifiable."""
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -70,7 +69,7 @@ def test_le_site_publie_le_menu_et_un_fichier_par_mode_supplementaire(tmp_path):
     fichiers = sorted(f.stem for f in (sortie / "mises").glob("*.json"))
     assert fichiers == sorted(set(MODES_BILAN) - set(MODES_INTEGRES))
     bloc = json.loads((sortie / "mises" / "kelly_8.json").read_text(encoding="utf-8"))
-    assert {"bilan", "courbes", "segments", "bilan_tranches", "filtres", "laboratoire", "mises_paris"} <= set(bloc)
+    assert {"bilan", "courbes", "segments", "bilan_tranches", "filtres", "mises_paris"} <= set(bloc)
     assert bloc["mises_paris"] == {f"p{i}": 5.0 for i in range(6)}
     # mêmes paris, mises divisées par deux par rapport à Kelly ¼ : même ROI
     quart = json.loads((sortie / "mises" / "kelly_4.json").read_text(encoding="utf-8"))
@@ -92,9 +91,9 @@ const menu = {value: "", options: []};
 const document = {getElementById: id => id === "mode-mise" ? menu : null, body: {classList: {toggle() {}}}};
 const D = {modes_mise: [{cle: "kelly", nom: "Kelly ¼", regle: "r", integre: true}, {cle: "kelly_8", nom: "Kelly ⅛", regle: "r", integre: false},
   {cle: "fixe", nom: "Fixe 1 %", regle: "r", integre: true}], mode_mise_defaut: "kelly",
-  bilan: "fixe", bilan_tranches: "fixe", courbes: "fixe", segments: "fixe", filtres: "fixe", laboratoire: {a: 1, b: 1},
+  bilan: "fixe", bilan_tranches: "fixe", courbes: "fixe", segments: "fixe", filtres: "fixe",
   paris_segments: [["m", "p", "PMU", 2, 1.9, "gagne", 10, null, "d", "t", "s", "Pinnacle", 4]],
-  kelly: {bilan: "k4", bilan_tranches: "k4", courbes: "k4", segments: "k4", filtres: "k4", laboratoire: {b: 2}}};
+  kelly: {bilan: "k4", bilan_tranches: "k4", courbes: "k4", segments: "k4", filtres: "k4"}};
 const fiches = [{id: "p1", mise: 10, gain: 10, mise_kelly: 4}, {id: "p2", mise: 10, gain: null, mise_kelly: 6}];
 '''
 
@@ -111,20 +110,19 @@ def test_js_kelly_par_defaut_et_choix_memorise(stock, attendu):
 assert.equal(miseMode, {json.dumps(attendu)});
 assert.equal(D.bilan, miseMode === "fixe" ? "fixe" : "k4");
 assert.equal(menu.value, miseMode);
-// Kelly ¼ : la mise du catalogue ; le gain suit la mise ; le laboratoire ne remplace que ce qui change
+// Kelly ¼ : la mise du catalogue ; le gain suit la mise
 appliquerMise("kelly");
 assert.deepEqual(fiches.map(f => [f.mise, f.gain]), [[4, 4], [6, null]]);
-assert.deepEqual(D.laboratoire, {{a: 1, b: 2}});
 assert.equal(D.paris_segments[0][6], 4);
 // mode chargé à la demande : sans son bloc, la vue fixe ; avec, ses mises par identifiant et ses gains de segments
 appliquerMise("kelly_8");
 assert.equal(miseMode, "fixe");
-BLOCS_MISE.kelly_8 = {{bilan: "k8", bilan_tranches: "k8", courbes: "k8", segments: "k8", filtres: "k8", laboratoire: {{b: 3}},
+BLOCS_MISE.kelly_8 = {{bilan: "k8", bilan_tranches: "k8", courbes: "k8", segments: "k8", filtres: "k8",
   gains_segments: [2], mises_paris: {{p1: 2, p2: 3}}}};
 appliquerMise("kelly_8");
 assert.equal(miseMode, "kelly_8");
 assert.deepEqual(fiches.map(f => [f.mise, f.gain]), [[2, 2], [3, null]]);
-assert.equal(D.bilan, "k8"); assert.deepEqual(D.laboratoire, {{a: 1, b: 3}}); assert.equal(D.paris_segments[0][6], 2);
+assert.equal(D.bilan, "k8"); assert.equal(D.paris_segments[0][6], 2);
 assert.equal(D.paris_segments[0].length, 12);
 appliquerMise("fixe");
 assert.deepEqual(fiches.map(f => [f.mise, f.gain]), [[10, 10], [10, null]]);

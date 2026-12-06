@@ -39,7 +39,10 @@ TEMOIN_ABANDONNE = "Pinnacle brut"
 FICHIERS_OBSOLETES = ("apisports.json", "rythme_sources.json", "pulsescore_attentes.json",
                       "betclic_comparaison.json", "pmu_comparaison.json", "unibet_comparaison.json",
                       "winamax_comparaison.json", "docs/live_papier.json", "paris_avant_controle.json",
-                      "paris_netbet_international.json", "paris_seuils_cumules.json")
+                      "paris_netbet_international.json", "paris_seuils_cumules.json",
+                      # laboratoire des stratégies et webhook Pinnacle 2, retirés le 06/12/2026
+                      "notes_historique.json", "persistance_qwen.json", "protocole.json", "recommandees.json",
+                      "pauses.json", "webhook_envoyes.json")
 
 
 def retirer_obsoletes(donnees: Path, journal: dict) -> None:

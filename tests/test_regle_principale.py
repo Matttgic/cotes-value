@@ -1,9 +1,7 @@
-"""Règle principale figée le 14/11 (cotes/regle_principale.py) et gel du registre des stratégies."""
-import json
+"""Règle principale figée le 14/11 (cotes/regle_principale.py)."""
 from datetime import datetime, timedelta, timezone
 
 from cotes import regle_principale as R
-from cotes.protocole import REGISTRE
 
 T = datetime(2026, 11, 18, 10, tzinfo=timezone.utc)
 BASE = {"reference": "Pinnacle", "bookmaker": "PMU", "sport": "football", "marche": "RESULTAT_1N2", "periode": "MATCH",
@@ -40,10 +38,3 @@ def test_bilan_et_verdict():
     assert b["paris"] == 40 and b["clv_n"] == 40 and b["prouve"] and b["clv_p"] < 0.05
     b = R.construire(paris, lambda p: p["match_id"], {})
     assert not b["prouve"] and b["clv_p"] is None
-
-
-def test_plus_aucune_strategie_ajoutee():
-    """Audit du 20/11 : 97 stratégies testées en parallèle, aucune ne survit à la correction. Le registre est gelé."""
-    from cotes.strategies.registre import toutes
-    assert len(toutes()) <= R.STRATEGIES_MAX, "registre gelé : juger la règle principale, pas une nouvelle"
-    assert len(json.loads(REGISTRE.read_text(encoding="utf-8"))["inscrites"]) <= R.INSCRITES_MAX

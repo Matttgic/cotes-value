@@ -100,9 +100,6 @@ VARIABLES: dict[str, Variable] = {
     "PUSHOVER_BANKROLL_AUTO": Variable("oui", str, "bankroll automatique des alertes (cotes/alertes/bankroll.py) ; « non » la coupe"),
     "PUSHOVER_PRIORITY": Variable("0", int, "priorité Pushover : 0 (heures calmes) ou 1"),
     "PUSHOVER_RECAP_HEURE": Variable("11", str, "heure de Paris du récapitulatif ; « non » le coupe"),
-    "ALERTE_WEBHOOK_URL": _secret("webhook des alertes (https)"),
-    "ALERTE_WEBHOOK_KEY": _secret("clé du webhook des alertes"),
-    "ALERTE_WEBHOOK_CLE_ENTETE": Variable("x-api-key", str, "en-tête qui porte la clé du webhook"),
     "SUPABASE_URL": _secret("Supabase (fonctions web, abonnements)"),
     "SUPABASE_SERVICE_ROLE_KEY": _secret("Supabase, clé de service (fonctions web)"),
     # serveur en direct

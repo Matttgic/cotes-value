@@ -1,7 +1,7 @@
 // Choix des stratégies envoyées par Pushover : enregistrés sur le serveur avec un code personnel, sans abonnement Chrome.
 // Le job GitHub lit ce choix à chaque cycle (action « strategies » de la fonction cv-notifications).
 (async function pushover() {
-  // Lit le laboratoire (bloc différé, donnees.json) : attend chargerDifferes() de la page.
+  // Attend les blocs différés et le catalogue des prises (bilan de chaque base) : chargerDifferes() de la page.
   if (typeof DIFFERES_PRETS !== 'undefined') await DIFFERES_PRETS;
   const zone=document.getElementById('pushover-strategies'), message=document.getElementById('pushover-message');
   const sauver=document.getElementById('pushover-sauver'), code=document.getElementById('pushover-code');
@@ -11,14 +11,8 @@
   // Surebets et cotes boostées (cotes/alertes/promos.py) : deux cases à part, en tête de liste.
   const speciales=D.notifications.speciales||{};
   const noms={...speciales,...D.notifications.strategies}, details=D.notifications.details||{};
-  // Bilan prospectif de chaque règle du laboratoire (mises de 10 €), comme sur la page Stratégies.
-  const futur=new Map((D.laboratoire?.futur||[]).map(r=>['labo:'+r.id,r]));
-  for(const [k,nom] of Object.entries(D.notifications.comparateurs||{})) {
-    const r=D.laboratoire?.comparateurs_futur?.[nom];
-    if(r) futur.set(k,r);
-  }
-  // Bases du Bilan (« base_pinnacle », « base_uniques »…) : même bilan que le classement de la page Stratégies.
-  for(const [ref,r] of Object.entries(D.laboratoire?.bases_futur||{})) futur.set('base_'+ref.toLowerCase(),r);
+  // Bases des alertes (« base_uniques », « base_pinnacle »…) : bilan depuis le 14/10 à 10 € par pari (web/suivi.js).
+  const futur=typeof bilansBases==='function' && typeof fiches!=='undefined' ? bilansBases(fiches) : new Map();
   const fr=(x,d)=>x.toFixed(d).replace('.',',');
   const signe=(x,d)=>(x>0?'+':'')+fr(x,d);
   const classe=x=>x>0?'pos':x<0?'neg':'';
@@ -48,18 +42,12 @@
   function dessiner() {
     const ligne=([k,v])=>`<label class="notif-choix"><span>${e(v)}${details[k]?`<small>${e(details[k])}</small>`:''}${bilan(k)}</span><input type="checkbox" role="switch" class="interrupteur" value="${e(k)}" ${choisies.has(k)?'checked':''}></label>`;
     // Une base sans aucun pari depuis le 14/10 n'est pas proposée, sauf si elle est déjà cochée.
-    // Les recommandées de la semaine d'abord, ouvertes ; les autres groupes restent repliés tant que rien n'y est coché.
-    const recos=new Set(((typeof D!=='undefined' && D.recommandees && D.recommandees.actuelles) || []).map(x=>x.id));
-    // Clé de notification d'une recommandée : « labo:ID » pour une règle, la clé de la variante (D.variantes) sinon.
-    const clesReco=new Set([...recos].map(id=>(typeof D!=='undefined' && D.variantes && D.variantes[id] && D.variantes[id].cle) || 'labo:'+id));
-    const estReco=k=>clesReco.has(k);
-    const proposee=k=>!k.startsWith('base_') || futur.has(k) || choisies.has(k);
-    const groupes=[['Surebets et boosts',k=>k in speciales],['Recommandées',k=>estReco(k)],['Comparateurs',k=>!(k in speciales) && !estReco(k) && !k.startsWith('labo:') && !k.startsWith('base_')],['Règles Pinnacle',k=>!estReco(k) && k.startsWith('labo:PIN-')],
-      ['Règles Polymarket',k=>!estReco(k) && k.startsWith('labo:POL-')],['Bases du bilan',k=>k.startsWith('base_')]]
+    const proposee=k=>!k.startsWith('base_') || futur.has(k) || choisies.has(k) || k==='base_uniques';
+    const groupes=[['Surebets et boosts',k=>k in speciales],['Paris uniques et références',k=>!(k in speciales)]]
       .map(([titre,f])=>[titre,Object.entries(noms).filter(([k])=>f(k) && proposee(k))]).filter(([,l])=>l.length);
     zone.innerHTML='<legend>Stratégies envoyées sur Pushover</legend>'+groupes.map(([titre,l],i)=>{
       const n=l.filter(([k])=>choisies.has(k)).length;
-      return `<details class="notif-groupe"${titre==='Recommandées'||titre==='Surebets et boosts'||n?' open':''}><summary>${e(titre)} <small>${n?n+' suivie'+(n>1?'s':''):l.length+' au choix'}</small></summary>${l.map(ligne).join('')}</details>`;
+      return `<details class="notif-groupe" open><summary>${e(titre)} <small>${n?n+' suivie'+(n>1?'s':''):l.length+' au choix'}</small></summary>${l.map(ligne).join('')}</details>`;
     }).join('');
     code.placeholder=memorise?'Code mémorisé sur cet appareil':'Choisis un code personnel (8 caractères au moins)';
   }

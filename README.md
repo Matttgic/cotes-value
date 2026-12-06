@@ -159,18 +159,19 @@ récompense convertie (taux de conversion des freebets du cycle, page Euria). D�
 Winamax et Betclic refusent la lecture (403), PMU charge ses défis après coup : on colle leur texte, la page remplit
 les champs. [Méthode et limites](docs/defis.md).
 
-### Laboratoire et anciennes stratégies (non jouées)
+### Anciennes stratégies (non jouées)
 
-Le site suit encore des dizaines de stratégies expérimentales (Claude, ChatGPT, Gemini, Jules, Eden, Néon, défis…) et
-une règle témoin gelée (« Règle du 14/11 », [docs/regle-principale.md](docs/regle-principale.md)). **Aucune n'est la
-stratégie jouée** ([STRATEGIE.md](STRATEGIE.md)). Leur description est archivée :
+Le laboratoire (~97 stratégies expérimentales : Claude, ChatGPT, Gemini, Jules, Eden, Néon…) a été **retiré le
+06/12/2026** : aucune ne battait la clôture Pinnacle depuis le gel du 20/11. Reste une règle témoin gelée (« Règle du
+14/11 », [docs/regle-principale.md](docs/regle-principale.md)), qui n'est **pas** la stratégie jouée
+([STRATEGIE.md](STRATEGIE.md)). Description du laboratoire archivée :
 [docs/historique/laboratoire-strategies.md](docs/historique/laboratoire-strategies.md) et
 [docs/historique/](docs/historique/README.md).
 
 ### Mise des bilans et bankroll (tous les bilans)
 
 Le menu « Mise des bilans » (en haut du site) recalcule **tous** les gains, ROI, CLV pondérés, courbes, segments et
-tableaux des stratégies dans le mode choisi : **Kelly ⅛ corrigé** par défaut, la mise des alertes (⅛ de Kelly sur
+tableaux dans le mode choisi : **Kelly ⅛ corrigé** par défaut, la mise des alertes (⅛ de Kelly sur
 l'avantage corrigé, plafond 5 %, `simulation.mise_conseillee`), Kelly ¼ (ancienne mise de base), Kelly ⅛, Kelly ½,
 Kelly ¼ plafonné à 1 %, gain constant, ou mise fixe de 1 % (`cotes/mises.py`, `MODES_BILAN`). Le mode par défaut et la
 mise fixe sont dans la page ; les autres modes sont publiés à part (`site/mises/<mode>.json`) et chargés quand on
@@ -178,8 +179,7 @@ les choisit. La **bankroll de départ** (1 000 € par défaut) se modifie à c�
 dépend que du pari, donc tous les montants sont multipliés par bankroll / 1 000, sans rien recalculer ; ROI, CLV,
 notes et avis ne changent pas. Les deux choix restent sur l'appareil. Mêmes paris, seule la mise change : le serveur calcule les deux versions
 (`site_web.paris_en_mise_kelly` rejoue les mêmes fonctions sur des copies misées en Kelly) et le navigateur échange
-les blocs. Le choix est mémorisé. Seule l'étude figée du 14/10 (règles du laboratoire, `docs/historique/comparaison-strategies.json`)
-reste en mises fixes.
+les blocs. Le choix est mémorisé.
 
 ## Serveur en direct (option)
 
@@ -318,11 +318,10 @@ python scripts/cycle.py --mode test     # cycle réduit, sans clé
 [Configuration, secrets et publication](SECURITY.md).
 [Audit de la justesse des bilans](docs/historique/audit-bilans.md) (13/11/2026) : biais, règlement, chiffres refaits par
 `etudes/audit_bilans.py`.
-[Protocole de validation](docs/protocole.md) (15/11/2026) : hypothèse, règles figées, nombre de paris, critère d'arrêt
-et test fixés avant les paris pour chaque stratégie ; suivi automatique dans le Bilan (`cotes/protocole.py`).
+[Protocole de validation](docs/historique/protocole.md) (15/11/2026, archivé le 06/12/2026 avec le laboratoire).
 Page **Décision** du site (`web/decision.js`, chiffres de `cotes/decision.py`) : trois questions par jour (l'avantage
 est-il prouvé, quoi jouer, quoi couper), chaque réponse renvoyant au chiffre mesuré qui la justifie. « Prouvé » vient
-du protocole seul ; « jouer » et « couper » appliquent les règles du verdict de avantage-reel.md à la CLV contre la
+de la règle principale seule (un test unique) ; « jouer » et « couper » appliquent les règles du verdict de avantage-reel.md à la CLV contre la
 clôture Pinnacle, par bookmaker et par référence, recalculée à chaque construction. La règle « quoi jouer » y est
 aussi rejouée jour par jour sans regard vers l'avenir (décisions refaites avec les seuls paris réglés avant chaque
 jour) : ROI et CLV des paris qu'elle aurait retenus, comparés aux autres paris uniques des mêmes jours.

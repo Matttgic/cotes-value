@@ -65,8 +65,7 @@ padding:4px 8px;white-space:nowrap;display:none}
 .seg-paris .l3{font-size:13px}
 .seg-paris .sp-titre{font-weight:600;font-size:13px;padding:8px 0 2px;color:var(--doux)}
 .puces{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none}
-#strategies-legende{flex-wrap:wrap;gap:6px;overflow:visible}
-#strategies-legende button{font-size:12px;padding:4px 8px}
+
 .puces button,select,.btn{flex:none;font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--ligne);
 background:var(--carte);color:var(--texte);cursor:pointer}
 .puces button.actif{border-color:var(--accent);color:var(--accent);font-weight:600}
@@ -97,29 +96,8 @@ td small.roi{font-size:12px;font-weight:600;color:inherit}
 .infos div{background:var(--carte);border:1px solid var(--ligne);padding:8px 10px;font-size:13px;color:var(--doux)}
 .infos b{display:block;color:var(--texte);font-size:16px}
 /* Tableau complet : nom de la stratégie visible pendant le défilement mobile. */
-.strategies-table{min-width:950px}
-.strategies-table th:first-child,.strategies-table td:first-child{position:sticky;left:0;background:var(--carte);z-index:1;min-width:180px;max-width:220px;white-space:normal;border-right:1px solid var(--ligne)}
-.strategies-table th:first-child{z-index:2}
-.strategies-table td:first-child small{max-width:200px;line-height:1.5}
-.strategies-table tbody tr{cursor:pointer}
-.strategies-table tbody tr:hover td{background:var(--accent-f)}
-.strategies-table tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-#paris-strategie-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-#paris-strategie-banner[hidden]{display:none}
+
 .groupe-paris{font-size:14px;margin:16px 0 8px;color:var(--doux)}
-.strat-bar-row{display:grid;grid-template-columns:155px minmax(50px,1fr) 80px;gap:8px;align-items:center;min-height:40px;border-bottom:1px solid var(--ligne)}
-.strat-bar-row:last-child{border-bottom:0}
-.strat-bar-label{font-size:12px;line-height:1.3}
-.strat-bar-label small{display:block;font-size:11px;color:var(--doux)}
-.strat-bar-track{position:relative;height:22px;background:var(--fond)}
-.strat-zero{position:absolute;top:0;bottom:0;width:1px;background:var(--doux)}
-.strat-bar{position:absolute;top:4px;height:14px}
-.strat-bar.pos{background:var(--vert)}.strat-bar.neg{background:var(--rouge)}
-.strat-bar-value{text-align:right;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.strat-axe{display:flex;justify-content:space-between;margin:0 88px 4px 164px;color:var(--doux);font-size:11px}
-@media(max-width:480px){.strategies-table th:first-child,.strategies-table td:first-child{min-width:150px;max-width:160px}
-.strat-bar-row{grid-template-columns:112px minmax(45px,1fr) 66px;gap:4px}.strat-bar-value{font-size:11px}.strat-bar-label{font-size:11px}.strat-bar-label small{font-size:11px}
-.strat-axe{margin-left:116px;margin-right:72px}}
 
 /* Interface : surfaces sobres, lecture des chiffres et navigation au pouce. */
 body{font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum";-webkit-tap-highlight-color:transparent}
@@ -162,21 +140,15 @@ select{padding:10px 32px 10px 12px;max-width:100%;min-width:0;font-size:13px;lin
 .courbe{padding:20px}.courbe svg{height:210px}.courbe-tete{margin-bottom:10px}.legende{flex-wrap:wrap;font-size:11px;gap:8px 16px}
 table{font-size:13px}th,td{padding:16px 12px}th{background:var(--fond);font-size:11px}td small{font-size:11px}table .pos,table .neg{font-weight:600}
 .tableau{max-width:100%}
-.strategies-table{min-width:0;width:100%;font-size:12px}.strategies-table th,.strategies-table td{padding:16px 8px;white-space:normal}
-.strategies-table th:first-child,.strategies-table td:first-child{position:static;min-width:150px;max-width:200px;border-right:0}.strategies-table td:first-child small{font-size:11px;margin-top:4px;line-height:1.4}
-.strategies-table th:not(:first-child),.strategies-table td:not(:first-child){white-space:nowrap}.strategies-table td:last-child{font-weight:600}
-.strategies-mobile{display:none}
+
 .periode-badge{background:var(--accent-f);color:var(--accent);font-size:11px;font-weight:650;padding:8px 10px;white-space:nowrap}.periode-badge.historique{background:var(--jaune-f);color:var(--jaune)}
-#strategies-periodes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:650px}
-#strategies-periodes button{text-align:center;min-height:48px;font-size:13px}
-#strategies-legende{gap:6px;margin-bottom:12px}#strategies-legende button{padding:8px 8px;min-height:40px;font-size:11px}#strategies-legende button:not(.actif){opacity:.65}#strategies-tout{border-style:dashed}
-#strategies-courbes{display:block;min-height:200px}.strat-bar-row{grid-template-columns:180px minmax(50px,1fr) 90px;padding:6px 0;gap:12px}.strat-bar-label{font-size:13px}.strat-bar-label small{font-size:11px}.strat-axe{margin-left:192px;margin-right:104px}
+
 .infos div{padding:16px;font-size:11px}.infos b{font-size:24px;margin-top:4px}.trace{padding-top:4px}.trace summary{min-height:32px}
 details.carte>summary{font-size:13px;line-height:1.6;padding:2px 0}details.carte[open]>summary{margin-bottom:16px}details.carte p{margin-top:10px}
 .notif-choix{padding:8px 0;border-bottom:1px solid var(--ligne);min-height:56px}.notif-choix:last-child{border-bottom:0}#notif-strategies,#pushover-strategies{padding:8px 20px 16px}#notif-strategies legend,#pushover-strategies legend{font-size:13px}#notif-message{min-height:1.5em}
 .message-reseau{border:1px solid var(--jaune);background:var(--jaune-f);color:var(--jaune);padding:12px 16px;margin-bottom:20px;font-size:12px}
 @media(min-width:1000px){#liste-paris,#liste-regler{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}:is(#liste-paris,#mes-liste) .carte,#liste-regler .carte{margin:0}.groupe-paris{grid-column:1/-1}.grille-filtres{grid-template-columns:repeat(6,minmax(0,1fr))}}
-@media(max-width:1000px){.strategies-table{font-size:11px}.strategies-table th,.strategies-table td{padding:12px 4px}nav button{padding:12px 10px;font-size:12px}}
+@media(max-width:1000px){nav button{padding:12px 10px;font-size:12px}}
 @media(max-width:760px){
   .haut{z-index:10}.titre{padding:12px 20px}.monogramme{width:34px;height:34px;font-size:24px}.marque{gap:8px}h1{font-size:20px}.signature{font-size:11px}.maj{font-size:11px}.fraicheur{font-size:11px}
   nav{position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--carte);border-top:1px solid var(--ligne);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
@@ -186,14 +158,13 @@ details.carte>summary{font-size:13px;line-height:1.6;padding:2px 0}details.carte
   main{padding:24px 20px calc(100px + env(safe-area-inset-bottom))}.page-tete{align-items:start;flex-direction:column;gap:16px;margin-bottom:20px}.page-tete h2{font-size:27px}.surtitre{font-size:11px}.sous-texte{font-size:12px}
   .carte{padding:16px}.puces button{font-size:11px;padding:8px 10px;min-height:44px}
   .l1{font-size:12px}.l3{font-size:13px}.l4{font-size:11px}.l2{font-size:16px}.mode-emploi{font-size:11px;margin:10px 0 20px}.aide{font-size:11px}
-  .comparaison-bureau{display:none}.strategies-mobile{display:block}.strategie-ligne{padding:20px 0;border-bottom:1px solid var(--ligne)}.strategie-ligne:first-child{padding-top:4px}.strategie-ligne:last-child{border:0}
+
   .strategie-entete{display:flex;justify-content:space-between;align-items:start;gap:10px;margin-bottom:16px}.strategie-entete h3{font-size:16px;letter-spacing:-.3px;margin:0;line-height:1.4}.strategie-entete .btn{flex:none;font-size:11px;min-height:36px;padding:8px 10px}
-  .strat-chiffres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 12px;margin:0 0 12px}.strat-chiffres div{min-width:0}.strat-chiffres dt{font-size:11px;color:var(--doux);margin-bottom:4px}.strat-chiffres dd{margin:0;font-size:20px;font-weight:650;letter-spacing:-.5px;white-space:nowrap;font-variant-numeric:tabular-nums}.strat-chiffres small{display:block;font-size:11px;font-weight:400;letter-spacing:0;color:var(--doux);white-space:normal}
-  .strategie-ligne details{font-size:11px;color:var(--doux)}.strategie-ligne summary{min-height:32px;font-weight:600}.strategie-ligne details p{margin:6px 0}.strat-secondaires{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 0}.strat-secondaires b{display:block;color:var(--texte)}
+
   .periode-badge{padding:4px 8px;font-size:11px}.filtres-strategies{gap:10px}.filtres-strategies select{font-size:12px;padding-left:10px}.sous-titre{font-size:20px;margin-top:28px}
   .grille-filtres{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}.recherche{gap:8px}.recherche .btn{padding:10px;font-size:11px}.recherche input{font-size:16px}.outils-paris{flex-wrap:wrap}.outils-paris .mode-emploi{text-align:left;margin-top:0}.grille-filtres select{font-size:12px}
-  .strat-bar-row{grid-template-columns:minmax(0,1fr) 76px;gap:6px;padding:10px 0}.strat-bar-label{font-size:12px;grid-column:1/-1}.strat-bar-label small{display:none}.strat-bar-value{font-size:12px}.strat-axe{margin:0 84px 4px 0}.strat-bar-track{height:18px}.strat-bar{top:3px;height:12px}
-  #strategies-legende button{font-size:11px;min-height:40px;padding:8px}#strategies-courbes{min-height:0}.courbe{padding:16px}.courbe svg{height:190px}
+
+  .courbe{padding:16px}.courbe svg{height:190px}
   /* Les petits tableaux deviennent des lignes étiquetées. Toutes les cellules restent accessibles. */
   main table:not(.strategies-table){display:block;background:transparent;border:0;overflow:visible}
   main table:not(.strategies-table) tbody{display:block}
@@ -210,36 +181,31 @@ details.carte>summary{font-size:13px;line-height:1.6;padding:2px 0}details.carte
 
 /* Seconde passe : moins de vide, plus de repères fondés sur les données. */
 .fraicheur::before{content:"";display:inline-block;width:6px;height:6px;background:currentColor;margin-right:6px;vertical-align:1px}
-.tete-strategies{margin-bottom:16px}
-.vue-strategies-toggle{display:flex;gap:4px;border:1px solid var(--ligne);background:var(--carte);padding:4px;max-width:360px;margin:12px 0 20px}
-.vue-strategies-toggle button{display:flex;align-items:center;justify-content:center;gap:8px;flex:1;font:600 12px var(--sans);min-height:40px;border:0;background:transparent;color:var(--doux);cursor:pointer}
-.vue-strategies-toggle button[aria-pressed=true]{background:var(--accent-f);color:var(--accent)}.vue-strategies-toggle svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#strategies-vue-graphiques>.sous-titre:first-child{margin-top:0}.mini-courbe-table{display:block;width:105px;height:28px;margin-top:4px}.mini-courbe-table .mini-courbe{width:100%;height:100%}.courbe-absente{font-size:11px;color:var(--doux)}
+
+.courbe-absente{font-size:11px;color:var(--doux)}
 .strategie-visuelle{border:1px solid var(--ligne)!important;background:var(--carte);margin-bottom:12px;padding:16px!important}
 .strategie-identite{display:flex;align-items:center;gap:10px;min-width:0}
 .strategie-visuelle .strategie-entete{align-items:center;margin-bottom:12px}.strategie-visuelle .strategie-entete h3{font-size:16px}.strategie-visuelle .strategie-entete .btn{min-height:40px;font-size:11px;white-space:nowrap;padding:8px}
 .strategie-apercu{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--ligne);padding-bottom:12px;margin-bottom:12px}.strategie-apercu>div:first-child{min-width:0}.libelle-gain{display:block;font-size:11px;color:var(--doux);margin-bottom:2px}.strategie-apercu strong{display:block;font-size:28px;font-weight:600;letter-spacing:-1px;white-space:nowrap;line-height:1.3}
-.strategie-trajectoire{width:45%;min-width:90px;text-align:right}.mini-courbe{display:block;width:100%;height:52px}.strategie-trajectoire>span{display:block;font-size:11px;color:var(--doux);line-height:1.3}
-.strategie-visuelle .strat-chiffres{gap:10px;margin-bottom:16px}.strategie-visuelle .strat-chiffres dt{font-size:11px}.strategie-visuelle .strat-chiffres dd{font-size:20px}.strategie-visuelle .strat-chiffres small{display:block;font-size:11px;color:var(--doux);line-height:1.4;margin-top:4px}
-.couverture-clv{display:block;max-width:60px;height:3px;background:var(--ligne);overflow:hidden;margin-top:4px}.couverture-clv i{height:100%;display:block;background:var(--accent)}
-.resultats-repartition{display:flex;gap:2px;width:100%;height:7px;overflow:hidden;margin:4px 0 8px;background:var(--ligne)}.resultats-repartition .gagnants{background:var(--vert)}.resultats-repartition .perdants{background:var(--rouge)}.resultats-repartition .autres{background:var(--doux)}
+
+.strategie-visuelle .strategie-visuelle .strategie-visuelle .strategie-visuelle 
+
 .resultats-legende{display:flex;gap:8px 12px;flex-wrap:wrap;font-size:11px;color:var(--doux);margin-bottom:10px}.resultats-legende span{display:flex;align-items:center;gap:4px}.resultats-legende i{display:inline-block;width:5px;height:5px}.point-gagne{background:var(--vert)}.point-perdu{background:var(--rouge)}.resultats-vides{font-size:11px;color:var(--doux);padding:6px 0}
 .strategie-visuelle details{margin-top:4px}.strategie-visuelle summary{min-height:32px}
-@media(max-width:1000px) and (min-width:761px){.comparaison-bureau{overflow:auto}}
+
 @media(max-width:760px){
   main{padding-top:16px}.signature{display:none}.titre{padding-top:12px;padding-bottom:12px}.maj{font-size:11px}.fraicheur{font-size:11px}.page-tete{gap:10px;margin-bottom:16px}.page-tete .surtitre{display:none}
-  .tete-strategies{flex-direction:row;align-items:center;gap:8px;margin-bottom:12px}.tete-strategies h2{font-size:25px;margin-bottom:4px}.tete-strategies .sous-texte{font-size:11px}.tete-strategies .periode-badge{font-size:11px;white-space:normal;text-align:center;max-width:105px}
-  #strategies-periodes{gap:6px;margin-bottom:6px}#strategies-periodes button{min-height:44px;font-size:12px}
+
   .filtres-strategies{grid-template-columns:minmax(0,1fr) 120px;margin:8px 0 12px;gap:10px}.filtres-strategies label{font-size:11px}.filtres-strategies select{font-size:12px;padding-right:24px;padding-left:8px;min-height:44px}
-  #strategies-total{font-size:11px;margin-bottom:8px}.vue-strategies-toggle{max-width:none;margin:8px 0 16px}.vue-strategies-toggle button{min-height:40px;font-size:12px}
-  .strategie-visuelle .strat-chiffres{grid-template-columns:repeat(3,minmax(0,1fr))}.strategie-visuelle .strat-chiffres dd{font-size:20px}.strategie-visuelle .strategie-entete h3{font-size:14px}.strategie-identite{gap:8px}.strategie-visuelle .strategie-entete .btn{font-size:11px;padding:8px 8px}.strategie-apercu strong{font-size:24px}
+
+  .strategie-visuelle .strategie-visuelle .strategie-visuelle .strategie-entete h3{font-size:14px}.strategie-identite{gap:8px}.strategie-visuelle .strategie-entete .btn{font-size:11px;padding:8px 8px}.strategie-apercu strong{font-size:24px}
   .mode-emploi summary{font-size:11px}.strategie-visuelle details{font-size:11px}.infos div{font-size:11px}
 }
 
 /* Vue quotidienne dense : un résumé par ligne, détails ouverts sur place. */
 [hidden]{display:none!important}
 #liste-paris,#liste-regler{display:block}
-.strategies-mobile{display:block}.comparaison-bureau{display:none}
+
 .ligne-detail{margin:0;border:0;border-bottom:1px solid var(--ligne);background:transparent;min-width:0}
 .ligne-detail>summary{display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 2px;list-style:none;font-size:12px;line-height:1.35;font-weight:600;white-space:nowrap;cursor:pointer}
 .ligne-detail>summary::-webkit-details-marker{display:none}
@@ -255,25 +221,24 @@ details.carte>summary{font-size:13px;line-height:1.6;padding:2px 0}details.carte
 .ligne-corps{padding:8px 10px 16px;background:var(--carte);border-left:2px solid var(--accent);white-space:normal}
 .ligne-corps>.carte,.ligne-corps>.strategie-visuelle{margin:0;border:0!important;padding:8px!important;background:transparent}
 .ligne-corps .match{white-space:normal;overflow:visible}
-.ligne-colonnes{display:flex;gap:8px;padding:8px 2px 8px 20px;font-size:11px;text-transform:none;letter-spacing:.5px;color:var(--doux);border-bottom:1px solid var(--ligne)}
-.ligne-colonnes>span:first-child{flex:1}.ligne-colonnes>span:nth-child(2){width:28px;text-align:right}.ligne-colonnes>span:nth-child(3){width:53px;text-align:right}.ligne-colonnes>span:last-child{width:68px;text-align:right}
+
 .ligne-mesure{flex:none;max-width:29%;overflow:hidden;text-overflow:ellipsis;text-align:right;font-size:11px;color:var(--doux);font-variant-numeric:tabular-nums}
 .bilan-champs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;font-size:13px}.bilan-champs>div{min-width:0;overflow-wrap:anywhere}.bilan-champs small{display:block;color:var(--doux);font-size:11px}.champ-libelle{display:block;color:var(--doux);font-size:11px;margin-bottom:4px}
 .bilan-champs select{max-width:100%}
-.ligne-corps .strategie-entete{display:flex;justify-content:space-between;gap:10px}.ligne-corps .strat-chiffres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.ligne-corps .strat-chiffres dd{margin:0}
+.ligne-corps .strategie-entete{display:flex;justify-content:space-between;gap:10px}.ligne-corps .ligne-corps 
 .ligne-corps .seg{cursor:default}.seg-paris .ligne-secondaire{padding:0}.seg-paris .sp{border:0}
 #liste-regler>details.carte{margin:0;border-width:0 0 1px;padding:0;background:transparent}
 #liste-regler>details.carte>summary{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:48px;padding:12px 2px;margin:0;font-size:12px}
 #liste-regler>details.carte[open]{padding-bottom:12px}#liste-regler>details.carte[open]>summary{white-space:normal}
 .page-tete{margin-bottom:10px;gap:8px}.page-tete h2{font-size:24px}.sous-texte{margin:4px 0}.sous-titre{margin:20px 0 6px;font-size:16px}
 .mode-emploi{margin:6px 0 10px}.mode-emploi>summary{min-height:36px;display:flex;align-items:center;font-size:11px}.mode-emploi[open]>summary{margin-bottom:8px}
-.vue-strategies-toggle{margin:6px 0 8px;padding:2px}.vue-strategies-toggle button{min-height:36px}
+
 .puces{gap:4px;margin-bottom:8px}.puces button{min-height:36px;font-size:11px;padding:6px 8px}
 .filtres-strategies{margin-bottom:6px}.filtres-strategies select{min-height:40px}.filtres-strategies .champ label{font-size:11px}
 .notif-choix{min-height:44px;padding:6px 0;font-size:12px}
 .infos{display:flex;gap:12px;flex-wrap:wrap}.infos div{display:flex;gap:6px;align-items:baseline;padding:4px 0;border:0;background:transparent;font-size:11px}.infos b{font-size:16px;margin:0}
-@media(min-width:761px){.ligne-detail>summary{font-size:13px;min-height:44px}.ligne-valeur{width:100px;font-size:13px}.ligne-roi{width:80px}.ligne-volume{width:50px}.ligne-colonnes>span:nth-child(2){width:50px}.ligne-colonnes>span:nth-child(3){width:80px}.ligne-colonnes>span:last-child{width:100px}.ligne-mesure{max-width:25%;font-size:12px}.bilan-champs{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:760px){main{padding-top:16px;padding-left:12px;padding-right:12px}.page-tete.tete-strategies{flex-direction:row;align-items:center;margin-bottom:10px}.page-tete h2{font-size:24px}.grille-filtres{gap:8px;margin-top:8px}.outils-paris{margin-bottom:8px}#strategies-periodes{gap:4px}#strategies-periodes button{min-height:40px;font-size:11px}#strategies-total{font-size:11px}.tete-strategies .sous-texte{font-size:11px}.periode-badge{font-size:11px;padding:4px}.ligne-corps .strategie-entete h3{font-size:14px}}
+@media(min-width:761px){.ligne-detail>summary{font-size:13px;min-height:44px}.ligne-valeur{width:100px;font-size:13px}.ligne-roi{width:80px}.ligne-volume{width:50px}.ligne-mesure{max-width:25%;font-size:12px}.bilan-champs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){main{padding-top:16px;padding-left:12px;padding-right:12px}.page-tete h2{font-size:24px}.grille-filtres{gap:8px;margin-top:8px}.outils-paris{margin-bottom:8px}.periode-badge{font-size:11px;padding:4px}.ligne-corps .strategie-entete h3{font-size:14px}}
 #o-strategies>details.carte{padding:0;border:0;border-bottom:1px solid var(--ligne);background:transparent;margin:0}
 #o-strategies>details.carte>summary{min-height:44px;padding:12px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;font-size:12px}
 #o-strategies>details.carte[open]{padding-bottom:12px}#o-strategies>details.carte[open]>summary{white-space:normal}
@@ -343,7 +308,7 @@ details.carte>summary{font-size:13px;line-height:1.6;padding:2px 0}details.carte
 .ligne-pari>summary>.pari-collecte{grid-column:2/-1;grid-row:5;min-width:0}
 .secondaire-pari>summary>.pari-collecte{grid-column:2/-1;grid-row:4;min-width:0}
 .collecte-ancienne>.collecte-date{color:var(--attente,#a36c15)}.prix-revu{display:block;font-weight:600}
-.ligne-strategie .ligne-volume{width:48px;line-height:1.15}.ligne-volume>small{display:block;font-size:11px;white-space:nowrap;font-weight:400;margin-top:4px}
+.ligne-volume>small{display:block;font-size:11px;white-space:nowrap;font-weight:400;margin-top:4px}
 .bilan-exposition{display:block;font-size:11px;font-weight:400;color:var(--doux);margin-top:4px}
 
 /* Paris : une ligne par pari ; gagné en vert, perdu en brique, « à régler » sur papier foncé. */
@@ -408,10 +373,9 @@ details.carte>summary{font-size:13px;line-height:1.6;padding:2px 0}details.carte
 
 .bilan-avance{margin-top:20px}
 .strategie-regle{margin:2px 0 10px;font-size:13px;color:var(--doux)}
-.strategie-visuelle .strategie-trajectoire{width:100%;text-align:left;margin:0 0 12px}
+
 .grande-courbe{display:block;width:100%;height:auto}.grande-courbe text{font:10px var(--sans);fill:var(--doux)}
-#o-strategies .tete-strategies h2,#o-strategies .tete-strategies .sous-texte{display:none}
-#o-strategies .tete-strategies{justify-content:flex-end;margin-bottom:6px}
+
 :root[data-theme=light]{color-scheme:light}
 
 /* Notifications : appareil, rapidité réelle, interrupteurs par stratégie, dernières alertes. */
@@ -458,7 +422,7 @@ details.carte>summary{font-size:13px;line-height:1.6;padding:2px 0}details.carte
 .mode-mise select,.mode-mise input{font:inherit;font-size:12px;min-height:32px;padding:4px 8px;border:1px solid var(--ligne);background:var(--fond);color:var(--texte);border-radius:0}
 .mode-mise input{width:92px;text-align:right;font-variant-numeric:tabular-nums}
 .bankroll-champ{display:inline-flex;align-items:center;gap:4px}.bankroll-champ i{font-style:normal;color:var(--doux)}
-.bu-periodes .champ,#strategies-periodes .champ{min-width:200px}
+.bu-periodes .champ{min-width:200px}
 body.mise-kelly .mode-mise{outline:1px solid var(--accent);outline-offset:3px;padding:2px 4px}
 /* Bouton « Parier chez … » : lien direct vers la page du match chez le bookmaker (web/liens.js). */
 .lien-bookmaker{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
@@ -480,14 +444,13 @@ body.mise-kelly .mode-mise{outline:1px solid var(--accent);outline-offset:3px;pa
 .page-tete h2,.bu-titre,.sous-titre,.analyse-figure h3,.strategie-entete h3{font-family:var(--serif);font-weight:400;letter-spacing:-.015em}
 .page-tete h2{font-size:40px;line-height:1;letter-spacing:-.02em;margin:0}
 .bu-titre,.sous-titre{font-size:28px;line-height:1.05;margin:36px 0 12px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.bu-titre small,.surtitre,.paris-colonnes,.ligne-colonnes,.bu-entete,th,.mode-mise>span,.puce-sport,.pari-ligue,
+.bu-titre small,.surtitre,.paris-colonnes,.bu-entete,th,.mode-mise>span,.puce-sport,.pari-ligue,
 .bu-kpis span,.analyse-kpis span,.champ label,.grille-filtres label,.outils-horaires label,.analyse-filtres label,.strat-chiffres dt,.libelle-gain,
 .periode-badge,.badge,.sante-mot,.maj,.palette-label{font-family:var(--mono);font-weight:400;font-size:11px;letter-spacing:0;text-transform:none;color:var(--doux)}
 .surtitre{margin:0 0 8px}
 select,input{font-family:var(--sans);text-transform:none;letter-spacing:0}
-td:not(:first-child),.bu-ligne>:not(:first-child),.ligne-cote,.ligne-valeur,.ligne-roi,.ligne-volume,.ligne-mesure,.pari-ref,.ecart,
-.strat-bar-value,.strat-chiffres dd,.notif-mesure b,.notif-alerte>span:last-child b,.infos b,.courbe text,.analyse-courbe text,.grande-courbe text,
-.analyse-barre-tete b,.analyse-legende b,.pari-horaire,.mode-mise button,.vue-strategies-toggle button,nav .nb{font-family:var(--mono);font-variant-numeric:tabular-nums}
+td:not(:first-child),.bu-ligne>:not(:first-child),.ligne-cote,.ligne-valeur,.ligne-roi,.ligne-volume,.ligne-mesure,.pari-ref,.ecart,.strat-chiffres dd,.notif-mesure b,.notif-alerte>span:last-child b,.infos b,.courbe text,.analyse-courbe text,.grande-courbe text,
+.analyse-barre-tete b,.analyse-legende b,.pari-horaire,.mode-mise button,nav .nb{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .bu-kpis b,.analyse-kpis strong,.strategie-apercu strong,.analyse-graph-valeur,.anneau-total{font-family:var(--serif);font-weight:400;letter-spacing:-.03em}
 a{color:var(--texte)}
 button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--texte);outline-offset:2px}
@@ -524,7 +487,7 @@ body.mise-kelly .mode-mise{outline:0;padding:0}
 main{max-width:1440px;padding:28px 48px 56px}
 
 /* Surfaces : pas de cartes, des filets. Un filet d'encre ouvre un bloc, un filet gris sépare ses lignes. */
-.carte,.courbe,.infos div,.bu-table,.bu-kpis>div,.analyse-kpis,.paris-sante,.bandeau-alerte,.vide,.strategie-visuelle,.vue-strategies-toggle{background:transparent}
+.carte,.courbe,.infos div,.bu-table,.bu-kpis>div,.analyse-kpis,.paris-sante,.bandeau-alerte,.vide,.strategie-visuelle{background:transparent}
 .carte,.courbe{border:0;border-top:1px solid var(--texte);padding:16px 0 16px;margin-bottom:16px}
 .bu-table{border:0;border-top:1px solid var(--texte)}
 .bu-ligne{padding:10px 0;border-top:1px solid var(--ligne);grid-template-columns:minmax(0,1fr) 64px 56px 96px 80px;gap:8px;font-size:14px}
@@ -562,19 +525,15 @@ tr:last-child td{border-bottom:1px solid var(--ligne)}tr.total td{background:var
 
 /* Commandes : puces jointes (filtre actif à l'encre), boutons encre, sous-vues soulignées comme les onglets. */
 .puces,.paris-puces,.bu-periodes{gap:0;padding:0 1px 1px 0}
-.puces button,.paris-puces button,.bu-periodes button,#strategies-periodes button{min-height:36px;margin:0 -1px -1px 0;padding:8px 16px;border:1px solid var(--ligne);
+.puces button,.paris-puces button,.bu-periodes button{min-height:36px;margin:0 -1px -1px 0;padding:8px 16px;border:1px solid var(--ligne);
   background:transparent;color:var(--texte);font:600 13px var(--sans)}
-.puces button.actif,.paris-puces button[aria-pressed=true],.bu-periodes button[aria-pressed=true],#strategies-periodes button.actif,#strategies-periodes button[aria-pressed=true]{
+.puces button.actif,.paris-puces button[aria-pressed=true],.bu-periodes button[aria-pressed=true]{
   position:relative;background:var(--texte);border-color:var(--texte);color:var(--fond)}
-#strategies-periodes{gap:0}
-#strategies-legende button{background:transparent;font-weight:400}#strategies-legende button.actif{background:transparent;color:var(--texte);border-color:var(--texte)}
-#strategies-legende button:not(.actif){opacity:.5}
+
 .bilan-onglets{gap:0;padding:0;margin:0 0 20px;background:transparent;border-bottom:1px solid var(--ligne)}
 .bilan-onglets button{border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:transparent;color:var(--doux);font:400 16px var(--sans)}
 .bilan-onglets button[aria-selected=true]{background:transparent;color:var(--texte);font-weight:600;border-bottom-color:var(--texte)}
-.vue-strategies-toggle{gap:0;padding:0;border:1px solid var(--texte)}
-.vue-strategies-toggle button{font-size:12px;font-weight:400;color:var(--texte)}
-.vue-strategies-toggle button[aria-pressed=true]{background:var(--texte);color:var(--fond)}
+
 .btn{background:var(--texte);border:1px solid var(--texte);color:var(--fond);font:600 13px var(--sans);padding:8px 16px}
 .btn.secondaire,.lien-bookmaker.repli{background:transparent;color:var(--texte);border-color:var(--texte)}
 select{border:1px solid var(--ligne);background-color:transparent;color:var(--texte)}
@@ -594,7 +553,7 @@ select{border:1px solid var(--ligne);background-color:transparent;color:var(--te
 .pari-ligne .ligne-cote{font-size:16px;font-weight:600}.pari-ref{font-size:12px;color:var(--doux)}
 .pari-ligne .ligne-valeur{font-size:14px;font-weight:600}
 .ecart{color:var(--vert);font-weight:600}
-.ligne-colonnes{border-bottom:1px solid var(--ligne);border-top:1px solid var(--texte)}
+
 .ligne-nom{font-weight:600}.ligne-volume>small{font-family:var(--sans)}
 .sante-ligne,.notif-mesure,.notif-alerte,.notif-vide,.sante-vide{padding-left:0;padding-right:0}
 #notif-strategies,#pushover-strategies{padding:8px 0 16px;margin:0 0 12px}
@@ -634,7 +593,7 @@ select{border:1px solid var(--ligne);background-color:transparent;color:var(--te
   #bu-reference .bu-ligne{grid-template-columns:minmax(0,1fr) repeat(5,auto);gap:4px 8px;font-size:12px}
   #bu-reference .bu-ligne>:not(:first-child){font-size:11px}#bu-reference .bu-ligne>b{font-size:11px}
   .bu-entete{font-size:11px;letter-spacing:0}
-  .tete-strategies .periode-badge{max-width:none;white-space:nowrap;font-size:11px;letter-spacing:0}
+
   main table:not(.strategies-table) tr:not(.entete-table){background:transparent;border:0;border-top:1px solid var(--ligne);padding:12px 0;margin:0}
   main table:not(.strategies-table) td:not(:first-child)::before{font-family:var(--mono);font-size:11px;letter-spacing:0;text-transform:none}
   main table:not(.strategies-table) tr.total{background:var(--accent-f);border-color:var(--texte)}
@@ -652,9 +611,11 @@ select{border:1px solid var(--ligne);background-color:transparent;color:var(--te
 .acc-kpi strong{display:block;font:400 clamp(38px,4.4vw,60px)/.95 var(--serif);letter-spacing:-.03em;margin:10px 0 6px;white-space:nowrap}
 .acc-kpi span{color:var(--doux);font-size:13px}
 .acc-grille{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:24px;align-items:start}
-.acc-grille>section{min-width:0}.acc-grille .bu-titre{margin-top:0}
-.acc-values{grid-column:1/9;grid-row:1/span 3}
-.acc-top5,.acc-courbe,.acc-derniers{grid-column:9/13;border-top:1px solid var(--texte);padding-top:16px;margin-bottom:28px}
+/* Deux colonnes indépendantes : à gauche les paris (à jouer, boosts, Winamax), à droite le gain cumulé et les derniers résultats. */
+.acc-col{grid-column:1/9;min-width:0}.acc-col-droite{grid-column:9/13}
+.acc-grille>.acc-col>section{min-width:0}.acc-grille .bu-titre{margin-top:0}
+
+.acc-courbe,.acc-derniers{grid-column:9/13;border-top:1px solid var(--texte);padding-top:16px;margin-bottom:28px}
 .acc-values{border-top:1px solid var(--texte);padding-top:16px}
 .acc-pari{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--ligne)}
 .acc-values #acc-values>.acc-pari:first-child{border-top:1px solid var(--texte)}
@@ -665,12 +626,9 @@ select{border:1px solid var(--ligne);background-color:transparent;color:var(--te
 .acc-cote{font:600 16px var(--mono)}.acc-ref{font-size:12px;text-transform:none}
 .acc-ecart{font:600 13px var(--mono);font-style:normal;color:var(--signal)}
 .acc-pari-prix .btn{grid-column:1/-1;margin:2px 0 0}
-.acc-rang{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;gap:8px;align-items:baseline;padding:10px 0;border-top:1px solid var(--ligne)}
-#acc-top5>.acc-rang:first-child{border-top:1px solid var(--texte)}
-.acc-num{font:400 13px var(--mono);color:var(--doux)}.acc-rang-nom{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}.acc-rang-nom b{font-weight:600}
-.acc-rang-gain{font:600 14px var(--mono);text-align:right;white-space:nowrap}.acc-rang small{font:400 12px var(--mono);color:var(--doux);min-width:60px;text-align:right}
-.acc-rang small.neg{color:var(--rouge)}
-.acc-rang small.acc-rang-detail{flex-basis:100%;min-width:0;text-align:left}.acc-rang:has(.acc-rang-detail){grid-template-columns:24px minmax(0,1fr) auto}.acc-rang small span.neg{color:var(--rouge)}.acc-rang small span.pos{color:var(--vert,inherit)}
+
+.acc-num{font:400 13px var(--mono);color:var(--doux)}
+
 .acc-resultat{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--ligne)}
 #acc-derniers>.acc-resultat:first-child{border-top:1px solid var(--texte)}
 .acc-resultat>span{display:flex;flex-direction:column;min-width:0}.acc-resultat b:first-child{font-weight:600;font-size:14px;overflow-wrap:anywhere}
@@ -679,16 +637,14 @@ select{border:1px solid var(--ligne);background-color:transparent;color:var(--te
 .acc-legende{margin:10px 0 8px}
 .acc-courbe .grande-courbe{max-width:none}
 /* Pastilles « meilleur » : ROI (étoile), gain (€), réussite (trèfle), CLV (cible), 50 paris réglés minimum. */
-.medailles{display:inline-flex;gap:4px;align-items:center;flex:none;vertical-align:-2px;margin-left:6px}
-.medailles{flex-wrap:wrap}.ligne-nom .medailles{margin-left:4px;vertical-align:0}
-.ligne-nom+.medailles{margin:0 8px 0 0}
+
 @media(max-width:760px){
-  /* Mobile : chiffres 2×2, puis le Top 5, les values, le gain cumulé et les derniers résultats. */
+  /* Mobile : chiffres 2×2, puis les values, le gain cumulé et les derniers résultats. */
   .acc-kpis{grid-template-columns:1fr 1fr;margin:16px 0 24px}
   .acc-kpi{padding:12px 12px 16px}.acc-kpi:nth-child(odd){padding-left:0;border-left:0}.acc-kpi:nth-child(n+3){border-top:1px solid var(--ligne)}
   .acc-kpi strong{font-size:40px;margin:8px 0 4px}.acc-kpi p{font-size:11px}.acc-kpi span{font-size:12px}
   .acc-grille{display:flex;flex-direction:column}
-  .acc-values{order:1;margin-bottom:28px}.acc-boosts{order:2}.acc-winamax{order:2}.acc-top5{order:3}.acc-courbe{order:4}.acc-derniers{order:5}
+  .acc-values{margin-bottom:28px}
   .acc-pari{grid-template-columns:1fr;gap:8px}
   .acc-pari-prix{grid-template-columns:auto 1fr auto auto;justify-items:start;align-items:center}
   .acc-pari-prix .acc-book{grid-column:1/-1;justify-self:start}
@@ -704,8 +660,8 @@ select{border:1px solid var(--ligne);background-color:transparent;color:var(--te
 button.fraicheur{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 
 /* Note /100 des stratégies (classement) */
-.note-strategie { font-size: 1.15em; }
-.note-mini { font-size: .8em; padding: 0 .35em; margin-left: .3em; border: 1px solid var(--ligne); border-radius: 6px; }
+.note-strategie{ font-size: 1.15em; }
+.note-mini{ font-size: .8em; padding: 0 .35em; margin-left: .3em; border: 1px solid var(--ligne); border-radius: 6px; }
 /* Ligne témoin des courbes (gain attendu, marge du hasard) et son verdict */
 .temoin{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;font-size:12px;color:var(--texte);margin:6px 0 0;line-height:1.35;text-align:left}
 .temoin i{display:inline-block;width:14px;height:0;vertical-align:middle;margin-right:4px;border-top:2px solid var(--serie)}
@@ -715,29 +671,13 @@ button.fraicheur{background:none;border:0;padding:0;font:inherit;color:inherit;c
 .actualisation[hidden]{display:none}.actualisation button{border:1px solid var(--texte);background:var(--texte);color:var(--carte);padding:6px 12px;font-size:12px;min-height:36px;cursor:pointer}
 @media(max-width:760px){.actualisation{left:12px;right:12px;justify-content:space-between;bottom:calc(76px + env(safe-area-inset-bottom))}}
 /* Stratégies recommandées (page Stratégies) */
-.recommandees{margin:4px 0 20px}.recommandees .sous-titre{margin-top:6px}
-.reco-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:10px 0}
-.reco-carte{border:1px solid var(--ligne);border-left:3px solid var(--accent);padding:12px 16px;min-width:0;background:var(--carte)}
-.reco-tete{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
-.reco-rang{font-family:var(--mono);font-size:11px;letter-spacing:0;text-transform:none;color:var(--accent)}
-.reco-carte h3{font-size:16px;margin:0 0 2px;overflow-wrap:anywhere}.reco-detail{font-size:12px;color:var(--doux);margin:0 0 8px;overflow-wrap:anywhere}
-.reco-chiffres{font-size:13px;margin:0 0 4px}.reco-chiffres b{font-size:20px}.reco-preuves{font-size:12px;color:var(--doux);margin:0}
-.reco-tete .btn{font-size:11px;padding:6px 8px}
-.reco-membres,.reco-anciennes{margin:4px 0 8px;padding-left:20px;font-size:13px}.reco-membres small{color:var(--doux)}
-.reco-fusion{max-width:720px}
-details.reco-fusion>summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px;padding-right:24px;position:relative}
-details.reco-fusion>summary::-webkit-details-marker{display:none}
-details.reco-fusion>summary::after{content:"▾";position:absolute;right:0;top:0;color:var(--doux);transition:transform .15s}
-details.reco-fusion[open]>summary::after{transform:rotate(180deg)}
-details.reco-fusion[open]>summary{margin-bottom:8px}
-details.reco-fusion>summary .reco-chiffres{margin:0;font-size:13px}
+
 /* Pause automatique et fiabilité du résultat (cotes/pauses.py, fiabilite dans modele.html) */
 .badge-pause,.fiabilite{display:block;font-size:12px;margin-top:2px}.fiabilite.doux{color:var(--doux)}
 tr.en-pause td{opacity:.7}
 /* Avis d'analyste : à côté de la courbe ouverte d'une stratégie (cotes/analyste.py, calculé à la construction). */
 .strategie-visuelle .strategie-lecture{display:flex;flex-wrap:wrap;gap:16px 20px;align-items:flex-start;margin:0 0 12px}
-.strategie-visuelle .strategie-lecture .strategie-trajectoire{flex:1 1 280px;width:auto;max-width:100%;margin:0;text-align:left}
-.avis-analyste{flex:1 1 220px;min-width:200px;border:1px solid var(--ligne);background:var(--fond);padding:10px 12px}
+
 .avis-kicker{margin:0 0 2px;font-size:11px;letter-spacing:0;text-transform:none;color:var(--doux);font-weight:600}
 .avis-verdict{margin:0 0 8px;font-size:20px;font-weight:600;letter-spacing:-.3px;line-height:1.25}
 .avis-verdict.pos{color:var(--vert)}.avis-verdict.neg{color:var(--rouge)}.avis-verdict.doux{color:var(--doux)}
@@ -762,7 +702,6 @@ tr.en-pause td{opacity:.7}
 .avis-nombres{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;margin:8px 0 0;font-size:12px}
 .avis-nombres dt{color:var(--doux);margin:0}
 .avis-nombres dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-
 
 /* Revue visuelle du 11/11/2026 : réglages repliés, accueil plus direct, couleurs de lecture. */
 .reglages{grid-column:3;grid-row:1;position:relative;justify-self:end;align-self:center}
@@ -791,7 +730,7 @@ tr.en-pause td{opacity:.7}
   .reglages>summary{justify-content:space-between;border:0;border-top:1px solid var(--ligne);padding:8px 0 0}
   .reglages[open] .mode-mise{position:static;width:auto;max-width:none;box-shadow:none;border:0;border-top:1px solid var(--ligne);padding:10px 0 4px;margin-top:8px}
   .reglages .mode-mise{border-top:0;padding:0}
-  .acc-values{order:1}.acc-top5{order:2}.acc-grille>section{width:100%;box-sizing:border-box}
+  .acc-grille>.acc-col,.acc-grille>.acc-col>section{width:100%;box-sizing:border-box}
   .acc-kpis{grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0 20px}
   .acc-kpi,.acc-kpi:nth-child(odd){padding:8px 6px 10px;border-left:1px solid var(--ligne);border-top:0}
   .acc-kpi:first-child{border-left:0;padding-left:0}
@@ -891,7 +830,6 @@ tr.en-pause td{opacity:.7}
 .acc-premier{color:var(--signal);font-weight:600}.acc-pari.acc-prioritaire{box-shadow:inset 3px 0 0 var(--signal)}
 .acc-boosts,.acc-winamax{grid-column:1/9;border-top:1px solid var(--texte);padding-top:16px;margin-bottom:28px}
 .bb-texte{box-sizing:border-box;width:100%;font:12.5px/1.5 var(--mono);color:var(--texte);background:var(--accent-f);border:1px solid var(--ligne);padding:10px;resize:vertical}
-#strategies-recommandees .reco-detail{display:none}
 
 /* Mes stratégies : heures des notifications */
 .mes-heures .heures-tranches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin:8px 0}
@@ -919,7 +857,7 @@ tr.en-pause td{opacity:.7}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--surface:#1B1B17;--surface-2:#23231E;--ombre:none}}
 :root[data-theme=dark]{--surface:#1B1B17;--surface-2:#23231E;--ombre:none}
 body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;-webkit-tap-highlight-color:transparent}
-main :is(b,strong,td,.acc-cote,.acc-ecart,.acc-rang-gain,.acc-resultat>b){font-variant-numeric:tabular-nums}
+main :is(b,strong,td,.acc-cote,.acc-ecart,.acc-resultat>b){font-variant-numeric:tabular-nums}
 :focus-visible{outline:2px solid var(--signal);outline-offset:2px;border-radius:4px}
 
 .haut{background:var(--verre)}
@@ -950,13 +888,12 @@ main :is(b,strong,td,.acc-cote,.acc-ecart,.acc-rang-gain,.acc-resultat>b){font-v
 .acc-kpi,.bu-kpis>div,.acc-kpi:first-child,.bu-kpis>div:first-child{background:var(--surface);border:1px solid var(--bord-doux);border-radius:var(--rayon);padding:16px 16px 16px}
 
 /* Listes : Top, derniers résultats, à régler. */
-.acc-rang,.acc-resultat{padding:12px 4px}
-#acc-top5,#acc-derniers{background:var(--surface);border:1px solid var(--bord-doux);border-radius:var(--rayon);padding:2px 12px}
-#acc-top5>.acc-rang:first-child,#acc-derniers>.acc-resultat:first-child{border-top:0}
+.acc-resultat{padding:12px 4px}
+#acc-derniers{background:var(--surface);border:1px solid var(--bord-doux);border-radius:var(--rayon);padding:2px 12px}
+#acc-derniers>.acc-resultat:first-child{border-top:0}
 .carte,.courbe,table,textarea,select,input:not([type=checkbox]):not([type=radio]),.puces button,.btn{border-radius:var(--rayon-p)}
 .carte,.courbe{background:var(--surface);border-color:var(--bord-doux)}
 textarea{background:var(--surface);border:1px solid var(--bord-doux)}
-.reco-carte{background:var(--surface);border:1px solid var(--bord-doux);border-radius:var(--rayon);box-shadow:inset 3px 0 0 var(--texte)}
 
 /* Sous-onglets du bilan : contrôle segmenté. */
 .bilan-onglets{background:transparent!important;border:0;border-top:1px solid var(--texte);border-bottom:1px solid var(--ligne);border-radius:0;padding:0;gap:0}
@@ -1025,18 +962,16 @@ textarea{background:var(--surface);border:1px solid var(--bord-doux)}
   ::view-transition-old(root),::view-transition-new(root){animation:none!important}
 }
 
-
 /* Manchette : le nom du site en serif, comme la une d'un quotidien financier. */
 .haut h1{font:400 24px/1 var(--serif);letter-spacing:-.01em}
 
 /* Alignements : nom de stratégie sur une ligne, étiquettes dessous (plus de badge coupé ni de médaille hors écran),
    en-têtes de colonnes calés sur les chiffres, liste Pushover sans fond pour que le texte ne colle pas à un bord. */
-.ligne-strategie .ligne-nom{display:flex;flex-direction:column;gap:4px;overflow:visible;white-space:normal}
 .ligne-titre{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ligne-badges{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.ligne-badges:empty{display:none}
-.ligne-badges .medailles{margin:0;gap:4px}
+
 @media(max-width:760px){
-  .ligne-colonnes>span:nth-child(2){width:48px}
+
   .bu-ligne{grid-template-columns:minmax(0,1fr) 38px 46px 64px 56px}
   .bu-entete{letter-spacing:0}
 }
@@ -1111,7 +1046,7 @@ body{background:var(--fond);font:400 14px/1.5 var(--sans)}
 .bu-titre,.sous-titre,.analyse-figure h3,.strategie-entete h3,.strategie-visuelle .strategie-entete h3,.ligne-corps .strategie-entete h3{
   font:600 20px/1.3 var(--sans);letter-spacing:0}
 .bu-titre,.sous-titre{margin:40px 0 12px}
-.bu-titre small,.surtitre,.paris-colonnes,.ligne-colonnes,.bu-entete,th,.mode-mise>span,.mode-mise label,.puce-sport,.pari-ligue,
+.bu-titre small,.surtitre,.paris-colonnes,.bu-entete,th,.mode-mise>span,.mode-mise label,.puce-sport,.pari-ligue,
 .bu-kpis span,.analyse-kpis span,.champ label,.grille-filtres label,.outils-horaires label,.analyse-filtres label,.strat-chiffres dt,.libelle-gain,
 .periode-badge,.sante-mot,.maj,.palette-label,.acc-kpi p,.une-date,.cv-seance,.cv-chaleur-tete{
   font:400 12px/1.4 var(--sans);letter-spacing:0;text-transform:none;color:var(--doux)}
@@ -1138,12 +1073,12 @@ body{background:var(--fond);font:400 14px/1.5 var(--sans)}
 .fraicheur::before{border-radius:50%}
 
 /* Surfaces : une seule marche au-dessus du fond, un filet à 9-10 %, coins à 12 (cartes) et 8 (contrôles). */
-.carte,.courbe,.acc-kpi,.bu-kpis>div,#acc-top5,#acc-derniers,.reco-carte,
+.carte,.courbe,.acc-kpi,.bu-kpis>div,#acc-derniers,
 #acc-values>.acc-pari,#acc-boosts>.acc-pari,#acc-winamax>.acc-pari,#bo-actuels>.acc-pari,.acc-values #acc-values>.acc-pari:first-child{
   background:var(--surface);border:1px solid var(--ligne);border-radius:var(--rayon);box-shadow:none}
 .carte,.courbe{padding:16px 20px}
-.reco-carte{box-shadow:none}
-.acc-top5,.acc-courbe,.acc-derniers,.acc-values,.carte,.courbe,.bu-table,table,.paris-colonnes,.ligne-colonnes,.analyse-figure,.analyse-kpis,
+
+.acc-courbe,.acc-derniers,.acc-values,.carte,.courbe,.bu-table,table,.paris-colonnes,.analyse-figure,.analyse-kpis,
 .paris-sante,.bandeau-alerte,.bu-kpis,.acc-kpis{border-top-color:var(--ligne)}
 .bu-table,table{border-top:1px solid var(--ligne)}
 tr.total td{border-top-color:var(--filet)}
@@ -1151,9 +1086,9 @@ tr.total td{border-top-color:var(--filet)}
 .explication{background:var(--surface);border:1px solid var(--ligne);border-radius:var(--rayon);box-shadow:none;padding:16px 20px;color:var(--doux)}
 .explication b,.explication strong{color:var(--texte);font-weight:600}
 .explication-pli>summary>span{border-color:var(--filet);font-weight:600;color:var(--doux)}
-.btn,.puces button,.paris-puces button,.bu-periodes button,#strategies-periodes button,select,textarea,input:not([type=checkbox]):not([type=radio]){border-radius:var(--rayon-p)}
-.puces,.paris-puces,.bu-periodes,#strategies-periodes{gap:4px}
-.puces button,.paris-puces button,.bu-periodes button,#strategies-periodes button{margin:0;border-color:var(--ligne);font:600 13px var(--sans);transition:background-color .15s var(--ease),color .15s var(--ease)}
+.btn,.puces button,.paris-puces button,.bu-periodes button,select,textarea,input:not([type=checkbox]):not([type=radio]){border-radius:var(--rayon-p)}
+.puces,.paris-puces,.bu-periodes{gap:4px}
+.puces button,.paris-puces button,.bu-periodes button{margin:0;border-color:var(--ligne);font:600 13px var(--sans);transition:background-color .15s var(--ease),color .15s var(--ease)}
 .btn{font:600 13px var(--sans);transition:background-color .15s var(--ease),border-color .15s var(--ease)}
 .btn:active{transform:scale(.98)}
 .acc-pari-prix .btn,.lien-bookmaker.btn{background:transparent;border:1px solid var(--filet);color:var(--texte);font-weight:600}
@@ -1292,7 +1227,7 @@ details.aide>summary,.notif-filtre{min-height:24px}
   .dec-preuve{position:relative;display:inline-flex;align-items:center;min-height:36px;padding:6px 10px}
   .dec-preuve::after{content:"";position:absolute;inset:-4px 0}
   .acc-lien::after{inset:-13px -4px}
-  .filtres select,.vue-strategies-toggle button{min-height:44px}
+  .filtres select{min-height:44px}
 }
 /* Téléphone : textes d'aide et libellés de commandes à 12-13 px au lieu de 11 (lisibilité, retour du 24/11). */
 @media(max-width:760px){

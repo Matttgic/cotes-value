@@ -6,7 +6,7 @@ Le gain d'un pari suit ``cotes.reglement.gain`` (demi-gains, remboursés). Les p
 """
 from __future__ import annotations
 
-from .laboratoire import heure
+from .temps import instant as heure
 from .reglement import GAIN, gain as gain_reglement
 
 BANKROLL = 1000.0

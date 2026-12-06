@@ -7,24 +7,8 @@ from pathlib import Path
 from cotes import comparaison
 from cotes.controle import ORDRE_REFERENCES
 from cotes.direct import matchbook as mb
-from cotes.laboratoire import REGLES
-from cotes.simulation import MISE, REFERENCES, STRATEGIE, bilan, placer
-from cotes.strategie_chatgpt import CHATGPT, paris_chatgpt
-from cotes.strategie_coeur import COEUR
-from cotes.strategie_conseil import CONSEIL_RETARD
-from cotes.strategie_defi import REFERENCES_DEFI_1, REFERENCES_DEFI_4, paris_defi_1, paris_defi_4
-from cotes.strategie_eden import EDEN, paris_eden
-from cotes.strategie_gemini import GEMINI, paris_gemini
-from cotes.strategie_grok import (GROK_9, GROK_10, REFERENCES_SHARP, paris_grok_9, paris_grok_10)
-from cotes.strategie_jules import JULES, paris_jules
-from cotes.strategie_jules_v2 import JULES_V2, paris_jules_v2
-from cotes.strategie_liquidite import LIQUIDITE
-from cotes.strategie_m3 import M3, paris_m3
-from cotes.strategie_qwen import REGLE as QWEN
-from cotes.strategies_prudentes import selections_prudentes
+from cotes.simulation import MISE, REFERENCES, bilan, placer
 from scripts import cycle
-from tests.test_strategie_defi import PIN, PIN4
-from tests.test_strategie_jules_v2 import pari
 
 ICI = Path(__file__).parent
 DOC = json.loads((ICI / "fixtures" / "matchbook_events.json").read_text())
@@ -289,71 +273,7 @@ def test_table_separee_du_consensus():
         for o in op if o["reference"] in ("Pinnacle", "Betfair", "Consensus")}
 
 
-def _choisis(fonction, paris):
-    retenus = fonction(paris)
-    return {p["id"] for p in paris if id(p) in retenus}
-
-
-def _jumeau(reference, pid="pin"):
-    return pari(pid, **{**PIN, "reference": reference})
-
-
-def test_strategies_sans_matchbook_selections_inchangees():
-    comme_pinnacle = _jumeau("Pinnacle", "seul")
-    assert paris_grok_9([comme_pinnacle]) == {id(comme_pinnacle)}
-    assert paris_defi_1([comme_pinnacle]) == {id(comme_pinnacle)}
-    mb_seul = _jumeau("Matchbook", "seul")
-    assert paris_grok_9([mb_seul]) == set()
-    assert paris_grok_10([mb_seul]) == set()
-    assert paris_defi_1([mb_seul]) == set()
-    vrai = pari("gros", **PIN4)
-    gros = pari("gros", **{**PIN4, "reference": "Matchbook"})
-    assert paris_defi_4([vrai]) == {id(vrai)}
-    assert paris_defi_4([gros]) == set()
-
-    def fiche(reference, pid):
-        p = pari(pid, **{**PIN, "reference": reference})
-        return p
-
-    pin = fiche("Pinnacle", "pin")
-    mb_pari = fiche("Matchbook", "mbx")
-    mb_pari.update(domicile=pin["domicile"], exterieur=pin["exterieur"],
-                   match_reference=pin["match_reference"], match_id=pin["match_id"])
-    seul = {cle: {p["id"] for p in [pin] if id(p) in ids}
-            for cle, ids in selections_prudentes([pin]).items()}
-    pin2 = fiche("Pinnacle", "pin")
-    mb2 = fiche("Matchbook", "mbx")
-    mb2.update(domicile=pin2["domicile"], exterieur=pin2["exterieur"],
-               match_reference=pin2["match_reference"], match_id=pin2["match_id"])
-    avec = {cle: {p["id"] for p in [pin2, mb2] if id(p) in ids}
-            for cle, ids in selections_prudentes([pin2, mb2]).items()}
-    assert avec == seul
-    assert all("mbx" not in ids for ids in avec.values())
-
-    selecteurs = (paris_chatgpt, paris_gemini, paris_jules, paris_jules_v2,
-                  paris_eden, paris_m3)
-    for fonction in selecteurs:
-        a = fiche("Pinnacle", "pin")
-        b = fiche("Pinnacle", "pin")
-        c = fiche("Matchbook", "mbx")
-        c.update(domicile=b["domicile"], exterieur=b["exterieur"],
-                 match_reference=b["match_reference"], match_id=b["match_id"])
-        assert _choisis(fonction, [b, c]) == _choisis(fonction, [a])
-        assert "mbx" not in _choisis(fonction, [b, c])
-
-    assert STRATEGIE["references"] == ("Pinnacle", "Betfair", "Polymarket")
-    assert REFERENCES_SHARP == ("Pinnacle", "Betfair", "Polymarket")
-    assert GROK_9["reference"] == "Pinnacle" and GROK_10["reference"] == "Polymarket"
-    assert REFERENCES_DEFI_1 == ("Pinnacle", "Betfair", "Polymarket")
-    assert REFERENCES_DEFI_4 == ("Pinnacle",)
-    for regle in (GEMINI, JULES_V2, M3, EDEN, CONSEIL_RETARD):
-        assert "Matchbook" not in regle["references"]
-    assert CHATGPT["reference"] == "Pinnacle"
-    assert JULES["reference"] == "Pinnacle"
-    assert COEUR["reference"] == "Pinnacle"
-    assert LIQUIDITE["reference"] == "Pinnacle"
-    assert QWEN["references"] == {"Pinnacle"}
-    assert {r.reference for r in REGLES} <= {"Pinnacle", "Polymarket"}
+def test_matchbook_hors_de_l_ordre_des_references():
     assert "Matchbook" not in ORDRE_REFERENCES
 
 
@@ -363,7 +283,6 @@ def test_filtre_reference_et_liste_des_bilans():
     assert 'Matchbook:"Matchbook "' in texte
     assert 'champ === "reference" ? [...(D.references || []), ...depuisFiches]' in texte
     assert 'k === "reference") return p.unique_bilan === true && p.reference === v' in texte
-    assert "<option>Matchbook</option>" not in texte.split('id="strategies-ref"')[1].split("</select>")[0]
 
 
 def test_cycle_off_shadow_403_et_exception(monkeypatch):

@@ -7,9 +7,8 @@ import math
 import os
 from datetime import datetime, timezone
 
-from cotes.alertes.webhook import _fr, message_ntfy
-from cotes.notifications import NOMS, PIN2
-from cotes.recap_jouables import mise_arrondie
+from cotes.alertes.webhook import message_ntfy
+from cotes.notifications import NOMS
 from cotes.simulation import facteur_sources
 
 
@@ -28,18 +27,13 @@ def strategies_pushover(env=None) -> tuple[set[str], list[str]]:
 
 def alertes_pushover(flux: dict, paris: list[dict], envoyes: dict, choisies: set[str],
                      maintenant: datetime | None = None, amorcage: bool = False) -> list[dict]:
-    """Alertes des stratégies cochées pas encore envoyées, les plus récentes d'abord. ``amorcage`` (premier passage,
-    aucun fichier d'envois) : les re-décisions anciennes sont seulement mémorisées, pour ne pas inonder le téléphone."""
-    from cotes.notifications import alertes_recheck
+    """Alertes des stratégies cochées pas encore envoyées, les plus récentes d'abord. ``paris``, ``maintenant`` et
+    ``amorcage`` : gardés pour les appels existants (les re-décisions du laboratoire sont retirées le 06/12/2026)."""
     vues, out = set(envoyes), []
-    rechecks = alertes_recheck(paris, PIN2, maintenant) if PIN2 in choisies else []
-    for a in [x for x in flux.get("alertes", []) if set(x.get("strategies", [])) & choisies] + rechecks:
+    for a in [x for x in flux.get("alertes", []) if set(x.get("strategies", [])) & choisies]:
         if a["id"] in vues:
             continue
         vues.add(a["id"])
-        if amorcage and a.get("recheck"):
-            envoyes[a["id"]] = ""             # mémorisé sans envoi
-            continue
         cles, noms = a.get("strategies") or [], a.get("labels") or []
         if len(cles) == len(noms):          # seules les stratégies cochées sont nommées (une mise chacune)
             a = {**a, "labels": [n for k, n in zip(cles, noms) if k in choisies]}
@@ -61,28 +55,6 @@ def _bankroll(env) -> float:
     except ValueError:
         return BANKROLL_REFERENCE
     return b if 10 <= b <= 1_000_000 else BANKROLL_REFERENCE
-
-
-METHODE_CLAUDE = "claude_humain"
-
-
-METHODE_ECART_MIN = 1.03          # on ne joue plus si l'écart est tombé sous 3 %
-
-
-METHODE_MISE = 0.01               # 1 % de la bankroll
-
-
-def ligne_methode_claude(a: dict, env) -> str:
-    """Alerte de « Claude · Méthode humaine » : la cote minimale à jouer (écart 3 %) et la mise (1 % de
-    ``PUSHOVER_BANKROLL``), déjà calculées. Vide pour les autres stratégies."""
-    if METHODE_CLAUDE not in (a.get("strategies") or []):
-        return ""
-    juste = a.get("cote_juste")
-    if not isinstance(juste, (int, float)) or isinstance(juste, bool) or juste <= 1:
-        return ""
-    cote_min = math.ceil(round(juste * METHODE_ECART_MIN * 100, 6)) / 100
-    mise = mise_arrondie(_bankroll(env) * METHODE_MISE)
-    return f"Méthode Claude : jouer si cote ≥ {_fr(cote_min, 2)} · mise {mise} €"
 
 
 SITE = "https://matttgic.github.io/cotes-value/"
@@ -133,9 +105,6 @@ def message_pushover(a: dict, env=None, maintenant: datetime | None = None) -> d
         a = {**a, "mise_kelly": round(kelly * _bankroll(env) / BANKROLL_REFERENCE, 2)}
     mises = a.get("mises") if isinstance(a.get("mises"), int) and not isinstance(a.get("mises"), bool) else 1
     titre, corps = message_ntfy(a, mises, 10.0 * _bankroll(env) / BANKROLL_REFERENCE)
-    methode = ligne_methode_claude(a, env)
-    if methode:
-        corps = corps + "\n" + methode
     noms = [str(x) for x in (a.get("labels") or [])]
     ligne = f"\n{len(noms)} stratégie{'s' if len(noms) > 1 else ''} : {', '.join(noms)}" if noms else ""
     texte = (corps + ligne)[:1000 - 400]

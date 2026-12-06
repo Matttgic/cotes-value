@@ -13,15 +13,11 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[2]
 
-from cotes.simulation import (REFERENCES, SIMULATIONS, STRATEGIE, TRANCHES, bilan,  # noqa: E402
-                              bilan_filtres, bilan_plafond, bilan_tranches, moyennes_ecarts, paris_strategie,
-                              premiers_par_selection, profil_horaire, REGLES, clv_finale, segments, tranche)
-from cotes.convergence import (CONVERGENCE, STRATEGIES, selections, paris_convergence,
-                               valider_actuelles)  # noqa: E402
-from cotes.strategies_prudentes import VARIANTES, selections_prudentes  # noqa: E402
-from cotes.strategies import registre as registre_strategies  # noqa: E402
-from cotes.strategie_recommandee import FUSIONS_AUTO, RECOMMANDEE_FUSION, charger_fusions, paris_fusion  # noqa: E402
-from cotes.reglement import GAIN, taux_manuel  # noqa: E402
+from cotes.simulation import (REFERENCES, SIMULATIONS, TRANCHES, bilan,  # noqa: E402
+                              bilan_filtres, bilan_plafond, bilan_tranches, moyennes_ecarts,
+                              premiers_par_selection, profil_horaire, REGLES, clv_finale, segments, tranche,
+                              attendu_et_variance)
+from cotes.reglement import taux_manuel  # noqa: E402
 from cotes.sources_resultats import ou_chercher  # noqa: E402
 from cotes.stockage import lire_archives, fusionner_paris  # noqa: E402
 from cotes.simulation import (COTE_MAX_PRISE, KELLY_BANKROLL_CONSEIL, PLAFOND_TICKET, SOURCES_MAX,  # noqa: E402
@@ -30,32 +26,17 @@ from cotes.simulation import (COTE_MAX_PRISE, KELLY_BANKROLL_CONSEIL, PLAFOND_TI
 from cotes import liens as liens_mod  # noqa: E402
 from cotes import winamax_suivi as winamax_suivi_mod  # noqa: E402
 from cotes.alertes import bankroll as bankroll_auto  # noqa: E402
-from cotes.strategie_chatgpt import CHATGPT, paris_chatgpt  # noqa: E402
-from cotes.strategie_gemini import GEMINI, paris_gemini  # noqa: E402
-from cotes.strategie_jules import JULES, paris_jules  # noqa: E402
-from cotes.strategie_jules_v2 import JULES_V2, paris_jules_v2  # noqa: E402
-from cotes.strategie_eden import EDEN, paris_eden  # noqa: E402
-from cotes.strategie_qwen import QWEN, paris_qwen  # noqa: E402
-from cotes.strategie_m3 import M3, paris_m3  # noqa: E402
-from cotes.laboratoire import (DEBUT_ETUDE, DEBUT_SUIVI, PERIODES, REGLES as REGLES_LABO,  # noqa: E402
-                              attendu_et_variance, courbe, evaluer, heure, resume, selectionner, suivi_futur)
-from cotes.pauses import RETIREES  # noqa: E402
+from cotes.temps import instant as heure  # noqa: E402
 from cotes.mises import (METHODES as METHODES_MISE, MODE_DEFAUT, MODES_BILAN, MODES_INTEGRES,  # noqa: E402
                          comparer as comparer_mises, mise_du_mode)
 from cotes.securite import json_public
 from cotes.protection import calculer, mettre_a_jour_pannes, proteger_strategies  # noqa: E402
-from cotes.analyste import SEUILS as SEUILS_AVIS, alleger_avis, annoter_avis, reference_avis  # noqa: E402
 from cotes import notifications as notifications_mod  # noqa: E402
 from cotes import ordres as ordres_mod  # noqa: E402
 from cotes import inconnus as inconnus_mod  # noqa: E402
 from cotes import surebets as surebets_mod  # noqa: E402
 from cotes import boosts as boosts_mod  # noqa: E402
 from cotes.alertes import promos as promos_mod  # noqa: E402
-
-
-# Les variantes sont des comparateurs supplémentaires, jamais des votes de base.
-BADGES_COMPARATEURS = [(cle, nom) for cle, _, _, nom, _ in STRATEGIES] + [
-    (v["cle"], v["nom"]) for v in VARIANTES]
 
 
 def _lire(chemin: Path, defaut):
@@ -278,12 +259,6 @@ def selection_paris(paris: list[dict], en_cours: int = EN_COURS_AFFICHES,
     plus récente à la plus ancienne, nombre total de fiches, valeurs des filtres calculées sur TOUS les
     paris)."""
     groupes: dict[tuple, list[dict]] = {}
-    strategie = paris_strategie(paris)
-    chatgpt = paris_chatgpt(paris)
-    gemini = paris_gemini(paris)
-    jules = paris_jules(paris)
-    jules_v2 = paris_jules_v2(paris)
-    eden = paris_eden(paris)
     for p in paris:
         groupes.setdefault(cle_fiche(p), []).append(p)
     fiches = []
@@ -297,12 +272,6 @@ def selection_paris(paris: list[dict], en_cours: int = EN_COURS_AFFICHES,
             sites = ou_chercher(lignes[0].get("sport"), lignes[0].get("ligue"))
             if sites:
                 f["trace"].append("Score à chercher sur : " + ", ".join(f"{x['nom']} ({x['url']})" for x in sites) + ".")
-        f["strategie"] = any(id(r) in strategie for r in lignes)
-        f["chatgpt"] = any(id(r) in chatgpt for r in lignes)
-        f["gemini"] = any(id(r) in gemini for r in lignes)
-        f["jules"] = any(id(r) in jules for r in lignes)
-        f["jules_v2"] = any(id(r) in jules_v2 for r in lignes)
-        f["eden"] = any(id(r) in eden for r in lignes)
         f["tranche"] = tranche(f["cote"]) if f.get("cote") else None
         fiches.append(f)
     recents = lambda champ: lambda f: f.get(champ) or ""      # noqa: E731
@@ -310,10 +279,6 @@ def selection_paris(paris: list[dict], en_cours: int = EN_COURS_AFFICHES,
     finis = sorted((f for f in fiches if f["statut"] not in ("en_cours", "a_regler")), key=recents("regle_le"),
                    reverse=True)
     gardees = ouverts[:en_cours] + finis[:regles] + [f for f in fiches if f["a_regler"]]
-    # Les filtres ChatGPT et Gemini donnent accès à l'ensemble de leurs paris, même si les
-    # simulations très volumineuses ont repoussé une fiche hors des plus récentes.
-    deja = {id(f) for f in gardees}
-    gardees += [f for f in fiches if (f["chatgpt"] or f["gemini"] or f["jules"] or f["jules_v2"] or f["eden"]) and id(f) not in deja]
     gardees.sort(key=recents("detecte"), reverse=True)
     valeurs = {f: sorted({str(p.get(c)) for p in paris if p.get(c) is not None}) for f, c in CHAMPS_FILTRES.items()}
     return gardees, len(fiches), valeurs
@@ -324,13 +289,7 @@ def courbes(paris: list[dict]) -> dict[str, list]:
     réglés dans l'ordre du règlement, chacun en [minute du règlement, gain, simulation, gain attendu, variance] (la
     page fait le cumul selon les simulations choisies). Gain attendu = mise × (cote / cote juste − 1) : ce que
     le pari rapporte en moyenne si la cote juste est exacte ; la variance donne la marge du hasard autour."""
-    uniques, strategie = premiers_par_selection(paris), paris_strategie(paris)
-    chatgpt = paris_chatgpt(paris)
-    gemini = paris_gemini(paris)
-    jules = paris_jules(paris)
-    jules_v2 = paris_jules_v2(paris)
-    eden = paris_eden(paris)
-    qwen = paris_qwen(paris)
+    uniques = premiers_par_selection(paris)
     out: dict[str, list] = {}
     regles = [p for p in paris if p.get("statut") not in ("en_cours", "a_regler") and p.get("regle_le")]
     regles.sort(key=lambda p: (p["regle_le"], p.get("debut") or ""))
@@ -345,14 +304,7 @@ def courbes(paris: list[dict]) -> dict[str, list]:
         point = [t, round(p.get("gain") or 0, 2), p.get("simulation"), attendu,
                  round(variance) if variance >= 10 else round(variance, 2)]
         vues = ([p["reference"], "Toutes"]
-                + (["Uniques"] if id(p) in uniques else [])
-                + ([STRATEGIE["nom"]] if id(p) in strategie else [])
-                + ([CHATGPT["nom"]] if id(p) in chatgpt else [])
-                + ([GEMINI["nom"]] if id(p) in gemini else [])
-                + ([JULES["nom"]] if id(p) in jules else [])
-                + ([JULES_V2["nom"]] if id(p) in jules_v2 else [])
-                + ([EDEN["nom"]] if id(p) in eden else [])
-                + ([QWEN["nom"]] if id(p) in qwen else []))
+                + (["Uniques"] if id(p) in uniques else []))
         for v in vues:
             out.setdefault(v, []).append(point)
     return out
@@ -390,28 +342,6 @@ def paris_a_venir_des_segments(paris: list[dict], maintenant: datetime | None = 
              p.get("sport"), p.get("reference")] for p in venir]
 
 
-def enrichir_comparateurs(paris: list[dict], laboratoire: dict, maintenant: str) -> None:
-    """Les nouveaux comparateurs fonctionnent aussi avec l'ancien JSON figé."""
-    releve = laboratoire.get("releve") or maintenant
-    observes = [p for p in paris if heure(p.get("detecte")) and heure(p["detecte"]) <= heure(releve)]
-    historiques = selections(observes, depuis=DEBUT_ETUDE)
-    historiques["convergence"] = paris_convergence(observes, historiques, depuis=DEBUT_ETUDE)
-    historiques.update(selections_prudentes(observes, depuis=DEBUT_ETUDE, bases=historiques))
-    comparateurs = laboratoire.setdefault("comparateurs", {})
-    for cle, nom in BADGES_COMPARATEURS + [("convergence", CONVERGENCE["nom"])]:
-        if nom in comparateurs and nom != "M3 (rejeu)":
-            continue
-        rows = [p for p in observes if id(p) in historiques[cle]]
-        commun = [p for p in rows if heure(p.get("debut"))
-                  and heure(DEBUT_ETUDE) <= heure(p["debut"]) < heure(PERIODES[-1][2])]
-        # Pas d'intervalle prétendant ces paris corrélés indépendants.
-        stats = {}
-        for periode, debut, fin in PERIODES:
-            partie = [p for p in rows if heure(debut) <= heure(p["debut"]) < heure(fin)]
-            stats[periode] = resume(partie, fin if periode != "test" else releve, incertitude=False)
-        comparateurs[nom] = {**stats, "ensemble": resume(commun, releve, incertitude=False)}
-
-
 def paris_en_mise(paris: list[dict], mode: str) -> list[dict]:
     """Copies des paris misés dans un mode du sélecteur (cotes/mises.py, MODES_BILAN) : mise propre, gain réglé
     proportionnel (le gain suit la mise).
@@ -432,250 +362,26 @@ def paris_en_mise_kelly(paris: list[dict]) -> list[dict]:
     return paris_en_mise(paris, "kelly")
 
 
-def catalogue_paris(paris: list[dict], retenus: dict[str, set[int]], regles: dict[str, set[int]] | None = None) -> dict:
+def catalogue_paris(paris: list[dict], retenus: dict[str, set[int]]) -> dict:
     """Toutes les prises, en colonnes compactes ; le navigateur ne rend que 50 cartes.
 
     Une ligne = une prise enregistrée (référence comprise), prix/date exacts.
     La CLV exportée est uniquement celle de clôture validée, comme dans le bilan.
     """
-    champs = list(CHAMPS_FICHE) + ["simulation", "tranche", "strategies", "convergence", "mise", "mise_kelly", "unique_bilan", "regles",
-                                    "sources"]
-    regles = regles or {}
+    champs = list(CHAMPS_FICHE) + ["simulation", "tranche", "strategies", "mise", "mise_kelly", "unique_bilan", "sources"]
     uniques = premiers_par_selection(paris)
     sources = sources_par_selection(paris)
-    convergents = paris_convergence(paris, retenus)
     rows = []
     for p in sorted(paris, key=lambda p: p.get("detecte") or "", reverse=True):
         f = fiche(p)
         f.update(simulation=p.get("simulation"), clv=clv_finale(p), tranche=tranche(p["cote"]) if p.get("cote") else None,
-                 strategies=[cle for cle in retenus if id(p) in retenus[cle]], convergence=id(p) in convergents,
+                 strategies=[cle for cle in retenus if id(p) in retenus[cle]],
                  mise=p.get("mise"), mise_kelly=mise_du_mode("kelly", p), unique_bilan=id(p) in uniques,
-                 regles=[cle for cle in regles if id(p) in regles[cle]],      # règles Pinnacle/Polymarket (« Mes stratégies »)
                  # références jouées qui ont repéré la cote à sa décision (charger_entrees), sinon toutes
                  sources=p["sources_jouees"] if isinstance(p.get("sources_jouees"), int)
                  else len(sources.get(cle_selection_unique(p)) or ()) or 1)
         rows.append([f[k] for k in champs])
     return {"champs": champs, "lignes": rows}
-
-
-def navigation_strategies(paris: list[dict], laboratoire: dict, maintenant: str) -> dict:
-    """Relie les lignes du laboratoire aux paris exacts, sans perdre les anciens paris.
-
-    Les IDs historiques des règles viennent du relevé *figé* ; les sélections
-    prospectives sont recalculées sur les prises, jamais sur les résultats.
-    Les comparateurs historiques sont des rejeux et restent distingués de leurs
-    sélections officielles. Le dictionnaire envoyé au mobile ne contient que les
-    paris appartenant à au moins une stratégie, sans limitation aux 600 fiches.
-    """
-    from cotes.laboratoire import claude_rejouee
-
-    index = {p["id"]: p for p in paris if p.get("id")}
-    def ids(lignes):
-        return list(dict.fromkeys(p["id"] for p in lignes if p.get("id") in index))
-
-    dates = [(nom, heure(debut), heure(fin)) for nom, debut, fin in PERIODES]
-    debut_historique, fin_historique = dates[0][1], dates[-1][2]
-    releve = heure(laboratoire.get("releve")) or heure(maintenant)
-    observes = [p for p in paris if heure(p.get("detecte")) and heure(p.get("debut"))
-                and heure(p["detecte"]) <= releve]
-    passe = [p for p in observes if debut_historique <= heure(p["debut"]) < fin_historique]
-    passe_ids = {id(p) for p in passe}
-    futur = [p for p in paris if heure(p.get("detecte"))
-             and heure(DEBUT_SUIVI) <= heure(p["detecte"]) < heure(maintenant)]
-    selection = {}
-    toutes = set()
-
-    def enregistrer(nom: str, historique: list[dict], futur_lignes: list[dict]):
-        repartition = {"ensemble": ids(historique), "futur": ids(futur_lignes)}
-        for periode, debut, fin in dates:
-            repartition[periode] = ids(p for p in historique
-                                      if heure(p.get("debut")) and debut <= heure(p["debut"]) < fin)
-        selection[nom] = repartition
-        toutes.update(id_pari for li in repartition.values() for id_pari in li)
-
-    for resultat, regle in zip(laboratoire.get("resultats", []), REGLES_LABO):
-        assert resultat["regle"]["id"] == regle.id
-        historique = [index[x] for x in resultat.get("ids_selections", []) if x in index
-                      and id(index[x]) in passe_ids]
-        enregistrer(regle.id, historique, calculer(regle.id, lambda: selectionner(futur, regle, DEBUT_SUIVI), list))
-
-    # Une sélection calculée une fois, pas une fois par fiche. Les paris observés
-    # hors période gardent leur place dans les plafonds journaliers des rejeux.
-    historiques = {
-        "Claude (rejeu)": calculer("Claude (rejeu)", lambda: {id(p) for p in claude_rejouee(observes)}),
-        "ChatGPT v1 (rejeu)": paris_chatgpt(observes, depuis=DEBUT_ETUDE),
-        "Gemini Argon v1 (rejeu)": paris_gemini(observes, depuis=DEBUT_ETUDE),
-        "JULES EDGE v1 (rejeu)": paris_jules(observes, depuis=DEBUT_ETUDE),
-        "JULES EDGE v2 (rejeu)": paris_jules_v2(observes, depuis=DEBUT_ETUDE),
-        "Eden (rejeu)": paris_eden(observes, depuis=DEBUT_ETUDE),
-        "M3 (rejeu)": paris_m3(observes, depuis=DEBUT_ETUDE),
-    }
-    # sélections officielles des 7 bases, dans l'ordre du registre (cotes/strategies/registre.py)
-    officiels = {s.ligne: s.selectionner(paris) for s in registre_strategies.par_famille("base")}
-    cles = {nom: cle for cle, _, _, nom, _ in STRATEGIES}
-    historiques[CONVERGENCE["nom"]] = paris_convergence(
-        observes, {cles[nom]: ids for nom, ids in historiques.items()}, depuis=DEBUT_ETUDE)
-    officiels[CONVERGENCE["nom"]] = paris_convergence(
-        paris, {cles[nom]: ids for nom, ids in officiels.items()})
-    bases_historiques = {cles[nom]: historiques[nom] for nom in cles}
-    bases_officielles = {cles[nom]: officiels[nom] for nom in cles}
-    historiques_prudents = selections_prudentes(observes, depuis=DEBUT_ETUDE, bases=bases_historiques)
-    officiels_prudents = selections_prudentes(paris, bases=bases_officielles)
-    for v in VARIANTES:
-        historiques[v["nom"]] = historiques_prudents[v["cle"]]
-        officiels[v["nom"]] = officiels_prudents[v["cle"]]
-    for nom, historique_ids in historiques.items():
-        if nom in laboratoire.get("comparateurs", {}):
-            enregistrer(nom, [p for p in passe if id(p) in historique_ids],
-                        [p for p in futur if id(p) in officiels[nom]])
-
-    # Courbes de toutes les stratégies (règles et comparateurs), même coupure et même mise que leurs bilans, avec la
-    # ligne attendue (témoin) et sa marge du hasard : laboratoire["courbes"], propre à chaque mise (fixe ou Kelly).
-    courbes_strategies = {}
-    for nom, repartition in selection.items():
-        courbes_strategies[nom] = {}
-        for periode, pids in repartition.items():
-            cutoff = maintenant if periode == "futur" else (
-                next((fin for n, _, fin in PERIODES if n == periode and n != "test"), None) or releve.isoformat())
-            courbes_strategies[nom][periode] = courbe([index[pid] for pid in pids], cutoff)
-    return {
-        "selections": selection,
-        "courbes": courbes_strategies,
-        "paris": {pid: {**fiche(index[pid]), "simulation": index[pid].get("simulation"),
-                        "sims": [index[pid].get("simulation")],
-                        "tranche": tranche(index[pid]["cote"]) if index[pid].get("cote") else None,
-                        "clv": clv_finale(index[pid]),
-                        **{cle: id(index[pid]) in officiels[nom] for cle, nom in BADGES_COMPARATEURS},
-                        "strategies": [cle for cle, nom in BADGES_COMPARATEURS if id(index[pid]) in officiels[nom]],
-                        "convergence": id(index[pid]) in officiels[CONVERGENCE["nom"]],
-                        "strategies_historiques": [cle for cle, nom in BADGES_COMPARATEURS if id(index[pid]) in historiques[nom]],
-                        "convergence_historique": id(index[pid]) in historiques[CONVERGENCE["nom"]],
-                        "trace": []}
-                 for pid in sorted(toutes) if pid in index},  # ordre stable : un set de str varie d'un processus à l'autre
-    }
-
-
-def enrichir_evenements(paris: list[dict], laboratoire: dict, maintenant: str):
-    from cotes.evenements import identites
-    from cotes.laboratoire import clv
-    from statistics import mean
-    from collections import defaultdict
-    nav = laboratoire["navigation"]
-    index = {p["id"]: p for p in paris}
-    dates = {nom: fin for nom, _, fin in PERIODES if nom != "test"}
-    dates.update(ensemble=laboratoire.get("releve") or maintenant,
-                 test=laboratoire.get("releve") or maintenant, futur=maintenant)
-    liens = {periode: identites([p for p in paris if heure(p.get("detecte"))
-                                and heure(p["detecte"]) < heure(cutoff)])
-             for periode, cutoff in dates.items()}
-    for nom, periodes in nav["selections"].items():
-        for periode, pids in periodes.items():
-            if periode not in dates:
-                continue
-            if periode == "futur":
-                stats = (laboratoire.get("comparateurs_futur", {}).get(nom) or
-                         next((r for r in laboratoire.get("futur", []) if r["id"] == nom), None))
-            else:
-                source = (laboratoire.get("comparateurs", {}).get(nom) or
-                          next((r for r in laboratoire.get("resultats", []) if r["regle"]["id"] == nom), {}))
-                stats = source.get(periode)
-            if stats is None:
-                continue
-            rows = [index[pid] for pid in pids if pid in index]
-            cutoff = heure(dates[periode])
-            regles = [p for p in rows if p.get("statut") in GAIN and heure(p.get("regle_le"))
-                      and heure(p.get("detecte")) <= heure(p["regle_le"]) < cutoff]
-            cle = lambda p: liens[periode].get(id(p), ("ligne", p["id"]))
-            cs = defaultdict(list)
-            for p in regles:
-                c = clv(p)
-                if c is not None:
-                    cs[cle(p)].append(c)
-            stats.update(evenements=len({cle(p) for p in rows}),
-                         evenements_regles=len({cle(p) for p in regles}),
-                         clv_evenement=round(100*mean(mean(v) for v in cs.values()), 2) if cs else None,
-                         clv_evenements_n=len(cs))
-
-
-def recommandations_du_laboratoire(laboratoire: dict, paris: list[dict], donnees: Path,
-                                   instant: datetime | None = None) -> dict:
-    """Liste stable des recommandées (cotes/recommandations.py, état ``recommandees.json``), sur la vue à mises fixes,
-    avec le résultat de chaque stratégie depuis son entrée dans la liste (et jusqu'à sa sortie pour les anciennes).
-    Retire du laboratoire les blocs de travail (« _ensembles », « _fusion_rejeu ») qui ne sont pas publiés tels quels."""
-    from cotes import recommandations as reco
-    ensembles = laboratoire.pop("_ensembles", {}) or {}
-    rejeu = laboratoire.pop("_fusion_rejeu", None)
-    lignes = [{"id": s["id"], "stats": s, "ensemble": ensembles.get(s["id"], set())}
-              for s in laboratoire.get("futur") or []]
-    lignes += [{"id": nom, "stats": s, "ensemble": ensembles.get(nom, set())}
-               for nom, s in (laboratoire.get("comparateurs_futur") or {}).items()]
-    lignes += [{"id": "base:" + nom, "stats": s, "ensemble": ensembles.get("base:" + nom, set()), "base": True}
-               for nom, s in (laboratoire.get("bases_futur") or {}).items()]
-    retirees = {r["id"] for r in RETIREES.values()}          # cotes/pauses.py : jamais recommandées
-    for l in lignes:
-        if l["id"] in retirees:
-            l["retiree"] = True
-    maintenant = _maintenant(instant)
-    mesure = reco.mesurer_preuves(lignes, paris)       # ROI et CLV Pinnacle par match, corrigées : les critères
-    etat = reco.mettre_a_jour(donnees, lignes, maintenant, reviser_permis=mesure)
-    par_id = {l["id"]: l for l in lignes}
-    pauses_etat = evaluer_pauses(donnees, lignes, paris, maintenant, etat)
-
-    def depuis_entree(x):
-        """Résultat des paris détectés entre l'entrée (jour, Paris) et la sortie (exclue) de la liste."""
-        ids = par_id.get(x["id"], {}).get("ensemble") or set()
-        debut = datetime.fromisoformat(x["depuis"]).replace(tzinfo=reco.PARIS)
-        fin = datetime.fromisoformat(x["jusqua"]).replace(tzinfo=reco.PARIS) if x.get("jusqua") else maintenant
-        rows = [p for p in paris if p.get("id") in ids and heure(p.get("detecte")) and debut <= heure(p["detecte"]) < fin]
-        s = resume(rows, maintenant.isoformat(), incertitude=False)
-        return {k: s.get(k) for k in ("paris", "regles", "attente", "gain", "roi", "clv", "evenements_regles")}
-
-    return {"actuelles": [{**x, "depuis_entree": depuis_entree(x)} for x in etat["actuelles"]],
-            "anciennes": [{**x, "pendant": depuis_entree(x)} for x in etat["anciennes"]][::-1],
-            "derniere_revision": etat["derniere_revision"], "prochaine_revision": etat["prochaine_revision"],
-            "criteres": {"version": reco.CRITERES, "min_matchs": reco.MIN_MATCHS, "min_clv": reco.MIN_CLV,
-                         "part_pinnacle_min": reco.PART_PINNACLE_MIN, "alpha": reco.ALPHA,
-                         "recouvrement_max": reco.RECOUVREMENT_MAX, "maximum": reco.MAXIMUM,
-                         "revision_jours": reco.REVISION_JOURS, "ecart_remplacement": reco.ECART_REMPLACEMENT},
-            "fusion_rejeu": rejeu, "doublons": reco.doublons(lignes), "pauses": pauses_etat}
-
-
-def evaluer_pauses(donnees: Path, lignes: list[dict], paris: list[dict], maintenant: datetime, etat_reco: dict) -> dict:
-    """Pauses automatiques (cotes/pauses.py) : nouvelles pauses écrites dans ``pauses.json``, actives à la prochaine
-    construction. Exemptées : bases, stratégies de base, convergence et membres des fusions actives."""
-    from cotes import pauses
-    from cotes.laboratoire import clv, regles_avant
-    cle_de = {r.id: "labo:" + r.id for r in REGLES_LABO}
-    cle_de.update({v["nom"]: v["cle"] for v in VARIANTES})
-    base = {nom for _, _, _, nom, _ in STRATEGIES} | {CONVERGENCE["nom"]}
-    membres = {m for f in [RECOMMANDEE_FUSION, *FUSIONS_AUTO] if f.get("actif", True) for m in f.get("membres") or ()}
-    membres |= {m for f in etat_reco.get("fusions") or [] for m in f.get("membres") or ()}
-    exemptes = base | membres | {l["id"] for l in lignes if l.get("base")}
-    par_id = {p["id"]: p for p in paris if p.get("id")}
-
-    def clvs_de(ident):
-        rows = [par_id[i] for i in next((l["ensemble"] for l in lignes if l["id"] == ident), ()) if i in par_id]
-        return [c for c in (clv(p) for p in regles_avant(rows, maintenant)) if c is not None]
-    return pauses.mettre_a_jour(donnees, lignes, cle_de, clvs_de, exemptes, maintenant)
-
-
-def suivi_protocole(paris: list[dict], donnees: Path, echecs: dict | None = None,
-                    instant: datetime | None = None) -> dict:
-    """Protocole de validation (cotes/protocole.py, docs/protocole.md) : état de chaque stratégie, à mises fixes.
-    Les empreintes des règles sont recalculées sur le jeu témoin, dans un mémo à part (mêmes identifiants que les
-    vrais paris, contenu différent). Une stratégie en erreur à cette construction (``echecs``, cotes/protection.py)
-    garde son état précédent ; en erreur sur le témoin seulement, son empreinte n'est pas vérifiée cette fois."""
-    from cotes import protocole
-    from cotes.memo import memoriser_selections
-    echecs = echecs if echecs is not None else {}
-    en_erreur = set(echecs)
-    with memoriser_selections():
-        actuelles = protocole.empreintes_actuelles()
-    for nom in set(echecs) - en_erreur if actuelles else ():
-        actuelles.pop(nom, None)
-        actuelles.pop("labo:" + nom, None)
-    return protocole.suivre(paris, protocole.selections_officielles(paris), donnees, _maintenant(instant),
-                            actuelles, indisponibles=en_erreur | {"labo:" + nom for nom in en_erreur})
 
 
 def _maintenant(instant: datetime | None) -> datetime:
@@ -684,21 +390,10 @@ def _maintenant(instant: datetime | None) -> datetime:
 
 
 def construire(donnees: Path, sortie: Path, maintenant: datetime | None = None) -> Path:
-    """Site complet. Les sélections de la vue à mises fixes servent aussi à la vue Kelly (cotes/memo.py).
-    Chaque stratégie est isolée (cotes/protection.py) : une erreur la vide sans arrêter le site."""
+    """Site complet. Chaque bloc protégé (cotes/protection.py) : une erreur le vide sans arrêter le site."""
     from cotes.memo import memoriser_selections
     with memoriser_selections(), proteger_strategies(maintenant) as echecs_strategies:
         return _construire(donnees, sortie, echecs_strategies, maintenant)
-
-
-def retirer_places_libres(labo: dict) -> None:
-    """Les places de fusion automatique pas encore créées (Fusion 2, 3…) ne sont ni affichées ni publiées."""
-    libres = {f["nom"] for f in FUSIONS_AUTO if not f["actif"]}
-    for bloc in (labo.get("comparateurs"), labo.get("comparateurs_futur"), labo.get("courbes"),
-                 (labo.get("mises") or {}).get("selections"), (labo.get("navigation") or {}).get("selections")):
-        if isinstance(bloc, dict):
-            for nom in libres:
-                bloc.pop(nom, None)
 
 
 def resume_hors_plafond(paris: list[dict]) -> dict:
@@ -732,9 +427,6 @@ def _construire(donnees: Path, sortie: Path, echecs_strategies: dict | None = No
 
 def charger_entrees(donnees: Path) -> dict:
     """Paris (hors plafond à part), journal des alertes, état, opportunités actuelles et contrôle des intitulés."""
-    charger_fusions(donnees)          # fusions automatiques déjà créées (recommandees.json)
-    from cotes import pauses
-    pauses.charger(donnees)           # stratégies en pause (pauses.json) : plus de nouveaux paris
     paris = fusionner_paris(_lire(donnees / "paris.json", []), lire_archives(donnees))
     # Paris hors règle de prise (plafond de cote du 11/11/2026, règle du 19/11/2026 : simulation.motif_hors_regle) et
     # paris seulement observés (écart < 4 %, Betclic : choix du 30/11, simulation.motif_hors_jeu) : retirés de tous les
@@ -794,149 +486,23 @@ def _regles_euria(donnees: Path) -> list[dict]:
 
 def calculer_blocs(entrees: dict, donnees: Path, echecs_strategies: dict | None = None,
                    instant: datetime | None = None) -> dict:
-    """Bilans, laboratoire (mises fixes, Kelly et autres modes), recommandées, notes, protocole, décision : le
-    dictionnaire publié dans la page. Écrit aussi les états du site dans « donnees » (notes, recommandées, protocole,
-    pannes des stratégies)."""
+    """Bilans (mises fixes, Kelly et autres modes), comparaison des méthodes de mise, décision : le dictionnaire publié
+    dans la page. Écrit aussi l'état des pannes dans « donnees ». Le laboratoire des stratégies est retiré le
+    06/12/2026 (aucune ne battait la clôture depuis son gel du 20/11, docs/analyses-filtres/2026-12-06-diagnostic.md)."""
     paris, hors_plafond, journal_alertes = entrees["paris"], entrees["hors_plafond"], entrees["journal_alertes"]
     etat, actuelles, controle = entrees["etat"], entrees["actuelles"], entrees["controle"]
     liste, _, valeurs = selection_paris(paris)
-    def _laboratoire(paris, complet=True):
-        """Laboratoire des stratégies pour un jeu de paris (mises fixes ou autre mode de mise). ``complet`` faux :
-        sans la comparaison des méthodes de mise, qui ne lit ni la mise ni le gain (identique dans tous les modes)."""
-        laboratoire = _lire(RACINE / "docs/historique/comparaison-strategies.json", {})
-        if laboratoire:
-            # L'étude figée contient encore les règles Betfair (BET-*) : seules les règles actuelles sont gardées.
-            ids_regles = {r.id for r in REGLES_LABO}
-            laboratoire["resultats"] = [r for r in laboratoire.get("resultats", []) if r["regle"]["id"] in ids_regles]
-            maintenant = _maintenant(instant).isoformat()
-            releve_str = laboratoire.get("releve") or maintenant
-            releve_dt = heure(releve_str) or heure(maintenant)
-            rapport_v2 = _lire(RACINE / "docs/historique/strategie-jules-v2.json", {})
-            v2_historique = rapport_v2.get("comparateurs", {}).get("JULES EDGE v2 reconstruite")
-            if v2_historique and heure(rapport_v2.get("releve")) == releve_dt:
-                laboratoire.setdefault("comparateurs", {})["JULES EDGE v2 (rejeu)"] = {
-                    k: v2_historique[k] for k in ("construction", "validation", "test", "ensemble")}
-            else:
-                observes_v2 = [p for p in paris if heure(p.get("detecte")) and heure(p["detecte"]) <= releve_dt]
-                ids_v2 = paris_jules_v2(observes_v2, depuis=DEBUT_ETUDE)
-                lignes_v2 = [p for p in observes_v2 if id(p) in ids_v2]
-                commun_v2 = [p for p in lignes_v2 if heure(DEBUT_ETUDE) <= heure(p["debut"]) < heure(PERIODES[-1][2])]
-                laboratoire.setdefault("comparateurs", {})["JULES EDGE v2 (rejeu)"] = {
-                    **evaluer(lignes_v2, releve_str), "ensemble": resume(commun_v2, releve_str, incertitude=False)}
-            enrichir_comparateurs(paris, laboratoire, maintenant)
-            laboratoire["navigation"] = navigation_strategies(paris, laboratoire, maintenant)
-            # Hors de la navigation (identique dans les deux mises, publiée une fois) : les courbes suivent la mise.
-            laboratoire["courbes"] = laboratoire["navigation"].pop("courbes")
-            laboratoire["resultats"] = [{k: v for k, v in r.items() if k != "ids_selections"}
-                                        for r in laboratoire.get("resultats", [])]
-            laboratoire.update(debut_suivi=DEBUT_SUIVI, futur=suivi_futur(paris, DEBUT_SUIVI, maintenant))
-            # Règle absente de l'étude figée (donc de la navigation) : sa courbe prospective quand même.
-            manquantes = [r for r in REGLES_LABO if "futur" not in laboratoire["courbes"].get(r.id, {})]
-            if manquantes:
-                suivies = [p for p in paris if heure(p.get("detecte"))
-                           and heure(DEBUT_SUIVI) <= heure(p["detecte"]) < heure(maintenant)]
-                for r in manquantes:
-                    laboratoire["courbes"].setdefault(r.id, {})["futur"] = courbe(
-                        calculer(r.id, lambda: selectionner(suivies, r, DEBUT_SUIVI), list), maintenant)
-            officiels = {s.ligne: s.selectionner(paris) for s in registre_strategies.par_famille("base")}
-            officiels[CONVERGENCE["nom"]] = paris_convergence(paris)
-            prudentes = selections_prudentes(paris, bases={cle: officiels[nom] for cle, _, _, nom, _ in STRATEGIES})
-            officiels.update({v["nom"]: prudentes[v["cle"]] for v in VARIANTES})
-            # Les variantes lancées après le 14/10 comptent leurs jours depuis leur propre lancement.
-            lancements = {v["nom"]: max(v["debut"], DEBUT_SUIVI, key=heure) for v in VARIANTES}
-            laboratoire["comparateurs_futur"] = {
-                nom: resume([p for p in paris if id(p) in ids and heure(p.get("detecte"))
-                             and heure(DEBUT_SUIVI) <= heure(p["detecte"]) < heure(maintenant)],
-                            maintenant, incertitude=False, depuis=lancements.get(nom, DEBUT_SUIVI))
-                for nom, ids in officiels.items()}
-            # Méthodes de mise comparées sur les mêmes paris réglés du suivi (rien n'est appliqué).
-            uniques_suivi = premiers_par_selection(paris)
-            # Bases du Bilan (chaque référence, et les paris uniques), toutes tranches, sur le même suivi que les
-            # stratégies : la note /100 les classe avec elles.
-            debut_suivi, fin_suivi = heure(DEBUT_SUIVI), heure(maintenant)
-            suivi = [p for p in paris if heure(p.get("detecte")) and debut_suivi <= heure(p["detecte"]) < fin_suivi]
-            bases = {ref: [p for p in suivi if p.get("reference") == ref] for ref in REFERENCES}
-            bases["Uniques"] = [p for p in suivi if id(p) in uniques_suivi]
-            laboratoire["bases_futur"] = {nom: resume(rows, maintenant, incertitude=False, depuis=DEBUT_SUIVI)
-                                          for nom, rows in bases.items() if rows}
-            laboratoire["courbes"].update({"base:" + nom: {"futur": courbe(rows, maintenant)}
-                                           for nom, rows in bases.items() if rows})
-            # Paris de chaque ligne du classement (identifiants stables) : recouvrements des recommandées.
-            suivies = [p for p in paris if heure(p.get("detecte"))
-                       and heure(DEBUT_SUIVI) <= heure(p["detecte"]) < heure(maintenant)]
-            ensembles = {r.id: {p["id"] for p in selectionner(suivies, r, DEBUT_SUIVI)} for r in REGLES_LABO}
-            ensembles.update({nom: {p["id"] for p in paris if id(p) in ids and heure(p.get("detecte"))
-                                    and heure(DEBUT_SUIVI) <= heure(p["detecte"]) < heure(maintenant)}
-                              for nom, ids in officiels.items()})
-            ensembles.update({"base:" + nom: {p["id"] for p in rows} for nom, rows in bases.items()})
-            laboratoire["_ensembles"] = ensembles
-            # Rejeu de la fusion depuis le 14/10 : indicatif et optimiste (membres choisis après coup).
-            ids_rejeu = paris_fusion(paris, depuis=DEBUT_SUIVI)
-            rejeu = [p for p in suivies if id(p) in ids_rejeu]
-            laboratoire["_fusion_rejeu"] = {"stats": resume(rejeu, maintenant, incertitude=False, depuis=DEBUT_SUIVI),
-                                            "courbe": courbe(rejeu, maintenant)}
-            depart = heure(DEBUT_SUIVI)
-            if complet:
-                laboratoire["mises"] = {"methodes": {k: {"nom": m[0], "regle": m[1]} for k, m in METHODES_MISE.items()},
-                                        "selections": {"Paris uniques": comparer_mises(
-                                            [p for p in paris if id(p) in uniques_suivi and heure(p.get("detecte"))
-                                             and depart <= heure(p["detecte"])])}}
-            for nom, ids in officiels.items() if complet else ():
-                debut_nom = heure(lancements.get(nom, DEBUT_SUIVI))
-                laboratoire["mises"]["selections"][nom] = comparer_mises(
-                    [p for p in paris if id(p) in ids and heure(p.get("detecte")) and debut_nom <= heure(p["detecte"])])
-            enrichir_evenements(paris, laboratoire, maintenant)
-            # Les 30 dernières prises de chaque règle ne sont pas publiées : « Les paris » de la règle les montre toutes.
-            for r in laboratoire["futur"]:
-                r.pop("ids_recents", None)
-            # Avis d'analyste (cotes/analyste.py). La correction de Benjamini-Hochberg se calcule
-            # sur toutes les lignes d'au moins 100 paris réglés, pour cette mise.
-            par_id = {p["id"]: p for p in paris}
-            cibles = [(bloc, ensembles.get(bloc.get("id"), ())) for bloc in laboratoire.get("futur") or []]
-            cibles += [(stats, ensembles.get(nom, ()))
-                       for nom, stats in (laboratoire.get("comparateurs_futur") or {}).items()
-                       if isinstance(stats, dict)]
-            cibles += [(stats, ensembles.get("base:" + nom, ()))
-                       for nom, stats in (laboratoire.get("bases_futur") or {}).items()
-                       if isinstance(stats, dict)]
-            avis = annoter_avis([[par_id[i] for i in ids if i in par_id] for _, ids in cibles], maintenant)
-            for (cible, _), a in zip(cibles, avis):
-                cible["avis"] = alleger_avis(a)       # textes communs publiés une seule fois, ci-dessous
-            laboratoire["analyste"] = {"seuils": SEUILS_AVIS, **reference_avis()}
-        return laboratoire
-
-    laboratoire = _laboratoire(paris)
-    retirer_places_libres(laboratoire)
-    recommandees = recommandations_du_laboratoire(laboratoire, paris, donnees, instant)
-    fusion_rejeu = recommandees.pop("fusion_rejeu", None)
-    doublons = recommandees.pop("doublons", [])
-    pauses_publiees = recommandees.pop("pauses", {})
-    # Classement vivant : notes du jour gardées dans « donnees », progression depuis la veille et sur 7 jours.
-    from cotes import notation
-    instant_notes = _maintenant(instant)
-    notes_reperes = notation.reperes(notation.historiser(
-        donnees, notation.notes_du_laboratoire(laboratoire), instant_notes), instant_notes)
-    retenus = selections(paris)
-    retenus.update(selections_prudentes(paris, bases=retenus))
-    actuelles = valider_actuelles(actuelles, paris, retenus)
-    # Une seule copie des contrats dans le catalogue. La navigation ne garde
-    # ici que ses étiquettes historiques ; le client partage les mêmes fiches.
-    def _alleger_navigation(labo):
-        if labo.get("navigation"):
-            labo["navigation"]["paris"] = {pid: {k: p.get(k) for k in
-                ("strategies_historiques", "convergence_historique", "tranche", "cote", "strategies", "jules_v2", "eden")}
-                for pid, p in labo["navigation"]["paris"].items()}
-    _alleger_navigation(laboratoire)
+    maintenant = _maintenant(instant)
+    retenus = notifications_mod.selections_bases(paris)
+    # Méthodes de mise comparées sur les mêmes paris uniques réglés du suivi (rien n'est appliqué).
+    uniques_suivi = premiers_par_selection(paris)
+    depart = heure(notifications_mod.DEBUT_SUIVI)
+    mises_comparees = {"methodes": {k: {"nom": m[0], "regle": m[1]} for k, m in METHODES_MISE.items()},
+                       "selections": {"Paris uniques": comparer_mises(
+                           [p for p in paris if id(p) in uniques_suivi and heure(p.get("detecte"))
+                            and depart <= heure(p["detecte"])])}}
     # Même historique rejoué en mise Kelly : le navigateur échange ces blocs quand on choisit « Kelly ».
     paris_k = paris_en_mise_kelly(paris)
-    laboratoire_k = _laboratoire(paris_k, complet=False)
-    retirer_places_libres(laboratoire_k)
-    fusion_rejeu_k = laboratoire_k.pop("_fusion_rejeu", None)
-    laboratoire_k.pop("_ensembles", None)
-    _alleger_navigation(laboratoire_k)
-    # Sous-blocs identiques dans les deux mises (navigation, méthodes de mise, étude figée… environ 0,7 Mo) :
-    # publiés une seule fois. Le navigateur reprend ceux de la vue fixe (appliquerMise).
-    laboratoire_k = {k: v for k, v in laboratoire_k.items() if laboratoire.get(k) != v}
     # Paris des segments : seule la colonne du gain (6) dépend de la mise. Le gain Kelly est ajouté en colonne 12 des
     # lignes fixes au lieu de republier toute la liste (environ 0,6 Mo) ; la page le remet en colonne 6 (appliquerMise).
     segments_fixe, segments_k = paris_des_segments(paris), paris_des_segments(paris_k)
@@ -947,11 +513,10 @@ def calculer_blocs(entrees: dict, donnees: Path, echecs_strategies: dict | None 
     # Autres modes de mise du sélecteur (Kelly ⅛, Kelly ½…) : un fichier par mode (site/mises/<mode>.json), chargé
     # par la page seulement quand on le choisit. Un mode en erreur est retiré du menu, le site continue.
     from cotes import protection
-    durees_strategies = protection.durees()         # avant les modes supplémentaires, qui recalculent les mêmes
-    protocole_publie = calculer("protocole", lambda: suivi_protocole(paris, donnees, echecs_strategies, instant), dict)
+    durees_strategies = protection.durees()
     # Page Décision (cotes/decision.py, web/decision.js) : ROI et CLV Pinnacle par bookmaker et par référence.
     from cotes import decision
-    decision_publiee = calculer("décision", lambda: decision.construire(paris, _maintenant(instant),
+    decision_publiee = calculer("décision", lambda: decision.construire(paris, maintenant,
                                                                        paris_regle=entrees.get("paris_regle")), dict)
     blocs_mises: dict[str, dict] = {}
     for mode in MODES_BILAN:
@@ -959,11 +524,6 @@ def calculer_blocs(entrees: dict, donnees: Path, echecs_strategies: dict | None 
             continue
         try:
             paris_m = paris_en_mise(paris, mode)
-            labo_m = _laboratoire(paris_m, complet=False)
-            retirer_places_libres(labo_m)
-            rejeu_m = labo_m.pop("_fusion_rejeu", None)
-            labo_m.pop("_ensembles", None)
-            _alleger_navigation(labo_m)
             segments_m = paris_des_segments(paris_m)
             alignes = len(segments_m) == len(segments_fixe) and all(
                 f[:6] == m[:6] and f[7:12] == m[7:12] for f, m in zip(segments_fixe, segments_m))
@@ -972,10 +532,8 @@ def calculer_blocs(entrees: dict, donnees: Path, echecs_strategies: dict | None 
                 "bilan_tranches": {k: {c: x for c, x in b.items() if c != "evenements_detail"}
                                    for k, b in bilan_tranches(paris_m).items()},
                 "filtres": bilan_filtres(paris_m),
-                "laboratoire": {k: v for k, v in labo_m.items() if laboratoire.get(k) != v},
                 # seule la colonne du gain (6) des paris des segments dépend de la mise
                 **({"gains_segments": [m[6] for m in segments_m]} if alignes else {"paris_segments": segments_m}),
-                "fusion_rejeu": rejeu_m,
                 "mises_paris": {p["id"]: p["mise"] for p in paris_m if p.get("id")}}
         except Exception as e:  # noqa: BLE001 - un mode de mise en erreur ne doit pas arrêter le site
             from cotes import echecs
@@ -983,84 +541,58 @@ def calculer_blocs(entrees: dict, donnees: Path, echecs_strategies: dict | None 
     from cotes.props_papier import bilan as bilan_props
     from cotes.props_papier import lire as lire_props
     props_publies = bilan_props(lire_props(donnees))
-    libres = {f["cle"] for f in FUSIONS_AUTO if not f["actif"]}
-    data = {"diagnostic_alertes": journal_alertes.get("cycles", [])[-5:], "notes_reperes": notes_reperes,
+    data = {"diagnostic_alertes": journal_alertes.get("cycles", [])[-5:],
             "modes_mise": [{"cle": mode, "nom": nom, "regle": regle, "integre": mode in MODES_INTEGRES}
                            for mode, (nom, regle, _) in MODES_BILAN.items()
                            if mode in MODES_INTEGRES or mode in blocs_mises],
-            "mode_mise_defaut": MODE_DEFAUT,
-            "doublons": doublons, "pauses": pauses_publiees,
-            "protocole": protocole_publie, "decision": decision_publiee,
+            "mode_mise_defaut": MODE_DEFAUT, "mises_comparees": mises_comparees,
+            "decision": decision_publiee,
             "rapidite": rapidite_alertes(etat.get("historique", []), journal_alertes.get("cycles", [])),
-            "notifications": {"api": notifications_mod.API, "strategies": {k: v for k, v in notifications_mod.NOMS.items()
-                                                                           if k not in libres and k not in RETIREES},
+            "notifications": {"api": notifications_mod.API, "strategies": dict(notifications_mod.NOMS),
                               "details": {**notifications_mod.DETAILS, **promos_mod.DETAILS},
-                              "speciales": promos_mod.SPECIALES,
-                              "comparateurs": {**{cle: nom for cle, _, _, nom, _ in STRATEGIES},
-                                               **{v["cle"]: v["nom"] for v in VARIANTES},
-                                               "convergence": CONVERGENCE["nom"]}},
-            "catalogue": catalogue_paris(paris, retenus, notifications_mod.selections_labo(paris)),
-            "strategies_badges": {**{cle: nom for cle, _, nom, _, _ in STRATEGIES},
-                                   **{v["cle"]: v["court"] for v in VARIANTES}},
-            "variantes": {v["nom"]: v for v in VARIANTES if v.get("actif", True)},
-            "recommandees": {**recommandees,
-                             "fusions": [{k: f.get(k) for k in ("n", "nom", "court", "debut", "date", "membres", "regles")}
-                                         for f in FUSIONS_AUTO if f["actif"]],
-                             "fusion": {**{k: RECOMMANDEE_FUSION[k] for k in
-                                                            ("cle", "nom", "court", "debut", "membres", "regles")},
-                                                         "rejeu": fusion_rejeu,
-                                                         "rejeu_kelly": fusion_rejeu_k}},
-            "convergence": CONVERGENCE, "paris": [p if p["a_regler"] else {"id":p["id"], "trace":p["trace"]} for p in liste], "valeurs_filtres": valeurs, "etat": etat, "incidents": _lire(donnees / "sante_incidents.json", {}), "bilan": bilan(paris),
+                              "speciales": promos_mod.SPECIALES},
+            "catalogue": catalogue_paris(paris, retenus),
+            "paris": [p if p["a_regler"] else {"id":p["id"], "trace":p["trace"]} for p in liste], "valeurs_filtres": valeurs, "etat": etat, "incidents": _lire(donnees / "sante_incidents.json", {}), "bilan": bilan(paris),
             "kelly": {"bilan": bilan(paris_k), "courbes": courbes(paris_k), "segments": segments(paris_k),
                       "bilan_tranches": {k: {c: x for c, x in b.items() if c != "evenements_detail"}
                                          for k, b in bilan_tranches(paris_k).items()},
-                      **({} if segments_fusionnes else {"paris_segments": segments_k}), "filtres": bilan_filtres(paris_k),
-                      "laboratoire": laboratoire_k},
+                      **({} if segments_fusionnes else {"paris_segments": segments_k}), "filtres": bilan_filtres(paris_k)},
             "ecarts_references": moyennes_ecarts(paris),
             "bilan_tranches": {k: {c: x for c, x in b.items() if c != "evenements_detail"} for k, b in bilan_tranches(paris).items()}, "courbes": courbes(paris), "profil_horaire": profil_horaire(paris), "filtres": bilan_filtres(paris), "plafond_match": bilan_plafond(paris), "segments": segments(paris),
             "paris_segments": segments_fixe, "paris_a_venir_segments": paris_a_venir_des_segments(paris, instant),
             "bookmakers": sorted({p["bookmaker"] for p in paris if p.get("bookmaker")}), "tranches": [t[2] for t in TRANCHES], "controle": controle,
-            "strategie": {"debut": STRATEGIE["debut"], "references": list(STRATEGIE["references"]),
-                          "cote_max": STRATEGIE["cote_max"], "avance_max_h": STRATEGIE["avance_max_h"]},
-            "chatgpt": CHATGPT,
-            "gemini": GEMINI,
-            "jules": JULES,
-            "jules_v2": JULES_V2,
-            "eden": EDEN,
-            "m3": M3,
-            "laboratoire": laboratoire,
             "simulations": {k: v["nom"].replace(" %", "\u00a0%").replace("≥ ", "≥\u00a0") for k, v in SIMULATIONS.items()}, "references": REFERENCES,
             "props": props_publies,
             # même match réglé avec deux scores chez deux bookmakers (resultats.incoherences_freres), page Santé
             "hors_plafond": resume_hors_plafond(hors_plafond),
             "bankroll_auto": bankroll_auto.resume(_lire(donnees / bankroll_auto.FICHIER, {}) or {}),
-            "taux_manuel": taux_manuel(paris, _maintenant(instant)),
-            "marches_inconnus": inconnus_mod.resume(_lire(donnees / "marches_inconnus.json", {}) or {}, _maintenant(instant)),
+            "taux_manuel": taux_manuel(paris, maintenant),
+            "marches_inconnus": inconnus_mod.resume(_lire(donnees / "marches_inconnus.json", {}) or {}, maintenant),
             "incoherences_reglement": [x for x in (_lire(donnees / "resultats_a_saisir.json", {}) or {}).get("incoherences") or []
                                        if isinstance(x, dict)][:20]}
     # Tous les contenus sont vérifiés avant de remplacer le site existant.
-    # Page Santé : temps de calcul de chaque stratégie et pannes qui durent (alerte Pushover, cotes/protection.py).
+    # Page Santé : temps de calcul des blocs protégés et pannes qui durent (alerte Pushover, cotes/protection.py).
     data["durees_strategies"] = durees_strategies
-    data["surebets"] = surebets_publies(entrees.get("surebets"), _maintenant(instant))
+    data["surebets"] = surebets_publies(entrees.get("surebets"), maintenant)
     data["sources_max"] = SOURCES_MAX
     data["plafond_ticket"] = KELLY_BANKROLL_CONSEIL * PLAFOND_TICKET   # mise × sources : 50 € pour 1 000 € au plus
-    data["boosts"] = boosts_publies(entrees.get("boosts"), _maintenant(instant), entrees.get("boosts_resultats"))
-    data["winamax_a_part"] = winamax_a_part(entrees.get("actuelles"), _maintenant(instant))
+    data["boosts"] = boosts_publies(entrees.get("boosts"), maintenant, entrees.get("boosts_resultats"))
+    data["winamax_a_part"] = winamax_a_part(entrees.get("actuelles"), maintenant)
     suivi_wx = entrees.get("winamax_suivi")
     data["winamax_suivi"] = winamax_suivi_mod.bilan(suivi_wx if isinstance(suivi_wx, list) else [])
-    data["pannes_strategies"] = mettre_a_jour_pannes(donnees, echecs_strategies or {}, _maintenant(instant))
+    data["pannes_strategies"] = mettre_a_jour_pannes(donnees, echecs_strategies or {}, maintenant)
     if echecs_strategies:     # page Santé › « Erreurs non bloquantes » (copie en mémoire, etat.json inchangé)
         from cotes import echecs
-        echecs.fusionner(etat, list(echecs_strategies.values()), _maintenant(instant))
+        echecs.fusionner(etat, list(echecs_strategies.values()), maintenant)
     # Page Euria (autre dépôt, même origine) : fichier à part, hors de index.html (cotes/euria.py).
     from cotes import euria as euria_mod
     doc_euria = entrees.get("euria") if isinstance(entrees.get("euria"), dict) else {}
     archive_euria = entrees.get("euria_regles") if isinstance(entrees.get("euria_regles"), list) else []
-    euria = euria_mod.publie(doc_euria, data["surebets"], data["boosts"], _maintenant(instant), archive_euria)
+    euria = euria_mod.publie(doc_euria, data["surebets"], data["boosts"], maintenant, archive_euria)
     euria_stats = euria_mod.stats(euria_mod.regles_connus(doc_euria, archive_euria))
     # Page Défis : fichier à part (defis.json), lu quand la page s'ouvre (cotes/defis.py, web/defis.js).
     from cotes import defis as defis_mod
-    defis = defis_mod.publie(entrees.get("defis"), _maintenant(instant))
+    defis = defis_mod.publie(entrees.get("defis"), maintenant)
     return {"data": data, "actuelles": actuelles, "paris": paris, "retenus": retenus, "hors_plafond": hors_plafond,
             "blocs_mises": blocs_mises, "euria": euria, "euria_stats": euria_stats, "defis": defis}
 
@@ -1073,15 +605,10 @@ def rendre_pages(blocs: dict, instant: datetime | None = None) -> dict:
     # Le catalogue des prises (plus de la moitié de la page) a son propre fichier, catalogue.json, demandé dès l'en-tête
     # (préchargement) et lu après le premier affichage ; l'accueil montre ses chiffres « en chargement » d'ici là.
     leger = {k: v for k, v in data.items() if k not in BLOCS_DIFFERES and k != "catalogue"}
-    # Noms des règles du laboratoire (« Pinnacle 12 ») pour les recommandées de l'accueil, avant donnees.json.
-    leger["regles_labo"] = [[r["regle"]["id"], r["regle"]["reference"]]
-                            for r in (data.get("laboratoire") or {}).get("resultats") or []
-                            if isinstance(r, dict) and isinstance(r.get("regle"), dict) and "id" in r["regle"]]
     donnees_json = json_public(leger)
     differes_json = json_public({k: data[k] for k in BLOCS_DIFFERES if k in data})
     catalogue_json = json_public(data.get("catalogue") or {"champs": [], "lignes": []})   # même contrôle que le reste
-    flux_alertes = notifications_mod.flux(actuelles, paris, retenus, instant, exclues=set(RETIREES),
-                                         paris_sources=paris + hors_plafond)
+    flux_alertes = notifications_mod.flux(actuelles, paris, retenus, instant, paris_sources=paris + hors_plafond)
     alertes_json = json_public(flux_alertes)
     ordres_json = json_public(ordres_mod.construire(flux_alertes, actuelles, instant))
     web = RACINE / "web"
@@ -1172,7 +699,7 @@ def montant_vitrine(gain: float) -> str:
 
 # Blocs de données publiés à part dans donnees.json et chargés après l'accueil (web/modele.html › chargerDifferes).
 # L'accueil n'en lit aucun : la page passe de 5,3 Mo (956 Ko gzip) à 1,7 Mo (360 Ko gzip) sur les données du 20/11/2026.
-BLOCS_DIFFERES = ("laboratoire", "kelly", "paris", "paris_segments", "courbes", "bilan", "segments", "bilan_tranches")
+BLOCS_DIFFERES = ("kelly", "paris", "paris_segments", "courbes", "bilan", "segments", "bilan_tranches")
 # Premier script de la page, fixe, dans le <head> : le mode jour/nuit mémorisé, avant tout le reste. Les contrôles de
 # publication (site.yml, tests) exigent exactement deux scripts : celui-ci, à l'identique, puis le script principal.
 THEME_SCRIPT = 'try{const t=localStorage.getItem("cv-theme-v1");if(t==="jour"||t==="nuit")document.documentElement.dataset.theme=t==="jour"?"light":"dark";}catch{}'

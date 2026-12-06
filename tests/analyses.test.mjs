@@ -14,21 +14,6 @@ test('la déduplication vient du Bilan avant les filtres, pas du classement ou d
   assert.equal(c.lignesAnalyse({},rows,{periode:'tout',selection:'uniques',book:'Betclic'}).length,0);
   assert.deepEqual(Array.from(c.lignesAnalyse({},rows,{periode:'futur',sport:'football'}),p=>p.id),['a']);
 });
-test('les règlements tardifs restent en attente dans l’historique figé uniquement',()=>{
-  const c=contexte(),d={laboratoire:{releve:'2026-10-14T10:09:00Z'}};
-  const rows=[pari('ancien',{detecte:'2026-10-12T10:00:00Z',debut:'2026-10-13T18:00:00Z',regle_le:'2026-10-15T14:00:00Z'}),pari('connu',{detecte:'2026-10-12T10:00:00Z',debut:'2026-10-13T18:00:00Z',regle_le:'2026-10-13T20:00:00Z'})];
-  const hist=c.lignesAnalyse(d,rows,{periode:'ensemble'});
-  assert.equal(hist[0].statut,'en_cours');assert.equal(hist[0].gain,null);assert.equal(hist[0].clv,null);
-  assert.equal(c.statsAnalyse(hist).gain,10);assert.equal(c.statsAnalyse(hist).attente,1);
-  assert.equal(c.statsAnalyse(c.lignesAnalyse(d,rows,{periode:'tout'})).gain,20);
-  assert.equal(rows[0].statut,'gagne');
-});
-test('le suivi utilise les IDs officiels de chaque stratégie et conserve une seule prise par ID',()=>{
-  const c=contexte(),rows=[pari('a'),pari('b'),pari('c')];
-  const d={laboratoire:{navigation:{selections:{Claude:{futur:['b'],ensemble:['a','b']}}}}};
-  assert.deepEqual(Array.from(c.lignesAnalyse(d,rows,{selection:'Claude',periode:'futur'}),p=>p.id),['b']);
-  assert.deepEqual(Array.from(c.lignesAnalyse(d,rows,{selection:'Claude',periode:'tout'}),p=>p.id),['a','b']);
-});
 test('le ROI utilise les mises réglées ; CLV manquante, zéro, remboursement et demi-perte restent distincts',()=>{
   const c=contexte(),rows=[pari('a',{mise:20,gain:20,clv:0}),pari('b',{statut:'demi_perdu',gain:-5,clv:null}),pari('c',{statut:'rembourse',gain:0,clv:.03}),pari('d',{statut:'a_regler',gain:null,clv:null})];
   const s=c.statsAnalyse(rows);

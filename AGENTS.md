@@ -6,8 +6,8 @@
 3. **Ne confonds pas** avec :
    - la « Règle du 14/11 » / « règle principale » (`cotes/regle_principale.py`) : règle témoin gelée pour un test
      de CLV, à 10 € fixes, écart ≥ 3 %, 24 h. Elle n'est pas jouée ;
-   - les ~97 stratégies du laboratoire (Claude, ChatGPT, Gemini, Jules, Eden, Néon, défis…) : suivies pour
-     comparaison, pas jouées ;
+   - l'ancien laboratoire (~97 stratégies : Claude, ChatGPT, Gemini, Jules, Eden, Néon…) : retiré le 06/12/2026,
+     seule sa documentation reste, dans docs/historique/ ;
    - tout ce qui est dans [docs/historique/](docs/historique/README.md) : archives.
 4. Données : branche `donnees`, `paris.json`. Pour reproduire les résultats joués, garde les paris pour lesquels
    `motif_hors_jeu(p, sources)` vaut `None` (`sources = compteur_sources(tous_les_paris)(p)` : références jouées

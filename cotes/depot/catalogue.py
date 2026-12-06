@@ -57,7 +57,6 @@ FICHIERS: dict[str, Fichier] = {
                           "page Défis : défis lus (Unibet, relus toutes les 30 min), réserve de paris avec cote juste "
                           "et taux de conversion des freebets du cycle"),
     "props_papier.json": Fichier("chaud", _COMPACT, ["cotes/props_papier.py"], [_CYCLE, _SITE]),
-    "persistance_qwen.json": Fichier("chaud", _JSON, [_CYCLE], [_CYCLE]),
     "winamax_suivi.json": Fichier("chaud", _JSON, [_CYCLE], [_CYCLE, _SITE],
                                   "values Winamax notées sans pari depuis le 26/11/2026, gardées pour leur CLV"),
     "resultats_manuels.json": Fichier("chaud", "json écrit à la main", ["à la main"], [_CYCLE, "études"],
@@ -77,20 +76,11 @@ FICHIERS: dict[str, Fichier] = {
     "notifications_diagnostic.json": Fichier("chaud", _JSON, [_ALERTES], [_SITE], "derniers cycles d'alertes"),
     "pushover_envoyes.json": Fichier("chaud", _JSON, [_ALERTES], [_ALERTES, "scripts/envoyes_secours.py"],
                                      "dédoublonnage des alertes Pushover"),
-    "webhook_envoyes.json": Fichier("chaud", _JSON, [_ALERTES], [_ALERTES, "scripts/envoyes_secours.py"],
-                                    "dédoublonnage des alertes webhook"),
     "pushover_choix.json": Fichier("chaud", _JSON, [_ALERTES], [_ALERTES],
                                    "dernier choix des stratégies Pushover lu sur le site (repli s'il ne répond pas)"),
     "pushover_recap.json": Fichier("chaud", _JSON, [_ALERTES], ["cotes/recap_jouables.py"],
                                    "dernier récapitulatif envoyé"),
     "bankroll.json": Fichier("chaud", _JSON, [_ALERTES], [_ALERTES], "bankroll automatique des alertes Pushover"),
-    "recommandees.json": Fichier("chaud", _COMPACT, ["cotes/recommandations.py"],
-                                 [_SITE, "cotes/strategie_recommandee.py"], "revue tous les 7 jours"),
-    "notes_historique.json": Fichier("chaud", _COMPACT, ["cotes/notation.py"], [_SITE],
-                                     "une note par jour (heure de Paris)"),
-    "pauses.json": Fichier("chaud", _COMPACT, ["cotes/pauses.py"], [_CYCLE, _SITE, _ALERTES]),
-    "protocole.json": Fichier("chaud", _JSON + " + saut de ligne final", ["cotes/protocole.py"], [_SITE],
-                              "lectures du protocole, écrites une seule fois"),
     "pannes_strategies.json": Fichier("chaud", _COMPACT, ["cotes/protection.py"], ["cotes/protection.py"],
                                       "échecs consécutifs par stratégie"),
     "serveur_direct.json": Fichier("chaud", _JSON, ["scripts/serveur_direct.py"],
@@ -144,8 +134,6 @@ FICHIERS: dict[str, Fichier] = {
     # --- envoyes (cache Actions envoyes/) : copie de secours si le push échoue
     "envoyes/pushover_envoyes.json": Fichier("envoyes", _JSON, ["scripts/envoyes_secours.py"],
                                              ["scripts/envoyes_secours.py"]),
-    "envoyes/webhook_envoyes.json": Fichier("envoyes", _JSON, ["scripts/envoyes_secours.py"],
-                                            ["scripts/envoyes_secours.py"]),
 }
 
 

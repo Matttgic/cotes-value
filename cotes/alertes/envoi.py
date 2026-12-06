@@ -15,96 +15,20 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from cotes.notifications import API, NOMS, PIN2  # noqa: E402,F401  (PIN2 : lu par les tests)
+from cotes.notifications import API, NOMS  # noqa: E402,F401
 from cotes.recap_jouables import mise_arrondie  # noqa: E402,F401
 # fonctions sans réseau déplacées dans cotes/alertes/ (E5.1) ; noms gardés sur le module
-from cotes.alertes.webhook import (CHAMPS_WEBHOOK, charge_utile, est_ntfy, _fr, _min_affichee,  # noqa: E402,F401
-                                   SPORTS, JOURS, _sport, _ligne_pinnacle, message_ntfy, _lignes_mise, _entete_utf8,
-                                   alertes_webhook)
+from cotes.alertes.webhook import (_fr, _min_affichee, SPORTS, JOURS, _sport,  # noqa: E402,F401
+                                   _ligne_pinnacle, message_ntfy, _lignes_mise)
 from cotes.alertes.pushover import (PUSHOVER_TTL_MAX_S, strategies_pushover, alertes_pushover,  # noqa: E402,F401
-                                    BANKROLL_REFERENCE, _bankroll, METHODE_CLAUDE, METHODE_ECART_MIN, METHODE_MISE,
-                                    ligne_methode_claude, message_pushover)
+                                    BANKROLL_REFERENCE, _bankroll, message_pushover)
 from cotes.alertes.chrome import lire_paris, preparer  # noqa: E402,F401
 
-WEBHOOK_TIMEOUT_S = 5            # par requête
-WEBHOOK_BUDGET_S = 25            # pour tout le passage : ne jamais retarder le scan ni les alertes Chrome
-WEBHOOK_MAX = 20
-ENVOYES = "webhook_envoyes.json"
+PUSHOVER_TIMEOUT_S = 5           # par requête
+PUSHOVER_MAX = 20
 PUSHOVER_URL = "https://api.pushover.net/1/messages.json"
 PUSHOVER_ENVOYES = "pushover_envoyes.json"
 PUSHOVER_BUDGET_S = 20           # pour tout le passage
-
-
-def poster_webhook(alertes: list[dict], env=None, ouvrir=urlopen, horloge=time.monotonic) -> dict:
-    """Une requête par alerte. Ne lève jamais ; ni l'URL ni la clé n'apparaissent dans le résultat."""
-    env = os.environ if env is None else env
-    url, cle = env.get("ALERTE_WEBHOOK_URL", "").strip(), env.get("ALERTE_WEBHOOK_KEY", "").strip()
-    bilan = {"envoyees": [], "echecs": 0, "erreurs": []}
-    if not url:
-        return {**bilan, "actif": False}
-    if not url.startswith("https://"):
-        return {**bilan, "actif": False, "erreurs": ["URL refusée (https obligatoire)"]}
-    entete = env.get("ALERTE_WEBHOOK_CLE_ENTETE", "").strip() or "x-api-key"
-    ntfy = est_ntfy(url)
-    debut = horloge()
-    for a in alertes[:WEBHOOK_MAX]:
-        if horloge() - debut > WEBHOOK_BUDGET_S:
-            bilan["erreurs"].append("budget de temps atteint")
-            break
-        en_tetes = {"Content-Type": "application/json", "User-Agent": "cotes-value"}
-        if cle:                                   # clé facultative : sans elle, aucun en-tête d'authentification
-            en_tetes[entete] = cle
-        try:
-            if ntfy:
-                titre, corps = message_ntfy(a)
-                en_tetes.update({"Content-Type": "text/plain; charset=utf-8", "Title": _entete_utf8(titre),
-                                 "Priority": "high", "Tags": "moneybag"})
-                if a.get("lien"):
-                    en_tetes["Click"] = a["lien"]          # toucher la notification ouvre le match
-                donnees = corps.encode()
-            else:
-                donnees = json.dumps(charge_utile(a), ensure_ascii=False).encode()
-            requete = Request(url, data=donnees, headers=en_tetes, method="POST")
-            with ouvrir(requete, timeout=WEBHOOK_TIMEOUT_S) as r:
-                code = getattr(r, "status", 200)
-            if 200 <= code < 300:
-                bilan["envoyees"].append(a["id"])
-                continue
-            bilan["erreurs"].append(f"HTTP {code}")
-        except HTTPError as e:
-            bilan["erreurs"].append(f"HTTP {e.code}")
-        except (URLError, OSError, ValueError, TypeError) as e:
-            bilan["erreurs"].append(type(e).__name__)
-        bilan["echecs"] += 1
-    bilan["erreurs"] = sorted(set(bilan["erreurs"]))[:5]
-    return {**bilan, "actif": True}
-
-
-def webhook_pinnacle2(donnees: Path, flux: dict, paris: list[dict] | None = None) -> dict:
-    """Envoie les nouvelles alertes Pinnacle 2 et mémorise leurs id. Toute erreur est journalisée, jamais levée."""
-    from cotes.depot.json_io import ecrire_json
-    try:
-        chemin = donnees / ENVOYES
-        try:
-            envoyes = json.loads(chemin.read_text()) if chemin.exists() else {}
-        except ValueError:
-            envoyes = {}
-        maintenant = datetime.now(timezone.utc)
-        limite = (maintenant - timedelta(days=3)).isoformat(timespec="seconds")
-        recents = {k: v for k, v in envoyes.items() if isinstance(v, str) and v >= limite}
-        paris = lire_paris(donnees) if paris is None else paris
-        a_envoyer = alertes_webhook(flux, paris, recents, maintenant)
-        if not a_envoyer:
-            return {"actif": bool(os.environ.get("ALERTE_WEBHOOK_URL", "").strip()), "envoyees": 0, "echecs": 0}
-        bilan = poster_webhook(a_envoyer)
-        for pid in bilan["envoyees"]:
-            recents[pid] = maintenant.isoformat(timespec="seconds")
-        if bilan["envoyees"]:
-            ecrire_json(chemin, recents)
-        return {"actif": bilan["actif"], "envoyees": len(bilan["envoyees"]), "echecs": bilan["echecs"],
-                "recheck": sum(1 for a in a_envoyer if a.get("recheck")), "erreurs": bilan["erreurs"]}
-    except Exception as e:  # noqa: BLE001 - le scan ne doit jamais dépendre du webhook
-        return {"actif": False, "envoyees": 0, "echecs": 0, "erreurs": [type(e).__name__]}
 
 
 ORIGINE_SITE = "https://matttgic.github.io"
@@ -219,14 +143,14 @@ def poster_pushover(alertes: list[dict], env=None, ouvrir=urlopen, horloge=time.
     if not jeton or not cle:
         return {**bilan, "actif": False}
     debut = horloge()
-    for a in alertes[:WEBHOOK_MAX]:
+    for a in alertes[:PUSHOVER_MAX]:
         if horloge() - debut > PUSHOVER_BUDGET_S:
             bilan["erreurs"].append("budget de temps atteint")
             break
         try:
             donnees = urlencode({"token": jeton, "user": cle, **message_pushover(a, env)}).encode()
             with ouvrir(Request(PUSHOVER_URL, data=donnees, method="POST",
-                                headers={"User-Agent": "cotes-value"}), timeout=WEBHOOK_TIMEOUT_S) as r:
+                                headers={"User-Agent": "cotes-value"}), timeout=PUSHOVER_TIMEOUT_S) as r:
                 code, corps = getattr(r, "status", 200), json.load(r)
             if 200 <= code < 300 and corps.get("status") == 1:
                 bilan["envoyees"].append(a["id"])
@@ -374,7 +298,7 @@ def recap_pushover(donnees: Path, paris: list[dict], envoyes: dict, env, mainten
         for m in msgs[:5]:
             donnees_req = urlencode({"token": jeton, "user": cle, **m}).encode()
             with ouvrir(Request(PUSHOVER_URL, data=donnees_req, method="POST",
-                                headers={"User-Agent": "cotes-value"}), timeout=WEBHOOK_TIMEOUT_S) as r:
+                                headers={"User-Agent": "cotes-value"}), timeout=PUSHOVER_TIMEOUT_S) as r:
                 if json.load(r).get("status") == 1:
                     envoyes_n += 1
         ecrire_json(chemin, {"jour": maintenant.astimezone(R.PARIS).date().isoformat(),
@@ -410,7 +334,6 @@ def envoyer_et_journaliser(donnees: Path, destination: Path) -> dict:
     flux["statuts"] = statuts_web(paris, datetime.now(timezone.utc))
     ecrire_json(destination, flux)
     push = pushover(donnees, flux, paris=paris)     # d'abord : c'est le canal le plus rapide
-    webhook = webhook_pinnacle2(donnees, flux, paris=paris)
     debut = datetime.now(timezone.utc)
     if os.environ.get("SERVEUR_DIRECT") == "oui":
         # Serveur en direct : le service n'accepte l'envoi Chrome que de GitHub Actions. Pushover part, rien n'échoue.
@@ -420,7 +343,7 @@ def envoyer_et_journaliser(donnees: Path, destination: Path) -> dict:
     fin = datetime.now(timezone.utc)
     # Données publiques de diagnostic uniquement, jamais d'abonnement ni de jeton.
     journal = {"prepare_le": flux["generated_at"], "envoi_demande_le": debut.isoformat(),
-               "envoi_termine_le": fin.isoformat(), "resultat": bilan, "webhook": webhook, "pushover": push,
+               "envoi_termine_le": fin.isoformat(), "resultat": bilan, "pushover": push,
                "retenues": retenues[:20],         # alertes écartées : cote française trop ancienne
                "alertes": [{k:a.get(k) for k in ("id","match","pari","bookmaker","cote","collecte_le","age_prix_secondes","detecte")}
                             for a in flux["alertes"]]}

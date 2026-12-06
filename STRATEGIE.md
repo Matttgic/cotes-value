@@ -1,8 +1,8 @@
 # Stratégie jouée (à lire en premier)
 
 > **Document de référence, à jour au 6 décembre 2026.** C'est la seule stratégie réellement jouée et alertée sur
-> Pushover. Tout le reste du dépôt (laboratoire de dizaines de stratégies, « Règle du 14/11 », stratégies Claude,
-> ChatGPT, Gemini, Jules, Eden, Néon, défis…) est **suivi pour comparaison ou archivé**, et n'est **pas** joué.
+> Pushover. Tout le reste du dépôt (« Règle du 14/11 », tranches A à E, défis…) est **suivi pour comparaison ou
+> archivé**, et n'est **pas** joué. Le laboratoire (~97 stratégies) a été retiré le 06/12/2026.
 > En cas de doute, le code fait foi : `cotes/simulation.py` (`motif_hors_regle`, `motif_hors_jeu`, `mise_conseillee`).
 
 ## En une phrase
@@ -122,7 +122,7 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
 | --- | --- |
 | « Règle du 14/11 » / « règle principale » (`cotes/regle_principale.py`, [docs/regle-principale.md](docs/regle-principale.md)) : écart ≥ 3 %, 24 h, mise fixe 10 € | **Témoin gelé** pour un test statistique de CLV. Pas joué. |
 | Tranches A à E (`SIMULATIONS`), mises fixes de 10 € | Découpage d'analyse. Pas une stratégie. |
-| Laboratoire : ~97 stratégies (Claude, ChatGPT, Gemini, Jules, Eden, Néon, M3, défis, convergence…), page Stratégies et « Recommandées » | Suivies pour comparaison, registre gelé le 20/11/2026. Pas jouées. |
+| Laboratoire : ~97 stratégies (Claude, ChatGPT, Gemini, Jules, Eden, Néon, M3, convergence…), page Stratégies, « Recommandées », protocole, webhook Pinnacle 2 | **Retirés le 06/12/2026** : aucune ne battait la clôture depuis le gel du 20/11. Docs dans [docs/historique/](docs/historique/README.md). |
 | Stratégies retirées, anciens audits, idées | Archivés dans [docs/historique/](docs/historique/README.md). |
 
 ## 8. Historique des décisions récentes
@@ -139,5 +139,6 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
 | 05/12/2026 | Revue des PR de Gemini (#189 à #192 : sans effet sur le bilan) et de la stagnation : aucune règle changée ; juger sur la CLV des paris joués depuis le 03/12, il faut environ 100 paris mesurés, soit 4 à 5 semaines. |
 | 06/12/2026 | Diagnostic : l'avantage a disparu depuis fin novembre sur toutes les détections ; chaque minute de retard coûte environ 0,5 point de CLV. Cote minimale des alertes au seuil de jeu (4 %, Betclic 10 %) au lieu de 2 % ; cote jouable enregistrée (3 min après la décision) et bilan par semaine (`scripts/bilan_joue.py`). Règle de prise et de jeu inchangées ; recommandation : couper ou réduire les mises tant que la CLV jouable n'est pas positive. |
 | 06/12/2026 | Alertes Unibet revérifiées sur la page du match juste avant l'envoi Pushover : match retiré ou commencé, cote retirée ou sous la cote minimale, l'alerte est retenue (constat : pages « expirées », cote Unibet souvent changée en 2 à 15 min). Règle de prise et de jeu inchangées. |
+| 06/12/2026 | Grand nettoyage : laboratoire retiré (~97 stratégies, page Stratégies, « Recommandées », protocole, pauses, notes, webhook Pinnacle 2 et leurs fichiers de données) : aucune ne battait la clôture Pinnacle depuis le 20/11. Notifs et Pushover ne proposent plus que les bases (paris uniques, une par référence), avec leur bilan calculé dans le navigateur ; page Décision jugée par la seule règle principale. Règle de prise, de jeu, mise et alertes (« Base · paris uniques ») inchangées. |
 
 Détail : [docs/analyses-filtres/](docs/analyses-filtres/).

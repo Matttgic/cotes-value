@@ -101,14 +101,11 @@ def test_push_perdu_les_alertes_ne_repartent_pas(tmp_path):
     donnees, secours = tmp_path / "donnees", tmp_path / "envoyes"
     donnees.mkdir()
     (donnees / es.PUSHOVER_ENVOYES).write_text(json.dumps({"p1": "2026-10-29T10:00:00+00:00", "p2": ""}))
-    (donnees / es.ENVOYES).write_text(json.dumps({"w1": "2026-10-29T10:00:00+00:00"}))
-    assert es.sauver(donnees, secours) == [es.PUSHOVER_ENVOYES, es.ENVOYES]
-    # push échoué : le clone suivant n'a que l'ancien état (ici : pas de fichier webhook, pushover partiel)
+    assert es.sauver(donnees, secours) == [es.PUSHOVER_ENVOYES]
+    # push échoué : le clone suivant n'a que l'ancien état (pushover partiel)
     (donnees / es.PUSHOVER_ENVOYES).write_text(json.dumps({"p0": "2026-10-28T10:00:00+00:00"}))
-    (donnees / es.ENVOYES).unlink()
-    assert es.fusionner(donnees, secours) == [es.PUSHOVER_ENVOYES, es.ENVOYES]
+    assert es.fusionner(donnees, secours) == [es.PUSHOVER_ENVOYES]
     assert set(json.loads((donnees / es.PUSHOVER_ENVOYES).read_text())) == {"p0", "p1", "p2"}
-    assert json.loads((donnees / es.ENVOYES).read_text()) == {"w1": "2026-10-29T10:00:00+00:00"}
     # cas normal (push réussi) : la branche contient déjà tout, rien n'est réécrit
     assert es.fusionner(donnees, secours) == []
 
@@ -116,7 +113,7 @@ def test_push_perdu_les_alertes_ne_repartent_pas(tmp_path):
 def test_fusion_ignore_les_fichiers_illisibles(tmp_path):
     donnees, secours = tmp_path / "donnees", tmp_path / "envoyes"
     donnees.mkdir(); secours.mkdir()
-    (secours / es.ENVOYES).write_text("{pas du json")
+    (secours / es.PUSHOVER_ENVOYES).write_text("{pas du json")
     (donnees / es.PUSHOVER_ENVOYES).write_text("[]")
     assert es.fusionner(donnees, secours) == []
     assert es.sauver(donnees, secours) == []

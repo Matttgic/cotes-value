@@ -32,14 +32,8 @@ _PAR_COUCHE = {
                "cotes.direct.pmu cotes.direct.unibet cotes.direct.vbet cotes.direct.winamax cotes.direct.boosts_sites cotes.direct.ws",
     "domaine": "cotes.controle cotes.comparaison cotes.mouvement cotes.props cotes.surebets cotes.boosts cotes.euria cotes.defis",
     "paris": "cotes.simulation cotes.reglement cotes.mises cotes.props_papier cotes.origine",
-    "strategies": "cotes.strategies cotes.strategies.registre cotes.decisions cotes.convergence cotes.laboratoire cotes.memo cotes.pauses "
-                  "cotes.strategies_prudentes cotes.strategie_recommandee cotes.strategie_chatgpt "
-                  "cotes.strategie_claude_defi cotes.strategie_claude_humain cotes.strategie_claude_opus "
-                  "cotes.strategie_claude_drop cotes.strategie_claude_drop_z cotes.strategie_optimisee cotes.strategie_neon cotes.strategie_claude_signal cotes.strategie_coeur cotes.strategie_commune "
-                  "cotes.strategie_conseil cotes.strategie_defi cotes.strategie_eden cotes.strategie_gemini "
-                  "cotes.strategie_gemini_defi cotes.strategie_grok cotes.strategie_jules cotes.strategie_jules_v2 "
-                  "cotes.strategie_liquidite cotes.strategie_m3 cotes.strategie_qwen",
-    "bilans": "cotes.analyste cotes.notation cotes.recommandations cotes.protocole cotes.decision cotes.regle_principale cotes.winamax_suivi cotes.filtres_observes cotes.evenements "
+    "strategies": "cotes.memo",
+    "bilans": "cotes.statistiques cotes.decision cotes.regle_principale cotes.winamax_suivi cotes.filtres_observes cotes.evenements "
               "cotes.analyse_marche cotes.analyse_marche.cache cotes.analyse_marche.lecture "
               "cotes.analyse_marche.meneurs cotes.analyse_marche.opportunites cotes.analyse_marche.segments",
     "alertes": "cotes.notifications cotes.ordres cotes.recap_jouables cotes.alertes cotes.alertes.webhook "
@@ -47,37 +41,25 @@ _PAR_COUCHE = {
     "site": "scripts.site_web cotes.site cotes.site.construction",
     "cycle": "cotes.pipeline cotes.pipeline.contexte cotes.pipeline.outils cotes.pipeline.reglement cotes.pipeline.sauvegarde cotes.pipeline.analyse cotes.pipeline.prise cotes.pipeline.collecte cotes.pipeline.cycle",
     "scripts": "cotes.__main__ scripts.relancer scripts.cycle scripts.envoyer_notifications scripts.envoyes_secours scripts.serveur_direct "
-               "scripts.serveur_actif scripts.protocole scripts.verifier_secrets scripts.verifier_strategie_jules "
-               "scripts.verifier_strategie_jules_v2 scripts.archiver_donnees_brutes scripts.sonde_betfair "
+               "scripts.serveur_actif scripts.verifier_secrets scripts.archiver_donnees_brutes scripts.sonde_betfair "
                "scripts.sonde_sources_us scripts.sonde_unibet scripts.sonde_boosts scripts.sonde_bookmakers scripts.sonde_defis scripts.empreinte_site scripts.regler_boosts "
                "scripts.analyse_filtres scripts.bilan_joue",
-    "etudes": "etudes etudes.manuels_sans_preuve etudes.etude_surebets etudes.erreurs_systematiques etudes.analyse_chatgpt etudes.analyse_marche etudes.audit_bilans etudes.avantage_reel "
-              "etudes.comparer_secours_pinnacle etudes.comparer_strategies etudes.cote_juste etudes.durer "
-              "etudes.etude_duree_values etudes.modele_prix etudes.recherche_cloture etudes.strategie_mises etudes.audit_26_11 etudes.milieux_euria etudes.winamax_betclic",
+    "etudes": "etudes etudes.manuels_sans_preuve etudes.etude_surebets etudes.erreurs_systematiques etudes.analyse_marche etudes.audit_bilans etudes.avantage_reel "
+              "etudes.comparer_secours_pinnacle etudes.cote_juste etudes.durer "
+              "etudes.etude_duree_values etudes.modele_prix etudes.recherche_cloture etudes.strategie_mises etudes.milieux_euria etudes.winamax_betclic",
 }
 COUCHES = {m: c for c, noms in _PAR_COUCHE.items() for m in noms.split()}
 
-# Violations relevées le 15/11/2026 : 23 ; 21 après E1.4 ; 18 après E5.4 ; 17 après E6.1. À faire baisser, jamais monter.
+# Violations relevées le 15/11/2026 : 23 ; 21 après E1.4 ; 18 après E5.4 ; 17 après E6.1 ; 6 après le retrait du laboratoire
+# (06/12/2026). À faire baisser, jamais monter.
 EXCEPTIONS = {
     # sources -> domaine : prix des bourses convertis par comparaison.reference_echange ; résultats -> bilans
     ("cotes.smarkets", "cotes.comparaison"),
     ("cotes.direct.betfair", "cotes.comparaison"),
     ("cotes.direct.matchbook", "cotes.comparaison"),
     ("cotes.resultats", "cotes.evenements"),
-    # paris -> stratégies et bilans : la prise marque chaque pari de ses stratégies
-    ("cotes.simulation", "cotes.decisions"),
+    # paris -> bilans : rapprochement des paris d'un même match (bilans par événement)
     ("cotes.simulation", "cotes.evenements"),
-    ("cotes.simulation", "cotes.strategie_chatgpt"),
-    ("cotes.simulation", "cotes.strategie_eden"),
-    ("cotes.simulation", "cotes.strategie_gemini"),
-    ("cotes.simulation", "cotes.strategie_jules"),
-    ("cotes.simulation", "cotes.strategie_jules_v2"),
-    ("cotes.simulation", "cotes.strategie_qwen"),
-    ("cotes.mises", "cotes.laboratoire"),
-    # stratégies -> bilans
-    ("cotes.laboratoire", "cotes.evenements"),
-    ("cotes.laboratoire", "cotes.notation"),
-    ("cotes.strategie_gemini_defi", "cotes.evenements"),
     # scripts qui s'importent entre eux
     ("scripts.cycle", "scripts.site_web"),
 }

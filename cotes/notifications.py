@@ -10,14 +10,11 @@ import json
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from .convergence import cle_selection, paris_convergence
-from .laboratoire import DEBUT_SUIVI, REGLES, heure, selectionner
 from .liens import lien_info
-from .simulation import (AVANCE_MAX_JEU_H, REFERENCES, REFERENCES_JOUEES, cle_selection_unique, cote_min_jeu, motif_hors_jeu,
+from .simulation import (AVANCE_MAX_JEU_H, REFERENCES, REFERENCES_JOUEES, cle_selection, cle_selection_unique, cote_min_jeu, motif_hors_jeu,
                          motif_hors_regle, nombre_sources, premiers_par_selection, source_comptee,
                          sources_par_selection)
-from .strategie_qwen import QWEN
-from .strategies import registre as registre_strategies
+from .temps import instant as heure
 
 API = "https://tapotyftgyacbnjmeovn.supabase.co/functions/v1/cv-notifications"
 AGE_PRIX_MAX_MINUTES = 5
@@ -40,26 +37,19 @@ def _bornes(x: float) -> str:
     return f"{x:.2f}".replace(".", ",")
 
 
-# Bases du Bilan (classement de la page Stratégies) : tous les paris d'une référence, ou les paris uniques (une mise par
-# cote française), toutes tranches. Clés en minuscules, acceptées telles quelles par le service de notifications.
+DEBUT_SUIVI = "2026-10-14T12:00:00+00:00"     # début du suivi prospectif des bases
+
+
+# Bases du Bilan : tous les paris d'une référence, ou les paris uniques (une mise par cote française), toutes tranches.
+# Clés en minuscules, acceptées telles quelles par le service de notifications. Seule « base_uniques » est jouée.
 BASES = {"base_uniques": "Uniques", **{"base_" + ref.lower(): ref for ref in REFERENCES}}
-NOMS_BASES = {k: "Base · paris uniques" if ref == "Uniques" else "Base · " + ref for k, ref in BASES.items()}
-# Ordre des cases : les sept stratégies de base, la convergence juste après (elle était la 42e et dernière du groupe,
-# introuvable), puis les variantes, les règles et les bases.
-NOMS = {**{s.cle: s.court for s in registre_strategies.toutes()}, **NOMS_BASES}   # cotes/strategies/registre.py
-DETAILS = {**{"labo:" + r.id: f"Cotes {_bornes(r.cote_min)}–{_bornes(r.cote_max)} · edge ≥ {100*r.edge_min:g} % · "
-                              f"≤ {r.avance_max_h} h avant le match" for r in REGLES},
-           **{k: ("Une mise par cote française, toutes références" if ref == "Uniques"
-                  else f"Tous les paris repérés par {ref}") + " · toutes tranches" for k, ref in BASES.items()}}
-
-
-def selections_labo(paris: list[dict]) -> dict[str, set[int]]:
-    """Prises de chaque règle du laboratoire depuis le début du suivi, comme sur la page Stratégies."""
-    return {"labo:" + r.id: {id(p) for p in selectionner(paris, r, DEBUT_SUIVI)} for r in REGLES}
+NOMS = {k: "Base · paris uniques" if ref == "Uniques" else "Base · " + ref for k, ref in BASES.items()}
+DETAILS = {k: ("Une mise par cote française, toutes références" if ref == "Uniques"
+               else f"Tous les paris repérés par {ref}") + " · toutes tranches" for k, ref in BASES.items()}
 
 
 def selections_bases(paris: list[dict]) -> dict[str, set[int]]:
-    """Prises de chaque base du Bilan depuis le début du suivi, comme dans le classement de la page Stratégies."""
+    """Prises de chaque base du Bilan depuis le début du suivi."""
     debut, uniques = heure(DEBUT_SUIVI), premiers_par_selection(paris)
     out = {k: set() for k in BASES}
     for p in paris:
@@ -72,9 +62,6 @@ def selections_bases(paris: list[dict]) -> dict[str, set[int]]:
         if id(p) in uniques:
             out["base_uniques"].add(id(p))
     return out
-
-
-PIN2 = "labo:PIN-1.3-2-e2-h36"       # Pinnacle 2 : alerte webhook
 
 
 def _nombre(x):
@@ -99,7 +86,7 @@ def champs_valeur(o: dict) -> dict:
     équipes et lien."""
     # Mise conseillée : Kelly 1/8 sur l'avantage compté (corrigé) (analyse du 19/11 ; docs/strategie-optimisee.md). Les bilans
     # du site gardent leur mode Kelly ¼ (simulation.mise_kelly), déjà publié.
-    from .strategie_optimisee import mise_conseillee
+    from .simulation import mise_conseillee
     juste = _nombre(o.get("cote_juste"))
     lien, repli = lien_info(o)
     return {"ecart": _nombre(o.get("ecart")), "cote_juste": juste, "mise_kelly": mise_conseillee(o) or None,
@@ -124,10 +111,9 @@ def flux(actuelles: list[dict], paris: list[dict], retenus: dict[str, set[int]],
     """``paris_sources`` : tous les paris enregistrés, observés compris, pour compter les sources comme le bilan
     (``simulation.compteur_sources``) ; ``paris`` par défaut. ``retenues`` (facultatif, rempli sur place) : les prises décidées il y a moins de 15 min dont l'alerte est
     écartée parce que la cote française est trop ancienne ; sert au diagnostic, jamais transmis. ``exclues`` : clés sans
-    alerte (stratégies retirées, cotes/pauses.py), comptées quand même dans les votes de la convergence."""
+    alerte."""
     maintenant = maintenant or datetime.now(timezone.utc)
-    valides = {**retenus, "convergence": paris_convergence(paris, retenus)}
-    valides = {cle: ids for cle, ids in valides.items() if cle not in exclues}
+    valides = {cle: ids for cle, ids in retenus.items() if cle not in exclues}
     observations, decideurs = {}, {}
     for p in paris:
         t0 = heure(p.get("detecte"))
@@ -141,10 +127,6 @@ def flux(actuelles: list[dict], paris: list[dict], retenus: dict[str, set[int]],
         for cle, ids in valides.items():
             if id(p) in ids:
                 t, cote = t0, p.get("cote")
-                if cle == QWEN["cle"]:
-                    # Qwen décide à la validation (2ᵉ cycle) : date et prix de ce cycle, pas ceux de la première détection.
-                    f = (p.get("selections_figees") or {}).get(cle) or {}
-                    t, cote = heure(f.get("decide_le")) or t0, f.get("cote_confirmee", cote)
                 dates = observations.setdefault((*cle_selection(p), cote), {})
                 dates[cle] = min(dates.get(cle, t), t)
                 if p.get("reference"):
@@ -207,32 +189,3 @@ def flux(actuelles: list[dict], paris: list[dict], retenus: dict[str, set[int]],
         }
     return {"generated_at": maintenant.isoformat(timespec="seconds"),
             "alertes": sorted(alertes.values(), key=lambda a: a["detecte"], reverse=True)[:100]}
-
-
-def alertes_recheck(paris: list[dict], cle_strategie: str = PIN2, maintenant: datetime | None = None) -> list[dict]:
-    """Paris ajoutés à une stratégie par ``redecider_ouverts`` : match non commencé, quel que soit leur âge.
-
-    Construit depuis le pari enregistré (la ligne n'est plus forcément une opportunité du moment) ; le prix peut
-    avoir bougé, d'où ``cote_min`` et ``recheck``. Un pari marqué avec liste d'ajouts n'est repris que si la
-    stratégie y figure ; sans liste (re-décision du 19/10/2026), la sélection figée suffit.
-    """
-    maintenant = maintenant or datetime.now(timezone.utc)
-    out = {}
-    for p in paris:
-        figees = p.get("selections_figees")
-        debut, marque = heure(p.get("debut")), p.get("redecision_lecture_posterieure")
-        if (not marque or not isinstance(figees, dict) or cle_strategie not in figees or p.get("suspect")
-                or p.get("statut") != "en_cours" or not debut or debut <= maintenant + timedelta(minutes=1)
-                or not (_nombre(p.get("cote")) or 0) > 1):
-            continue
-        ajoutees = p.get("redecision_ajoutees")
-        if isinstance(ajoutees, list) and cle_strategie not in ajoutees:
-            continue
-        empreinte = empreinte_prix(p)
-        out[empreinte] = {
-            **champs_valeur(p), "id": empreinte, "strategies": [cle_strategie], "labels": [NOMS[cle_strategie]],
-            "validations": {cle_strategie: str(marque)}, "detecte": p.get("detecte"), "debut": debut.isoformat(),
-            "match": f'{p.get("domicile", "")} – {p.get("exterieur", "")}',
-            "collecte_le": p.get("prix_revu_le") or p.get("detecte"), "bookmaker": p.get("bookmaker", ""),
-            "cote": p.get("cote"), "recheck": True}
-    return sorted(out.values(), key=lambda a: a["debut"])

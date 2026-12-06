@@ -1,37 +1,12 @@
-"""Webhook et ntfy (déplacé de scripts/envoyer_notifications.py, E5.1) : charge utile, texte du message, alertes
-Pinnacle 2 à envoyer. Aussi la mise en forme commune du message Pushover (`message_ntfy`)."""
+"""Mise en forme du message des alertes (`message_ntfy`), lue par Pushover. Le webhook Pinnacle 2 (règle du laboratoire,
+inactif depuis le 09/11/2026) est retiré le 06/12/2026."""
 from __future__ import annotations
 
-import base64
 import math
-from datetime import datetime, timezone
-from urllib.parse import urlparse
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from cotes.notifications import PIN2
 from cotes.recap_jouables import mise_arrondie
-
-
-CHAMPS_WEBHOOK = ("id", "match", "ligue", "debut", "marche", "selection", "bookmaker", "cote", "cote_min",
-                  "cote_juste", "cote_pinnacle", "ecart", "recheck")
-
-
-def charge_utile(a: dict) -> dict:
-    """Corps JSON d'une alerte : champs convenus, début du match en UTC."""
-    out = {k: a.get(k) for k in CHAMPS_WEBHOOK}
-    try:
-        d = datetime.fromisoformat(str(a.get("debut")).replace("Z", "+00:00"))
-        out["debut"] = d.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-    except ValueError:
-        pass
-    out["recheck"] = bool(a.get("recheck"))
-    return out
-
-
-def est_ntfy(url: str) -> bool:
-    """ntfy.sh (ou un sous-domaine) : le corps est du texte, pas du JSON."""
-    h = (urlparse(url).hostname or "").lower()
-    return h == "ntfy.sh" or h.endswith(".ntfy.sh")
 
 
 def _fr(x, decimales: int) -> str:
@@ -124,20 +99,3 @@ def _lignes_mise(kelly, mises: int, defaut: float) -> list[str]:
     if u is None:
         return []
     return [f"Mise totale{' Kelly 1/8 corrigé' if connue else ''} : {u * mises} € ({mises} × {u} €)"]
-
-
-def _entete_utf8(texte: str) -> str:
-    """En-tête HTTP non latin-1 (tiret demi-cadratin) : encodage RFC 2047, lu par ntfy."""
-    return "=?UTF-8?B?" + base64.b64encode(texte.encode()).decode() + "?="
-
-
-def alertes_webhook(flux: dict, paris: list[dict], envoyes: dict, maintenant: datetime | None = None) -> list[dict]:
-    """Alertes Pinnacle 2 pas encore envoyées, quel que soit le bookmaker : celles du scan, puis les paris
-    re-décidés (même s'ils datent)."""
-    from cotes.notifications import alertes_recheck
-    vues, out = set(envoyes), []
-    for a in [x for x in flux.get("alertes", []) if PIN2 in x.get("strategies", [])] + alertes_recheck(paris, PIN2, maintenant):
-        if a["id"] not in vues:
-            vues.add(a["id"])
-            out.append(a)
-    return out

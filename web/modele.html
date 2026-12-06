@@ -39,6 +39,7 @@
     <div class="acc-kpis" id="acc-kpis"></div>
     <section class="cv-terminal" id="acc-cotation" aria-label="Cotation du jour" hidden></section>
     <div class="acc-grille">
+      <div class="acc-col">
       <section class="acc-values"><h3 class="bu-titre">À jouer <small id="acc-values-n"></small></h3>
         <div id="acc-values"></div></section>
       <section class="acc-boosts"><h3 class="bu-titre">Boosts à jouer <small id="acc-boosts-n"></small></h3>
@@ -48,11 +49,11 @@
         <p class="aide">Hors règle : les cotes Winamax ne battaient pas la cote de clôture (CLV négative). Aucun pari pris ni compté dans les bilans. Leur CLV est mesurée pour revoir ce choix.</p>
         <p class="aide" id="acc-winamax-clv"></p>
         <div id="acc-winamax"></div></section>
-      <section class="acc-top5"><h3 class="bu-titre">Recommandées <small>revues chaque semaine</small></h3>
-        <div id="acc-top5"></div>
-        <p class="acc-liens"><button type="button" class="acc-lien" data-aller="strategies">Toutes les stratégies →</button></p></section>
+      </div>
+      <div class="acc-col acc-col-droite">
       <section class="acc-courbe"><h3 class="bu-titre">Gain cumulé <small id="acc-courbe-mise"></small></h3><div id="acc-courbe"></div><p class="aide bu-mises" id="acc-courbe-mises"></p></section>
       <section class="acc-derniers"><h3 class="bu-titre">Derniers résultats <small>paris uniques réglés</small></h3><div id="acc-derniers"></div></section>
+      </div>
     </div>
   </section>
   <section class="onglet" id="o-decision">
@@ -64,7 +65,6 @@
     <div class="page-tete"><div><h2>Bilan</h2></div></div>
     <div class="bilan-onglets" role="tablist" aria-label="Vue du bilan">
       <button type="button" role="tab" id="bt-uniques" data-bilan="uniques" aria-controls="bilan-uniques">Paris</button>
-      <button type="button" role="tab" id="bt-strategies" data-bilan="strategies" aria-controls="o-strategies">Stratégies</button>
       <button type="button" role="tab" id="bt-mes" data-bilan="mes" aria-controls="o-mes">Mes stratégies</button>
       <button type="button" role="tab" id="bt-boosts" data-bilan="boosts" aria-controls="bilan-boosts">Boosts</button>
     </div>
@@ -104,10 +104,6 @@
       (exemple : +300 € après une baisse de 100 € = 3). Avant 150 paris réglés, c'est surtout de la chance.</p>
       <label class="aide">Sélection <select id="mises-selection"></select></label>
       <div class="tableau"><table id="essai-mises"></table></div></details>
-      <details class="mode-emploi"><summary>Le meilleur compromis : stratégie × méthode de mise</summary>
-      <p class="aide"><b>Attention</b> : sur des centaines de combinaisons, la première est souvent la plus chanceuse. Suis-la quelques semaines avant d'y croire.</p>
-      <label class="aide">Classer par <select id="combos-critere"><option value="rendement">Gain par euro de baisse</option><option value="gain">Gain net</option><option value="roi">ROI</option><option value="baisse">Plus faible baisse (gain positif)</option></select></label>
-      <div class="tableau"><table id="essai-combos"></table></div></details>
       <details class="mode-emploi"><summary>TRJ, liquidité Pinnacle, mouvement de cote : ROI et CLV par tranche</summary>
       <p class="aide">Exemple : « mouvement de cote » range les paris selon que Pinnacle baissait ou montait sa cote juste avant. Chaque indicateur
       ne compte que depuis son ajout ; quelques dizaines de paris ne prouvent rien.</p>
@@ -196,62 +192,6 @@
       ses paris depuis lundi et combien ils ont gagné.</p>
       <div id="mes-strategies"></div>
     </div>
-    <div id="o-strategies" role="tabpanel" aria-labelledby="bt-strategies" hidden>
-      <p class="explication"><b>À quoi sert cette page ?</b> À comparer des règles de choix. Une stratégie, c'est une
-      règle, par exemple « seulement les cotes de 2 à 5 repérées par Pinnacle ». On fait comme si on misait 10 € sur
-      chacun de ses paris. <b>Exemple</b> : « Pinnacle 12 · 81 réglés · +91 € » = la règle a choisi 81 paris terminés,
-      qui auraient rapporté 91 €. Les « Recommandées » sont les meilleures du moment : coche-les dans Notifs.</p>
-      <span class="periode-badge" id="strategies-contexte">Suivi prospectif</span>
-      <section id="strategies-recommandees" class="recommandees" aria-label="Stratégies recommandées"></section>
-      <div class="puces" id="strategies-periodes" aria-label="Période des stratégies"></div>
-      <div id="strategies-dates"></div>
-      <div class="filtres filtres-strategies">
-        <div class="champ"><label for="strategies-ref">Afficher</label>
-        <select id="strategies-ref"><option value="" selected>Toutes</option><option>Pinnacle</option><option>Polymarket</option><option value="comparateurs">Comparateurs</option><option value="bases">Bases du bilan</option><option value="retirees">Retirées</option></select></div>
-        <div class="champ"><label for="strategies-avis">Verdict</label>
-        <select id="strategies-avis"><option value="" selected>Toutes</option><option value="Bat la clôture">Bat la clôture</option><option value="Pas concluant">Pas concluant</option><option value="Sous la clôture">Sous la clôture</option><option value="Trop tôt pour juger">Trop tôt</option></select></div>
-        <div class="champ"><label for="strategies-tri">Classer par</label>
-        <select id="strategies-tri"><option value="preuve" selected>Preuve (CLV Pinnacle, cas prudent)</option><option value="note">Note /100 (par match, robustesse)</option><option value="progression">Progression de la note (7 jours)</option><option value="gain">Gain net</option><option value="roi">ROI</option><option value="clv">CLV</option><option value="valeur">Valeur (ROI + CLV)</option><option value="regles">Paris réglés</option><option value="gagnes">Paris gagnés</option><option value="reussite">Réussite</option><option value="nom">Nom</option></select></div>
-      </div>
-      <p class="aide" id="strategies-total"></p>
-      <details class="mode-emploi cache"><summary>Comment la note /100 est calculée</summary><p class="aide">Elle compte les
-      <b>matchs</b>, pas les paris : plusieurs paris sur un même match gagnent ou perdent ensemble, ils sont réunis avant
-      tout calcul. <b>Rentabilité prudente /25</b> : borne basse de l'intervalle de confiance à 80 % du ROI, calculée par
-      match (de −10 % à +5 %). <b>Robustesse /20</b> : ROI une fois retirés les meilleurs matchs (5 %, au moins un ; de
-      −5 % à +3 %) et part du gain apportée par le meilleur match (30 % : 0 point, 5 % : tous). <b>Valeur /25</b> : CLV
-      moyenne par match et part des matchs qui battent la clôture, ramenées vers 0 et 50 % sur peu de matchs.
-      <b>Régularité /15</b> : part de jours gagnants et plus forte baisse comparée au hasard. <b>Solidité /15</b> : nombre de
-      matchs réglés, durée d'observation et cote moyenne. Note à partir de 10 matchs réglés, provisoire sous 50. Elle suit
-      la période et la mise choisies. Descriptive : elle ne garantit aucun gain futur.</p></details>
-      <div class="vue-strategies-toggle" role="group" aria-label="Présentation des stratégies">
-        <button data-vue-strategies="liste" aria-pressed="true">Comparaison</button>
-        <button data-vue-strategies="graphiques" aria-pressed="false">Graphiques</button>
-      </div>
-      <div id="strategies-vue-liste">
-      <div class="ligne-colonnes" aria-hidden="true"><span>Stratégie</span><span>Réglés</span><span>ROI</span><span>Net</span></div>
-      <div id="strategies-mobile" class="strategies-mobile" aria-label="Comparaison des stratégies"></div>
-      <div class="tableau comparaison-bureau" aria-label="Comparaison des stratégies"><table class="strategies-table" id="strategies-table"></table></div>
-      <details class="mode-emploi cache"><summary>Comment lire les chiffres</summary><p class="aide" style="margin-top:8px">10 € fictifs par pari. Réussite = gagnés / réglés (demi-gagnés inclus).
-        ROI sur mises réglées. Gains et pertes : résultats nets des paris gagnants et perdants ; net = gains − pertes.
-        Les mises des stratégies se recoupent : ne pas additionner les lignes. Claude peut prendre plusieurs paris par match.</p></details>
-      </div>
-      <div id="strategies-vue-graphiques" hidden>
-      <h2 class="sous-titre">Évolution des gains</h2>
-      <p class="aide">Gain cumulé en euros, par date de règlement. Touche une légende pour masquer ou afficher une courbe.
-      Ligne fine en pointillés de la même couleur : le gain <b>attendu</b> de la stratégie si les cotes justes sont exactes
-      (visible avec 8 courbes au plus) ; la courbe au-dessus a fait mieux que prévu, en dessous moins bien. Le filtre
-      « Afficher » choisit les stratégies tracées.
-      Jules v1/v2 représentent une seule famille. Convergence ≥ 2 inclut M3, et Eden à partir du 19/10 ; elle reste exploratoire. Convergence ≥ 3 hors M3 ne compte ni M3 ni Eden. Un accord ne prouve pas la rentabilité.</p>
-      <div class="carte"><div class="puces" id="strategies-legende"></div>
-        <div id="strategies-courbes-vide" class="aide"></div>
-        <svg id="strategies-courbes" viewBox="0 0 760 300" role="img" aria-label="Courbes comparées des gains cumulés en euros" style="width:100%;height:auto"></svg>
-      </div>
-      <h2 class="sous-titre">Gain net par stratégie</h2>
-      <p class="aide">Même période, mêmes filtres et même ordre que le tableau.</p>
-      <div class="carte" id="strategies-graph" role="img" aria-label="Comparaison des gains nets des stratégies"></div>
-      </div>
-      <details class="mode-emploi cache"><summary>Période, règles et limites de comparaison</summary><p class="aide" id="strategies-quoi"></p></details>
-    </div>
   </section>
   <section class="onglet" id="o-segments">
     <div class="page-tete"><div><p class="surtitre">Explorer les résultats</p><h2>Les segments</h2><p class="sous-texte">Sport, bookmaker, référence : touche un groupe pour voir ses paris.</p></div></div>
@@ -273,7 +213,6 @@
     <div class="page-tete"><div><h2>Paris</h2></div></div>
     <button type="button" class="paris-sante" id="paris-sante"></button>
     <div class="paris-puces" id="paris-puces" role="group" aria-label="Statut des paris"></div>
-    <div id="paris-strategie-banner" class="carte" hidden></div>
     <div class="filtres recherche"><input type="search" id="f-q" placeholder="Rechercher équipe, ligue, pari…" aria-label="Rechercher équipe, ligue ou pari">
 </div>
     <p class="aide" id="paris-compte" aria-live="polite"></p>
@@ -356,8 +295,7 @@
   <section class="onglet" id="o-analyses" aria-label="Analyses">
     <div class="page-tete"><div><p class="surtitre">Données et tendances</p><h2>Analyses</h2><p class="sous-texte">Résultats, volume et qualité des cotes.</p></div><span class="periode-badge" id="analyse-periode-badge">Suivi prospectif</span></div>
     <div class="analyse-filtres">
-      <label for="analyse-selection">Sélection<select id="analyse-selection"><option value="uniques">Paris uniques</option></select></label>
-      <label for="analyse-periode">Période<select id="analyse-periode"><option value="futur">Suivi prospectif</option><option value="ensemble">Historique 7–13 oct.</option><option value="tout">Tout l’historique</option></select></label>
+      <label for="analyse-periode">Période<select id="analyse-periode"><option value="futur">Suivi prospectif</option><option value="tout">Tout l’historique</option></select></label>
     </div>
     <details class="mode-emploi analyse-affiner" id="analyse-affiner"><summary id="analyse-affiner-titre">Sport et bookmaker</summary><div class="analyse-filtres">
       <label for="analyse-sport">Sport<select id="analyse-sport"><option value="">Tous les sports</option></select></label>
@@ -458,7 +396,7 @@ const ANCRE_DEPART = location.hash;     // avant toute réécriture par ouvrir()
 // leur ouverture, ou en tâche de fond quand le navigateur est libre. Un changement de mise les marque à refaire.
 const PAGES_RENDUS = {
   accueil: [() => rendreAccueil()],
-  bilan: [() => rendreBilan(), () => rendreBilanUniques(), () => rendreMesStrategies(), () => rendreStrategies()],
+  bilan: [() => rendreBilan(), () => rendreBilanUniques(), () => rendreMesStrategies()],
   segments: [() => rendreSegments()],
   paris: [() => rendreSanteParis(), () => rendreParis()],
   analyses: [() => rendreAnalyses()],
@@ -545,24 +483,22 @@ function montrerVueBilan(v) {
   vueBilan = v;
   document.querySelectorAll("[data-bilan]").forEach(b => { b.setAttribute("aria-selected", String(b.dataset.bilan===v)); b.tabIndex = b.dataset.bilan===v ? 0 : -1; });
   document.getElementById("bilan-uniques").hidden = v !== "uniques";
-  document.getElementById("o-strategies").hidden = v !== "strategies";
   document.getElementById("o-mes").hidden = v !== "mes";
   document.getElementById("bilan-props").hidden = v !== "props";
   document.getElementById("bilan-boosts").hidden = v !== "boosts";
   if (v === "boosts") rendreBilanBoosts();
   if (v === "props") rendreProps();
   if (v === "mes") rendreMesStrategies();
-  if (v === "strategies") requestAnimationFrame(() => rendreStrategies());
-  else requestAnimationFrame(() => rendreCourbe());
+  requestAnimationFrame(() => rendreCourbe());
 }
 // Cinq onglets (Décision : web/decision.js) : « À jouer » rejoint Paris, la saisie à la main rejoint Santé, Analyses et Segments restent sous Bilan.
-const GROUPES = {jouer:"paris", regler:"controle", strategies:"bilan", mes:"bilan", segments:"bilan", analyses:"bilan"};
+const GROUPES = {jouer:"paris", regler:"controle", mes:"bilan", segments:"bilan", analyses:"bilan"};
 function ouvrir(o) {
   // « #strategies » ouvre la vue Stratégies du bilan ; « #bilan », les paris uniques.
   // « #bilan-boosts » : la vue Boosts du bilan (la page Boosts complète reste à « #boosts », hors du menu).
   const vue = o === "bilan-boosts" ? "boosts" : o;
-  if (["strategies", "mes", "bilan", "props", "boosts"].includes(vue) && o !== "boosts") vueBilan = o === "bilan" ? "uniques" : vue;
-  const page = ["strategies", "mes", "props", "bilan-boosts"].includes(o) ? "bilan" : o === "jouer" ? "paris" : o, groupe = GROUPES[page] || page;
+  if (["mes", "bilan", "props", "boosts"].includes(vue) && o !== "boosts") vueBilan = o === "bilan" ? "uniques" : vue;
+  const page = ["mes", "props", "bilan-boosts"].includes(o) ? "bilan" : o === "jouer" ? "paris" : o, groupe = GROUPES[page] || page;
   const nom = page === "bilan" && vueBilan !== "uniques" ? (vueBilan === "boosts" ? "bilan-boosts" : vueBilan) : page;
   document.querySelectorAll("nav button[data-o]").forEach(b => {
     b.classList.toggle("actif", b.dataset.o===groupe);
@@ -605,53 +541,15 @@ document.querySelectorAll("nav button[data-o]").forEach(b => b.onclick = () => b
 
 // --- Outils partagés par Paris et Bilan
 const minutes = s => s ? Math.max(0, Math.round((Date.now() - new Date(s)) / 60000)) : null;
-const badgeStrategies = p => (p.strategies || []).map(cle =>
-  `<span class="badge">${e(D.strategies_badges?.[cle] || cle)}</span>`).join("") +
-  (p.convergence ? '<span class="badge en_cours">Convergence ≥ 2</span>' : "");
+const nomSelection = cle => (D.notifications?.strategies || {})[cle] || cle;
+const badgeStrategies = p => (p.strategies || []).map(cle => `<span class="badge">${e(nomSelection(cle))}</span>`).join("");
 const ecartsReferences = p => ["Polymarket", "Smarkets"].map(nom =>
   `<span>écart vs ${nom} ${pct(p["ecart_" + nom.toLowerCase()])}</span>`).join(" ");
 
 // --- Bilan
 let refBilan = "Uniques";
-const NOMS_REF = {Uniques: "Paris uniques", Toutes: "Toutes réf.", "JULES EDGE":"JULES EDGE v1"};
-const ST = D.strategie || {};
-const CG = D.chatgpt || {};
-const GM = D.gemini || {};
-const JL = D.jules || {};
-const JV2 = D.jules_v2 || {};
-const ED = D.eden || {};
-const QUOI = {Qwen: "Qwen (suivi depuis le 20/10) : Pinnacle, 1N2, vainqueur, handicap et total, cotes 1,45–3,20, edge ≥ 3,5 %, 15 min à 2 h avant le match, Winamax et Betclic, validé après deux cycles consécutifs, 3 paris par jour au plus. Pari simulé à la cote de la première détection.", Uniques: "Ce que tu aurais gagné en jouant chaque cote signalée une seule fois (10 € par pari).",
-  Toutes: "Somme des références : une même cote repérée par plusieurs références compte plusieurs fois.",
-  "Stratégie": `Stratégie testée depuis le ${ST.debut ? new Date(ST.debut).toLocaleString("fr-FR", {day: "numeric",
-    month: "numeric", hour: "2-digit", minute: "2-digit"}) : "11/10"} : référence ${(ST.references || []).join(", ")},
-    écart ≥ 2 %, cote < ${String(ST.cote_max).replace(".", ",")}, repéré moins de ${ST.avance_max_h} h avant le match,
-    hommes seniors. Critères figés : seule la CLV des prochains paris dira si elle marche (environ 300 paris).`,
-  "ChatGPT": `ChatGPT v${CG.version} — simulation depuis le ${new Date(CG.debut).toLocaleString("fr-FR", {
-    timeZone: "Europe/Paris", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"})} (Paris).
-    Pinnacle sans marge ; cote ${cote(CG.cote_min)} à ${cote(CG.cote_max)} ; edge ${Math.round(CG.edge_min*100)} à ${Math.round(CG.edge_max*100)} %.
-    Première détection entre ${CG.avance_min_minutes} min et ${CG.avance_max_h} h avant le match ; référence lue depuis ${CG.fraicheur_max_minutes} min maximum et correspondance contrôlée.
-    Match entier : 1N2, vainqueur, totaux et handicaps entiers ou demi-points ; tennis/volley : vainqueur seulement.
-    ${CG.mise} € fictifs par pari, un seul pari par match tous bookmakers confondus, ${CG.paris_max_jour} par jour maximum.
-    Critères figés, résultats passés exclus. Pas de combiné ni de hausse de mise après une perte. Rentabilité non démontrée.`,
-  "Gemini Argon": `Gemini Argon v${GM.version || 1} — simulation depuis le ${GM.debut ? new Date(GM.debut).toLocaleString("fr-FR", {
-    timeZone: "Europe/Paris", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}) : "14/10"} (Paris).
-    Multi-références (Pinnacle 1,30–2,15 ; Betfair & Polymarket 1,30–2,60) ; edge 2,5 à 12 %.
-    Détection entre ${GM.avance_min_minutes || 30} min et ${GM.avance_max_h || 24} h avant le match ; fraîcheur ≤ ${GM.fraicheur_max_minutes || 10} min.
-    10 € fictifs par pari, une mise par bookmaker et par match, ${GM.paris_max_jour || 8} par jour maximum.`,
-  "JULES EDGE": `JULES EDGE v${JL.version || 1} — suivi depuis le ${new Date(JL.debut).toLocaleString("fr-FR", {
-    timeZone: "Europe/Paris", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"})} (Paris).
-    Pinnacle sans marge ; cotes 1,30–2,50 ; edge 3–12 % ; 15 min à 12 h avant le match ; référence fraîche de 5 min maximum.
-    Un seul pari par match et ${JL.paris_max_jour || 6} par jour maximum, à 10 € fictifs.
-    Le passé reste un rejeu descriptif dans Stratégies → Historique. Rentabilité future non démontrée.`,
-  "JULES EDGE v2": `JULES EDGE v2 reconstruite — suivi à partir du ${new Date(JV2.debut).toLocaleString("fr-FR", {
-    timeZone:"Europe/Paris", day:"numeric", month:"numeric", hour:"2-digit", minute:"2-digit"})} (Paris).
-    Pinnacle, Betfair et Polymarket ; cotes 1,30–2,80 ; edge 2,5–12 % ; 15 min à 18 h avant le match ; référence de 5 min maximum.
-    Une mise par événement identifiable, huit par jour maximum, à 10 € fictifs. Historique séparé ; rentabilité future non démontrée.`,
-  "Eden": `Eden v${ED.version || 1} — suivi à partir du ${ED.debut ? new Date(ED.debut).toLocaleString("fr-FR", {
-    timeZone: "Europe/Paris", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}) : "19/10 20:00"} (Paris).
-    Pinnacle et Polymarket ; cotes 1,30–2,00 ; edge 2–12 % ; détection de 30 min à 24 h ; référence de 15 min maximum.
-    Une mise fictive de 10 € par bookmaker français et par match, sans plafond journalier.
-    Le rejeu d'avant le lancement est descriptif. Rentabilité future non démontrée.`};
+const NOMS_REF = {Uniques: "Paris uniques", Toutes: "Toutes réf."};
+const QUOI = {Toutes: "Somme des références : une même cote repérée par plusieurs références compte plusieurs fois."};
 // ligne « Total » : cumul des simulations choisies (A, A+B, A+B+C…), par défaut toutes
 const SIMS = Object.keys(D.simulations);
 const CUMULS = [...SIMS.filter(s => s !== "X").map((s, i, l) => l.slice(0, i + 1)), SIMS];
@@ -726,7 +624,6 @@ function rendreBilan() {
   rendreFiltres();
   rendreKelly();
   rendreMises();
-  rendreCombos();
   document.getElementById("bilan-tranches").innerHTML = `<tr><th>Cote</th><th>Paris</th><th>Gain<small>ROI</small></th><th>CLV</th></tr>` +
     (D.tranches || []).map(t => ligne(`<b>${e(t)}</b>`, (D.bilan_tranches || {})[t + "|" + refBilan])).join("");
 }
@@ -743,7 +640,7 @@ function rendreKelly() {
   document.getElementById("essai-kelly").innerHTML = `<tr><th>Sélection</th><th>Réglés</th><th>${eurosNets(10)} € fixes<small>gain · ROI</small></th><th>Kelly ⅛ corrigé<small>gain · ROI</small></th></tr>` + lignes;
 }
 function rendreMises() {
-  const M = D.laboratoire?.mises, choix = document.getElementById("mises-selection"), table = document.getElementById("essai-mises");
+  const M = D.mises_comparees, choix = document.getElementById("mises-selection"), table = document.getElementById("essai-mises");
   if (!M || !choix || !table) return;
   const noms = Object.keys(M.selections).filter(n => Object.values(M.selections[n]).some(x => x.paris));
   if (!noms.length) { table.innerHTML = "<tr><td>Aucun pari réglé pour le moment.</td></tr>"; return; }
@@ -766,22 +663,6 @@ function rendreMises() {
       return `<tr><td><b>${e(m.nom)}${pastille}</b><small>${e(m.regle)}</small></td><td>${eurC(r.mise_moyenne)}<small>max ${eurC(r.mise_max)}</small></td>
 <td class="${signe(r.gain)}">${eurC(r.gain)}<small class="roi ${signe(r.gain)}">${pct1(r.roi)}</small></td><td>${eurC(-r.baisse)}</td>
 <td class="${r.solde_min <= 0 ? "neg" : ""}">${eurC(r.solde_min)}<small>final ${eurC(r.solde)}</small></td></tr>`; }).join("");
-}
-function rendreCombos() {
-  const M = D.laboratoire?.mises, critere = document.getElementById("combos-critere"), table = document.getElementById("essai-combos");
-  if (!M || !critere || !table) return;
-  critere.onchange = rendreCombos;
-  const valeur = {rendement: r => r.baisse > 0 ? r.gain / r.baisse : -1e9, gain: r => r.gain, roi: r => r.roi ?? -1e9,
-                  baisse: r => r.gain > 0 ? -r.baisse : -1e9}[critere.value];
-  const combos = [];
-  for (const [sel, methodes] of Object.entries(M.selections))
-    for (const [k, r] of Object.entries(methodes)) if (r.paris >= 50) combos.push({sel, k, r, v: valeur(r)});
-  combos.sort((a, b) => b.v - a.v);
-  const pct1 = x => x == null ? "—" : (x > 0 ? "+" : "") + x.toFixed(1).replace(".", ",") + " %";
-  table.innerHTML = `<tr><th>Stratégie · méthode</th><th>Paris</th><th>Gain<small>ROI</small></th><th>Plus forte baisse</th><th>Gain / baisse</th></tr>` +
-    (combos.slice(0, 15).map(({sel, k, r}) => `<tr><td><b>${e(sel)}</b><small>${e(M.methodes[k].nom)}</small></td><td>${r.paris}</td>
-<td class="${signe(r.gain)}">${eurC(r.gain)}<small class="roi ${signe(r.gain)}">${pct1(r.roi)}</small></td><td>${eurC(-r.baisse)}</td><td>${r.baisse > 0 ? (r.gain / r.baisse).toFixed(2).replace(".", ",") : "—"}</td></tr>`).join("")
-    || `<tr><td>Aucune combinaison avec 50 paris réglés pour le moment.</td></tr>`);
 }
 const TITRES_FILTRES = {famille: "Type de marché (longues cotes à part)", marge: "Marge de Pinnacle (liquidité, ancien et nouveau)", trj: "TRJ du bookmaker", limite: "Limite de mise Pinnacle (liquidité)", mouvement: "Mouvement de la cote Pinnacle"};
 function rendreFiltres() {
@@ -894,7 +775,7 @@ function rendreCourbe() {
   zone.addEventListener("pointermove", montrer); zone.addEventListener("pointerdown", montrer);
   zone.addEventListener("pointerleave", cacher);
 }
-window.addEventListener("resize", () => { rendreCourbe(); if (document.getElementById("o-strategies").classList.contains("actif")) rendreStrategies(); });
+window.addEventListener("resize", () => rendreCourbe());
 rendreDiffere("bilan", rendreBilan);
 document.getElementById("infos").innerHTML = [
   ["Cotes françaises lues", (dc.cotes||{}).francaises], ["Matchs comparés", dc.matchs_francais],
@@ -914,7 +795,6 @@ var catalogueEnAttente = !D.catalogue, catalogueEchec = false;
 function remplirFiches(catalogue) {
   const lignes = catalogue.lignes.map(ligne => {
     const p = Object.fromEntries(catalogue.champs.map((cle,i) => [cle,ligne[i]]));
-    for (const cle of Object.keys(D.strategies_badges || {})) p[cle] = p.strategies.includes(cle);
     return {...p, sims:[p.simulation], trace:recentes.get(p.id)?.trace || []};
   });
   fiches.length = 0;
@@ -922,25 +802,12 @@ function remplirFiches(catalogue) {
   catalogueEnAttente = false;
 }
 if (D.catalogue) remplirFiches(D.catalogue);
-// Lignes de navigation du laboratoire (bloc différé) : fusionnées avec les fiches par fusionnerNavigation().
 if (document.getElementById("nb-paris")) document.getElementById("nb-paris").textContent = fiches.length || "";
-var CLES_MISE = ["bilan", "bilan_tranches", "courbes", "segments", "paris_segments", "filtres", "laboratoire"];
+var CLES_MISE = ["bilan", "bilan_tranches", "courbes", "segments", "paris_segments", "filtres"];
 var D_FIXE = Object.fromEntries(CLES_MISE.map(k => [k, D[k]]));   // « var » : lu par un rendu antérieur sans erreur
-// --- Mise fixe (10 €) ou Kelly ¼ : les blocs chiffrés du serveur (bilans, courbes, segments, laboratoire) existent
+// --- Mise fixe (10 €) ou Kelly ¼ : les blocs chiffrés du serveur (bilans, courbes, segments) existent
 // dans les deux mises ; les fiches gardent leur mise et leur gain d'origine pour pouvoir revenir en arrière.
 for (const f of fiches) { f.mise_fixe = f.mise; f.gain_fixe = f.gain; }
-// Les lignes de navigation portent les fiches (fusionnées au chargement) : après un échange de mise, seules la mise
-// et le gain sont remis à jour ; un bloc Kelly encore brut est d'abord fusionné comme l'était le bloc fixe.
-function fusionnerNavigation() {
-  const nav = D.laboratoire?.navigation?.paris;
-  if (!nav) return;
-  const parId = new Map(fiches.map(p => [p.id, p]));
-  for (const [id, meta] of Object.entries(nav)) {
-    const p = parId.get(id);
-    if (!p) continue;
-    nav[id] = "domicile" in meta ? {...meta, mise: p.mise, gain: p.gain} : {...p, ...meta};
-  }
-}
 // Modes de mise du menu (cotes/mises.py, MODES_BILAN). « fixe » et « kelly » (Kelly ⅛ corrigé, la mise des alertes, mode par défaut) sont dans la
 // page ; les autres sont chargés à la demande (mises/<mode>.json) et gardés dans BLOCS_MISE.
 const MODES_MISE = (D.modes_mise || []).length ? D.modes_mise
@@ -960,10 +827,9 @@ function appliquerMise(mode) {
   const attente = mode === "kelly" && !D.kelly && typeof differesEnAttente !== "undefined" && differesEnAttente;
   const K = mode !== "fixe" ? (blocMise(mode) || (attente ? {} : null)) : null;
   miseMode = K ? mode : "fixe";
-  // Le laboratoire d'un mode ne publie que ce qui change avec la mise : le reste vient de la vue fixe.
   // Paris des segments : seule la colonne du gain (6) change (colonne 12 pour Kelly ¼, gains_segments sinon).
   const gainSegment = K && !K.paris_segments ? (K.gains_segments ? (r, i) => K.gains_segments[i] : r => r[12]) : null;
-  for (const k of CLES_MISE) D[k] = !K ? D_FIXE[k] : k === "laboratoire" ? {...D_FIXE.laboratoire, ...K.laboratoire}
+  for (const k of CLES_MISE) D[k] = !K ? D_FIXE[k]
     : k === "paris_segments" && !K.paris_segments ? (D_FIXE.paris_segments || []).map((r, i) => K.gains_segments || r.length > 12 ? [...r.slice(0, 6), gainSegment(r, i), ...r.slice(7, 12)] : r)
     : K[k];
   for (const f of fiches) {
@@ -973,7 +839,6 @@ function appliquerMise(mode) {
       f.gain = f.gain_fixe == null ? f.gain_fixe : Math.round(100 * f.gain_fixe * m / f.mise_fixe) / 100;
     } else { f.mise = f.mise_fixe; f.gain = f.gain_fixe; }
   }
-  fusionnerNavigation();
   const menu = document.getElementById?.("mode-mise");
   if (menu) menu.value = miseMode;
   document.body?.classList.toggle("mise-kelly", miseMode !== "fixe");
@@ -993,17 +858,17 @@ function lireAncre() {
 const FILTRES = {sim:["sims","Simulations"], ref:["reference","Références"], statut:["statut","Statuts"],
   cote:["tranche","Cotes"], book:["bookmaker","Bookmakers"], sport:["sport","Sports"]};
 for (const [id,[champ,tous]] of Object.entries(FILTRES)) {
-  // cotes : les tranches du bilan ; simulations : + « Stratégie », « ChatGPT », « Gemini Argon »
+  // cotes : les tranches du bilan ; simulations : + les sélections des alertes (« Paris uniques »…)
   // référence : valeurs déjà vues, références publiées (Matchbook compris) et noms encore présents dans l'historique
   const deja = champ === "tranche" ? (D.tranches || []) : ((D.valeurs_filtres || {})[champ] || []);
   const depuisFiches = champ === "reference" ? fiches.map(p => p.reference).filter(v => v != null && String(v) !== "") : [];
   const extra = champ === "sims"
-    ? ["Stratégie", "ChatGPT", "Gemini Argon", "JULES EDGE", "JULES EDGE v2", "Eden", "M3", "Convergence ≥ 2", ...Object.keys(D.variantes || {})]
+    ? Object.keys(D.notifications?.strategies || {})
     : champ === "reference" ? [...(D.references || []), ...depuisFiches] : [];
   const vals = [...new Set([...deja, ...extra])].filter(v => v !== "");
   const sel = document.getElementById("f-" + id);
   sel.innerHTML = `<option value="">${tous}</option>` + vals.map(v => `<option value="${e(v)}">${e(
-    champ==="statut" ? STATUTS[v]||v : champ==="sims" && D.simulations[v] ? v + " " + D.simulations[v] : v)}</option>`).join("");
+    champ==="statut" ? STATUTS[v]||v : champ==="sims" ? (D.simulations[v] ? v + " " + D.simulations[v] : nomSelection(v)) : v)}</option>`).join("");
   sel.setAttribute("aria-label", tous);
   sel.onchange = () => { limite = 50; rendreParis(); };
   if (champ === "reference") {
@@ -1015,10 +880,9 @@ for (const [id,[champ,tous]] of Object.entries(FILTRES)) {
   }
 }
 let limite = 50;
-let strategieChoisie = null;
 document.getElementById("f-q").oninput = () => { limite=50; rendreParis(); };
 document.getElementById("reinitialiser-filtres").onclick = () => {
-  strategieChoisie=null; limite=50; puceStatut="";
+  limite=50; puceStatut="";
   document.getElementById("f-q").value="";
   document.getElementById("paris-horaire").value="";
   document.getElementById("paris-tri").value="";
@@ -1037,8 +901,7 @@ const celluleCSV = valeur => {
 };
 function csvParis(liste) {
   const lignes = liste.map(p => {
-    const noms = (p.strategies || []).map(cle => D.strategies_badges?.[cle] || cle);
-    if (p.convergence) noms.push("Convergence ≥ 2");
+    const noms = (p.strategies || []).map(nomSelection);
     const row = {...p,date_detecte:p.detecte,strategies:noms.join(" | ")};
     return COLONNES_CSV.map(cle => celluleCSV(row[cle])).join(";");
   });
@@ -1113,7 +976,7 @@ function selectionUniqueReference(ref) {
 }
 const passeFiltre = (p, k, v) => {
   if (!v) return true;
-  if (k === "sims") return v==="Stratégie" ? p.strategie : v==="ChatGPT" ? p.chatgpt : v==="Gemini Argon" ? p.gemini : v==="JULES EDGE" ? p.jules : v==="JULES EDGE v2" ? p.jules_v2 : v==="Eden" ? p.eden : v==="M3" ? p.m3 : v==="Convergence ≥ 2" ? p.convergence : D.variantes?.[v] ? p[D.variantes[v].cle] : (p.sims||[]).includes(v);
+  if (k === "sims") return (p.sims || []).includes(v) || (p.strategies || []).includes(v);
   if (k === "reference") return p.unique_bilan === true && p.reference === v;
   return p[k] === v;
 };
@@ -1121,10 +984,7 @@ function rendreParis() {
   document.getElementById("paris-puces").innerHTML = PUCES.map(([v,t]) =>
     `<button type="button" data-puce="${v}" aria-pressed="${v===puceStatut}">${t}</button>`).join("");
   const f = Object.fromEntries(Object.entries(FILTRES).map(([id,[champ]]) => [champ, document.getElementById("f-"+id).value]));
-  const navigation = D.laboratoire?.navigation;
-  const ids = strategieChoisie ? (navigation?.selections?.[strategieChoisie.id]?.futur || []) : null;
-  const bornesChoisies = strategieChoisie?.dates ? suiviBornes(strategieChoisie.dates.depuis, strategieChoisie.dates.jusqua) : {};
-  const source = ids ? ids.map(id => navigation.paris[id]).filter(p => p && dansDatesStrat(p, bornesChoisies)) : fiches;
+  const source = fiches;
   const q = normaliserRecherche(document.getElementById("f-q").value).trim();
   const maintenant=Date.now(),triHoraire=document.getElementById('paris-tri').value;
   const L = trierHoraires(source.filter(p => accepteHoraire(p,document.getElementById('paris-horaire').value,maintenant) && accepteePuce(p) &&
@@ -1133,44 +993,9 @@ function rendreParis() {
   parisFiltres = L;
   document.getElementById("paris-resume").innerHTML = resumeParis(L);
   document.getElementById("paris-compte").textContent = `${Math.min(limite,L.length).toLocaleString("fr-FR")} sur ${L.length.toLocaleString("fr-FR")} paris${f.reference ? " · " + f.reference + " · paris uniques" : ""}`;
-  const banner = document.getElementById("paris-strategie-banner");
   const plus = document.getElementById("plus");
-  banner.hidden = !strategieChoisie;
-  if (strategieChoisie) {
-    banner.innerHTML = `<div><b>${e(strategieChoisie.nom)}</b><div class="aide">${e(libelleDatesStrat(strategieChoisie.dates || {}))}
-      · ${L.length} pari(s) · cotes simulées à la détection. Les statistiques historiques restent figées au relevé.</div></div>
-      <button class="btn" id="paris-tout">Tous les paris</button>`;
-    document.getElementById("paris-tout").onclick = () => {
-      strategieChoisie = null;
-      document.getElementById("f-q").value = "";
-      for (const id of Object.keys(FILTRES)) document.getElementById("f-"+id).value = "";
-      hashParis = null;
-      try { history.replaceState(null, "", "#paris"); } catch {}
-      limite = 50;
-      rendreParis();
-    };
-  }
-  if (strategieChoisie && !triHoraire) {
-    const now = Date.now();
-    const aVenir = L.filter(p => p.statut === "en_cours" && new Date(p.debut).getTime() > now)
-      .sort((a,b) => new Date(a.debut)-new Date(b.debut));
-    const enCours = L.filter(p => p.statut === "a_regler" ||
-      (p.statut === "en_cours" && !(new Date(p.debut).getTime() > now)))
-      .sort((a,b) => new Date(b.debut)-new Date(a.debut));
-    const termines = L.filter(p => !["en_cours","a_regler"].includes(p.statut))
-      .sort((a,b) => new Date(b.debut)-new Date(a.debut));
-    const parties = [["À venir",aVenir],["En cours ou à régler",enCours],["Terminés",termines]];
-    let compteur = 0;
-    document.getElementById("liste-paris").innerHTML = L.length ? parties.map(([titre,paris]) => {
-      const restant = Math.max(0, limite-compteur), visibles = paris.slice(0,restant);
-      compteur += visibles.length;
-      return `<h3 class="groupe-paris">${titre} (${paris.length})</h3>` +
-        (visibles.length ? visibles.map(carteParis).join("") : (paris.length ? "" : '<p class="aide">Aucun pour le moment.</p>'));
-    }).join("") : '<div class="vide">Aucun pari pour cette stratégie et ces filtres.</div>';
-  } else {
-    document.getElementById("liste-paris").innerHTML = L.length ? L.slice(0,limite).map(carteParis).join("")
-      : '<div class="vide">Aucun pari pour ces filtres.</div>';
-  }
+  document.getElementById("liste-paris").innerHTML = L.length ? L.slice(0,limite).map(carteParis).join("")
+    : '<div class="vide">Aucun pari pour ces filtres.</div>';
   plus.style.display = L.length > limite ? "" : "none";
   plus.onclick = () => { limite += 50; rendreParis(); };
 }
@@ -1316,7 +1141,6 @@ function tableReferences() {
 <span>${r.n}</span><span>${miseListe(r.mises)}</span><span>${pctEntier(r.reussite)}</span><span class="${signe(r.gain)}">${eur(r.gain)}</span><b class="${signe(r.gain)}">${pct(r.roi)}</b></a>`).join("");
 }
 function voirReference(nom) {
-  strategieChoisie = null;
   puceStatut = "";
   limite = 50;
   document.getElementById("f-q").value = "";
@@ -1674,453 +1498,6 @@ function rendreSante(maintenant=Date.now()) {
 }
 rendreDiffere("controle", rendreSante);
 
-// Famille publiée une fois : aucun nouveau classement choisi selon le test final.
-// Comparaison complète : même ligne de données pour le tableau et le graphique.
-// Période : tout le suivi depuis le lancement de chaque stratégie (chiffres du serveur, note /100 comprise), ou des dates
-// de détection choisies (Du / Au, jour de Paris) : chiffres et courbes recalculés ici à partir des paris de chaque stratégie.
-const CLE_DATES_STRAT = "cv-dates-strategies-v1";
-let datesStrat = (() => { try { const d = JSON.parse(lire(CLE_DATES_STRAT) || "{}"); return d && typeof d === "object" ? d : {}; } catch { return {}; } })();
-const bornesStrat = () => suiviBornes(datesStrat.depuis, datesStrat.jusqua);
-const datesStratActives = () => { const b = bornesStrat(); return b.depuis != null || b.jusqua != null; };
-const libelleDatesStrat = (d = datesStrat) => {
-  const j = s => s ? s.slice(8, 10) + "/" + s.slice(5, 7) : "";
-  return !d.depuis && !d.jusqua ? "Depuis le lancement" : d.depuis && d.jusqua ? (d.depuis === d.jusqua ? "Le " + j(d.depuis) : `Du ${j(d.depuis)} au ${j(d.jusqua)}`)
-    : d.depuis ? "Depuis le " + j(d.depuis) : "Jusqu’au " + j(d.jusqua);
-};
-const dansDatesStrat = (p, b = bornesStrat()) => {
-  const t = Date.parse(p.detecte);
-  return Number.isFinite(t) && (b.depuis == null || t >= b.depuis) && (b.jusqua == null || t < b.jusqua);
-};
-// Paris d'une ligne du classement (suivi prospectif) : sélections figées des règles et comparateurs, ou base du Bilan.
-function parisDeStrategie(r) {
-  const L = D.laboratoire || {};
-  if (r.reference === "bases") {
-    const ref = r.id.slice(5), debut = Date.parse(L.debut_suivi);
-    return fiches.filter(p => Date.parse(p.detecte) >= debut && (ref === "Uniques" ? p.unique_bilan : p.reference === ref));
-  }
-  const nav = L.navigation || {};
-  return (nav.selections?.[r.id]?.futur || []).map(id => nav.paris?.[id]).filter(Boolean);
-}
-// Mêmes chiffres que le serveur (cotes/laboratoire.py, resume) sur une liste de paris ; la note /100 n'est pas recalculée.
-const STATUTS_REGLES = new Set(["gagne", "perdu", "rembourse", "demi_gagne", "demi_perdu"]);
-function statsStrategie(paris) {
-  const regles = paris.filter(p => STATUTS_REGLES.has(p.statut) && Number.isFinite(p.gain));
-  const somme = l => l.reduce((a, b) => a + b, 0), arrondi = x => Math.round(100 * x) / 100;
-  const gains = regles.map(p => p.gain), mise = somme(regles.map(p => Number.isFinite(p.mise) && p.mise > 0 ? p.mise : 10));
-  const clvs = regles.map(p => p.clv).filter(Number.isFinite), gain = arrondi(somme(gains));
-  return {paris: paris.length, regles: regles.length, attente: paris.length - regles.length,
-    gagnes: regles.filter(p => p.statut === "gagne" || p.statut === "demi_gagne").length,
-    perdus: regles.filter(p => p.statut === "perdu" || p.statut === "demi_perdu").length,
-    gain, mise, roi: regles.length && mise ? arrondi(100 * gain / mise) : null,
-    gains_bruts: arrondi(somme(gains.filter(g => g > 0))), pertes_brutes: arrondi(-somme(gains.filter(g => g < 0))),
-    clv: clvs.length ? arrondi(100 * somme(clvs) / clvs.length) : null, clv_n: clvs.length,
-    evenements_regles: new Set(regles.map(p => p.match_id).filter(Boolean)).size};
-}
-// Courbe d'une ligne : celle du serveur sur tout le suivi, sinon recalculée sur les paris des dates choisies.
-const courbeStrategie = r => r.parisDates ? pointsDepuisParis(r.parisDates) : (D.laboratoire?.courbes?.[r.id]?.futur || []);
-const courbesMasquees = new Set();
-const COULEURS_COMPARATEURS = {"Claude (rejeu)":"var(--courbe-claude,#2675ce)", "ChatGPT v1 (rejeu)":"var(--courbe-chatgpt,#d15b13)",
-  "Gemini Argon v1 (rejeu)":"var(--courbe-gemini,#16884c)", "JULES EDGE v1 (rejeu)":"var(--courbe-jules1,#b04baf)",
-  "JULES EDGE v2 (rejeu)":"var(--courbe-jules2,#865fe0)", "Eden (rejeu)":"var(--courbe-eden,#1a7a6d)", "M3 (rejeu)":"var(--courbe-m3,#16838b)", "Convergence ≥ 2":"var(--courbe-convergence2,#c44862)", "Claude 1/match · max 10/j":"var(--courbe-claudeprudent,#b47b00)", "Convergence ≥ 3 hors M3":"var(--courbe-convergence3,#d13f8c)", "M3 · Max 3/match":"var(--courbe-m3structure,#7f9225)", "Qwen":"var(--courbe-qwen,#9b5de5)"};
-// Couleur d'une courbe : celle du comparateur, sinon une couleur de la palette selon son rang (règles, bases…).
-const PALETTE_COURBES = ["#2675ce","#d15b13","#16884c","#b04baf","#865fe0","#1a7a6d","#c44862","#b47b00","#d13f8c","#7f9225",
-  "#9b5de5","#5b7083","#a0522d","#2e8b57","#cc5500","#16838b"];
-const ATTENDUS_MAX = 8;          // au-delà, les lignes attendues brouilleraient le graphique
-function rendreCourbesStrategies(rows) {
-  const legend = document.getElementById("strategies-legende"), svg = document.getElementById("strategies-courbes");
-  const toutes = rows.map((r, i) => ({...r, couleur:COULEURS_COMPARATEURS[r.id] || PALETTE_COURBES[i % PALETTE_COURBES.length],
-    points:courbeStrategie(r)}));
-  const nomsCourts = {"M3 (rejeu)":"M3", "Convergence ≥ 2":"Conv. ≥ 2",
-    "JULES EDGE v1 (rejeu)":"Jules v1", "JULES EDGE v2 (rejeu)":"Jules v2",
-    "ChatGPT v1 (rejeu)":"ChatGPT v1", "Gemini Argon v1 (rejeu)":"Gemini v1", "Eden (rejeu)":"Eden"};
-  legend.innerHTML = toutes.map(r => {
-    const gain = r.points.length ? r.points.at(-1)[1] : (r.stats?.regles ? r.stats.gain : null);
-    return `<button data-courbe="${e(r.id)}" aria-label="${e(r.nom)} : ${e(eurC(gain))}" aria-pressed="${!courbesMasquees.has(r.id)}" class="${courbesMasquees.has(r.id) ? "" : "actif"}"><span style="color:${r.couleur}">●</span> ${e(D.variantes?.[r.id]?.court || nomsCourts[r.id] || r.nom)} ${e(eurC(gain))}</button>`;
-  }).join("");
-  const masquerTout = rows.some(r => !courbesMasquees.has(r.id));
-  if (rows.length) legend.innerHTML += `<button id="strategies-tout">${masquerTout ? "Tout masquer" : "Tout afficher"}</button>`;
-  for (const b of legend.querySelectorAll("button[data-courbe]")) b.onclick = () => {
-    courbesMasquees.has(b.dataset.courbe) ? courbesMasquees.delete(b.dataset.courbe) : courbesMasquees.add(b.dataset.courbe);
-    rendreCourbesStrategies(rows);
-  };
-  if (rows.length) document.getElementById("strategies-tout").onclick = () => {
-    for (const r of rows) masquerTout ? courbesMasquees.add(r.id) : courbesMasquees.delete(r.id);
-    rendreCourbesStrategies(rows);
-  };
-  const series = toutes.filter(r => !courbesMasquees.has(r.id));
-  const points = series.flatMap(r => r.points);
-  const vide = document.getElementById("strategies-courbes-vide");
-  const avecAttendus = series.filter(r => r.points.length).length <= ATTENDUS_MAX;
-  vide.textContent = !rows.length ? "Aucune stratégie avec ce filtre."
-    : !series.length ? "Toutes les courbes sont masquées. Touche une légende pour en afficher une."
-    : !points.length ? "Aucun pari réglé sur cette période pour les courbes affichées."
-    : !avecAttendus ? `Lignes attendues masquées : garde ${ATTENDUS_MAX} courbes au plus (touche les légendes) pour les voir.` : "";
-  svg.style.display = points.length ? "" : "none";
-  if (!points.length) { svg.innerHTML=""; return; }
-  const W=Math.max(320,Math.min(1100,svg.getBoundingClientRect?.().width || 640)),H=W<500?260:300,left=65,right=16,top=22,bottom=40;
-  const debut=Math.min(...points.map(p => p[0]))-60, fin=Math.max(...points.map(p => p[0]))+60;
-  const valeurs=points.flatMap(p => avecAttendus && Number.isFinite(p[2]) ? [p[1],p[2]] : [p[1]]);
-  const min=Math.min(0,...valeurs), max=Math.max(0,...valeurs);
-  const st=Math.max(1,Math.ceil(pas(max-min || 10)));
-  const lo=Math.floor(min/st)*st, hi=Math.max(lo+st,Math.ceil(max/st)*st);
-  const x=t => left+(t-debut)/(fin-debut)*(W-left-right), y=g => top+(hi-g)/(hi-lo)*(H-top-bottom);
-  const court = fin-debut-120 < 48*3600;
-  const date=t => {
-    const d=new Date(t*1000), jour=d.toLocaleDateString("fr-FR",{timeZone:"Europe/Paris",day:"2-digit",month:"2-digit"});
-    if (!court) return jour;
-    const heure=d.toLocaleTimeString("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-    return jour+" "+heure.replace(":","h");
-  };
-  const niveaux=Array.from({length:Math.round((hi-lo)/st)+1},(_,i) => lo+i*st);
-  const graduations=niveaux.map(g => `<line x1="${left}" y1="${y(g)}" x2="${W-right}" y2="${y(g)}" stroke="var(--ligne)"/><text x="${left-8}" y="${y(g)+6}" text-anchor="end" fill="var(--doux)" font-size="12">${e(eurC(g))}</text>`).join("");
-  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
-  svg.innerHTML = `<title>Gains cumulés — ${e(libelleDatesStrat())}</title>${graduations}`+
-    [debut,(debut+fin)/2,fin].map(t => `<text x="${x(t)}" y="${H-9}" text-anchor="${t===debut ? "start" : t===fin ? "end" : "middle"}" fill="var(--doux)" font-size="12">${date(t)}</text>`).join("")+
-    series.filter(r => r.points.length).map((r,i) => {
-      let path=`M ${x(debut)} ${y(0)}`;
-      for (const [t,g] of r.points) path+=` H ${x(t)} V ${y(g)}`;
-      path+=` H ${x(fin)}`;
-      const dernier=r.points.at(-1)[1], couleur=r.couleur;
-      // Ligne témoin : le gain attendu de la même stratégie, fin et en pointillés, de la même couleur.
-      const attendu=avecAttendus && r.points.every(p => Number.isFinite(p[2])) ? `<path data-attendu="${e(r.id)}" d="M ${x(debut)} ${y(0)} ${r.points.map(p => `L ${x(p[0])} ${y(p[2])}`).join(" ")}" fill="none" stroke="${couleur}" stroke-opacity=".55" stroke-width="1.4" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"><title>${e(r.nom)} · attendu ${e(eur(r.points.at(-1)[2]))}</title></path>` : "";
-      return attendu+`<path data-serie="${e(r.id)}" d="${path}" fill="none" stroke="${couleur}" stroke-width="2.5" vector-effect="non-scaling-stroke" ${r.id.includes("v2") ? 'stroke-dasharray="7 4"' : D.variantes?.[r.id] ? 'stroke-dasharray="3 3"' : ""}><title>${e(r.nom)} : ${e(eur(dernier))} · ${r.points.length} réglés</title></path>`;
-    }).join("");
-}
-// Lignes de la comparaison des stratégies, suivi depuis le lancement : onglet Stratégies et Accueil.
-function lignesStrategies() {
-  const L = D.laboratoire || {};
-  const bornes = n => String(n).replace(".",",");
-  const futur = new Map((L.futur || []).map(r => [r.id,r]));
-  // Règles numérotées par référence (Pinnacle 1, 2…) ; le détail reste dans la fiche.
-  const numeros = {};
-  let rows = (L.resultats || []).map(r => ({id:r.regle.id,
-    nom:`${r.regle.reference} ${numeros[r.regle.reference] = (numeros[r.regle.reference] || 0) + 1}`, reference:r.regle.reference,
-    detail:`Cotes ${bornes(r.regle.cote_min)}–${bornes(r.regle.cote_max)} · edge ≥ ${r.regle.edge_min*100} % · ≤ ${r.regle.avance_max_h} h`,
-    graphe:`${bornes(r.regle.cote_min)}–${bornes(r.regle.cote_max)} · ≥ ${r.regle.edge_min*100} % · ${r.regle.avance_max_h} h`,
-    stats:futur.get(r.regle.id)}));
-  for (const id of Object.keys(L.comparateurs || {})) {
-    const variante = D.variantes?.[id];
-    const nomComp = variante ? variante.nom : id.startsWith("Convergence") ? "Convergence ≥ 2 stratégies"
-    : id.startsWith("JULES EDGE v2") ? "JULES EDGE V2"
-    : id.startsWith("JULES") ? "JULES EDGE V1"
-    : id.startsWith("Claude") ? "Claude"
-      : id.startsWith("M3") ? "M3 · MultiSport"
-      : id.startsWith("Gemini") ? "Gemini Argon V1"
-      : id.startsWith("Eden") ? "Eden"
-      : "ChatGPT V1";
-    const detailComp = variante ? `Depuis le ${quand(variante.debut)} · ${variante.regles}`
-      : id.startsWith("Convergence") ? "Depuis le 15/10 à 01 h · 2 familles minimum · M3 incluse · Eden à partir du 19/10"
-      : id.startsWith("JULES EDGE v2") ? "Depuis le 15/10 à 00 h 30 · multi-réf. · max 8/j"
-      : id.startsWith("JULES") ? "Depuis le 14/10 à 23 h 04 · 1 pari/match · max 6/j"
-      : id.startsWith("M3") ? "Depuis le 15/10 · simulation, 10 € / sélection"
-      : id.startsWith("Gemini") ? "Multi-réf. adaptative · 1 pari/match · max 8/j"
-      : id.startsWith("Eden") ? "Depuis le 19/10 à 20 h · Pinnacle et Polymarket · 1,30–2,00"
-      : "Nouvelles prises officielles depuis le 14/10 à 14 h";
-    rows.push({id, nom:nomComp, reference:"comparateurs", detail:detailComp,
-      graphe:"Comparateur", stats:L.comparateurs_futur?.[id]});
-  }
-  // Bases du Bilan : chaque référence et les paris uniques, toutes tranches, sur le suivi prospectif.
-  for (const [ref, s] of Object.entries(L.bases_futur || {}))
-    rows.push({id:"base:"+ref, nom:ref === "Uniques" ? "Base · paris uniques" : "Base · "+ref, reference:"bases",
-      detail:(ref === "Uniques" ? "Une mise par cote française, toutes références" : "Tous les paris repérés par "+ref)
-        +" · toutes tranches · depuis le 14/10 à 14 h", graphe:"Base du bilan", stats:s});
-  return rows.filter(r => r.stats).map(r => ({...r, reussite:r.stats.regles ? 100*r.stats.gagnes/r.stats.regles : null}));
-}
-// Note /100 (cotes/notation.py, version 2, par match) : rentabilité prudente /25, robustesse /20, valeur /25,
-// régularité /15, solidité /15.
-// Évolution de la note depuis la veille et sur 7 jours (notes_historique.json, mise fixe, suivi prospectif).
-function evolutionNote(id, total) {
-  const R = !datesStratActives() && miseMode === "fixe" ? (D.notes_reperes || {}) : {};
-  const jj = j => j ? j.slice(8, 10) + "/" + j.slice(5, 7) : "";
-  return [["veille", "depuis le "], ["semaine", "depuis le "]].map(([cle, libelle]) => {
-    const avant = R[cle]?.notes?.[id];
-    if (avant == null || total == null || (cle === "semaine" && R.veille?.jour === R.semaine?.jour)) return "";
-    const d = total - avant;
-    return `<small class="${d > 0 ? "pos" : d < 0 ? "neg" : ""}">${d > 0 ? "▲ +" + d : d < 0 ? "▼ −" + (-d) : "="} ${libelle}${jj(R[cle].jour)}</small>`;
-  }).join("");
-}
-const progressionNote = r => {
-  const R = D.notes_reperes || {}, ref = R.semaine || R.veille, avant = ref?.notes?.[r.id];
-  return avant == null || r.stats?.note?.total == null ? null : r.stats.note.total - avant;
-};
-const sousNotes = n => [["R", n.rentabilite], ["Rb", n.robustesse], ["V", n.valeur], ["G", n.regularite], ["S", n.solidite]]
-  .filter(([, v]) => v != null).map(([l, v]) => l + " " + String(v).replace(".", ",")).join(" · ");
-function celluleNote(n, id) {
-  if (!n) return '<span class="doux">—</span><small>moins de 10 matchs réglés</small>';
-  const ton = n.total >= 70 ? "pos" : n.total < 40 ? "neg" : "";
-  return `<b class="note-strategie ${ton}">${n.total}</b>${n.provisoire ? "<small>provisoire (&lt; 50 matchs)</small>" : ""}`
-    + `<small title="Rentabilité prudente /25 · Robustesse /20 · Valeur /25 · Régularité /15 · Solidité /15">${sousNotes(n)}</small>` + evolutionNote(id, n.total);
-}
-// Fiabilité d'une stratégie : sa CLV contre la clôture Pinnacle, mesurée par match et corrigée pour le nombre de
-// stratégies comparées (cotes/recommandations.py › mesurer_preuves), comme les recommandées et la page Décision.
-// Le ROI seul ne tranche pas à quelques centaines de paris (docs/avantage-reel.md).
-function fiabilite(P) {
-  const v = x => (x > 0 ? "+" : "") + Number(x).toFixed(2).replace(".", ",") + " %";
-  const ic = P?.clv_ic ? ` [${v(P.clv_ic[0])} ; ${v(P.clv_ic[1])}]` : "";
-  if (!P || !P.regles || P.matchs < 50)
-    return {ton: "doux", texte: "Trop tôt pour juger", detail: `${P?.matchs ?? 0} matchs réglés, il en faut 50`};
-  if (P.couverture < 50)
-    return {ton: "doux", texte: "Clôture Pinnacle trop rare", detail: `connue pour ${String(P.couverture).replace(".", ",")} % des paris seulement`};
-  if (!P.teste) return {ton: "doux", texte: "Trop tôt pour juger", detail: "trop peu de clôtures Pinnacle mesurées"};
-  if (P.doublon_de || P.p == null)
-    return {ton: "doux", texte: "Doublon", detail: `au moins 80 % de paris communs avec ${P.doublon_de || "une autre"} : jugée avec elle`};
-  if (P.clv > 0 && P.p < 0.05) return P.ecart_haut < 0
-    ? {ton: "neg", texte: "Bat la clôture mais perd", detail: `CLV Pinnacle ${v(P.clv)}${ic}, rendement nettement en dessous`}
-    : {ton: "pos", texte: "Bat la clôture", detail: `CLV Pinnacle ${v(P.clv)}${ic}, tient après correction`};
-  if (P.clv_ic[1] < 0) return {ton: "neg", texte: "Sous la clôture", detail: `CLV Pinnacle ${v(P.clv)}${ic}`};
-  return {ton: "", texte: "Pas concluant", detail: `CLV Pinnacle ${v(P.clv)}${ic} : peut encore venir du hasard`};
-}
-// Pause automatique (cotes/pauses.py) et fiabilité, sous le nom de chaque stratégie.
-function etiquettesStrategie(r) {
-  const p = (D.pauses?.liste || {})[r.id], j = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "";
-  const pause = p?.retiree ? `<small class="badge-pause neg" title="${p.roi != null ? `ROI ${p.roi} % (au mieux ${p.roi_haut} %) sur ${p.matchs} matchs` : `${p.regles} réglés, dernier pari le ${j(p.dernier)}`}">Retirée le ${j(p.depuis)} : ${e(p.motif || "perdante")}</small>`
-    : p ? `<small class="badge-pause neg" title="CLV par pari ${p.clv} % (au mieux ${p.clv_haute} %) · par match ${p.clv_match} %">En pause depuis le ${j(p.depuis)} : perd contre la clôture</small>` : "";
-  if (datesStratActives() || !r.stats?.regles) return pause;
-  if (r.id.startsWith("base:") || r.id.startsWith("Fusion ")) return pause;      // ni bases ni fusions : pas mesurées
-  const f = fiabilite(preuveDe(r.id));
-  return pause + `<small class="fiabilite ${f.ton}">${e(f.texte)} · ${e(f.detail)}</small>`;
-}
-// Preuve d'une stratégie (cotes/recommandations.py › mesurer_preuves) : CLV Pinnacle par match, corrigée, et ROI à
-// mise fixe. Publiée dans la vue à mise fixe seulement : elle ne dépend pas du mode de mise choisi.
-function preuveDe(id) {
-  const L = D_FIXE.laboratoire || {};
-  return ((L.futur || []).find(r => r.id === id) || L.comparateurs_futur?.[id])?.preuve;
-}
-function preuveReco(P) {
-  if (!P || !P.regles) return '<p class="reco-preuves doux">Aucun pari réglé.</p>';
-  const v = (x, d = 1) => x == null ? "—" : (x > 0 ? "+" : "") + Number(x).toFixed(d).replace(".", ",") + " %";
-  const ic = P.clv_ic ? ` [${v(P.clv_ic[0], 2)} ; ${v(P.clv_ic[1], 2)}]` : "";
-  const p = P.p == null ? "" : ` · p corrigée ${P.p < 0.001 ? "&lt; 0,001" : String(P.p.toFixed(3)).replace(".", ",")}`;
-  return `<p class="reco-preuves">Tout le suivi : ${P.matchs} matchs · CLV Pinnacle <b class="${signe(P.clv)}">${v(P.clv, 2)}</b>${ic}${p}
-    · clôture connue pour ${String(P.couverture).replace(".", ",")} % · ROI à mise fixe ${v(P.roi)}</p>`;
-}
-// Stratégies recommandées (cotes/recommandations.py) : liste stable, revue tous les 7 jours (recommandees.json).
-// Chaque carte porte le nom de la stratégie et sa date d'entrée ; aucun numéro qui changerait de contenu.
-// Fusion 1 (cotes/strategie_recommandee.py) est une stratégie à part, aux membres figés : elle ne suit pas la liste.
-function rendreRecommandees(rows) {
-  const R = D.recommandees, zone = document.getElementById("strategies-recommandees");
-  if (!zone) return;
-  if (!R) { zone.innerHTML = ""; return; }
-  const parId = new Map(rows.map(r => [r.id, r]));
-  const p1 = x => x == null ? "—" : (x > 0 ? "+" : "") + Number(x).toFixed(1).replace(".", ",") + " %";
-  const jour = j => j ? j.slice(8, 10) + "/" + j.slice(5, 7) : "—";
-  const nom = id => parId.get(id)?.nom || id;
-  const nomComplet = id => { const r = parId.get(id); return r ? r.nom + " · " + r.detail : id; };
-  const resultat = x => !x ? "—" : x.regles ? `${x.regles} réglés · ROI <span class="${signe(x.roi)}">${p1(x.roi)}</span> · gain <span class="${signe(x.gain)}">${eur(x.gain)}</span>`
-    : `${x.paris || 0} prise${(x.paris || 0) > 1 ? "s" : ""}, aucun pari réglé pour l'instant`;
-  const bouton = r => r ? `<button class="btn secondaire" data-strategie="${e(r.id)}" aria-label="Voir les paris de ${e(r.nom)}">Les paris <span aria-hidden="true">↗</span></button>` : "";
-  const C = R.criteres || {};
-  const cartes = (R.actuelles || []).map(x => {
-    const r = parId.get(x.id);
-    return `<article class="reco-carte"><div class="reco-tete"><span class="reco-rang">Recommandée depuis le ${jour(x.depuis)}</span></div>
-      <h3>${e(r ? r.nom : x.id)}</h3><p class="reco-detail">${e(r ? r.detail : "")}</p>
-      <p class="reco-chiffres">Depuis son entrée : ${resultat(x.depuis_entree)}</p></article>`;
-  });
-  const anciennes = (R.anciennes || []).map(x => `<li><b>${e(nom(x.id))}</b> : recommandée du ${jour(x.depuis)} au ${jour(x.jusqua)}, sortie car ${e(x.raison)}. Pendant ce temps : ${resultat(x.pendant)}.</li>`);
-  // Fusions : stratégies à part, membres figés (Fusion 1 le 8/11, puis une nouvelle à chaque révision qui change la
-  // liste). Chaque membre dit s'il est encore recommandé.
-  const actuelles = new Set((R.actuelles || []).map(x => x.id));
-  const statut = id => {
-    if (actuelles.has(id)) return "encore recommandée";
-    const sortie = [...(R.anciennes || [])].reverse().find(x => x.id === id);
-    return sortie ? `plus recommandée depuis le ${jour(sortie.jusqua)}` : "pas dans la liste actuelle";
-  };
-  const fusions = [R.fusion && {...R.fusion, n: 1}, ...(R.fusions || [])].filter(Boolean).sort((x, y) => y.n - x.n);
-  const carteFusion = F => {
-    const r = parId.get(F.nom), s = r?.stats, rejeu = F.n === 1 ? (miseMode === "fixe" ? F.rejeu : miseMode === "kelly" ? F.rejeu_kelly : blocMise(miseMode)?.fusion_rejeu)?.stats : null;
-    // Repliée : le titre et le résultat ; le détail (membres, rejeu) s'ouvre d'un appui.
-    return `<details class="reco-carte reco-fusion"><summary><h3>${e(F.n === 1 ? F.nom : `${F.nom} · recommandées du ${jour(F.date || F.debut.slice(0, 10))}`)}</h3>
-      <span class="reco-chiffres">${resultat(s || null)}</span></summary>
-      <div class="reco-tete"><span class="reco-rang">Suivie depuis le ${e(quand(F.debut))}</span>${bouton(r)}</div>
-      <p class="reco-detail">${e(F.regles)}.</p>
-      <ul class="reco-membres">${(F.membres || []).map(id => `<li>${e(nomComplet(id))} <small>(${statut(id)})</small></li>`).join("")}</ul>
-      ${rejeu ? `<p class="reco-preuves">Rejeu indicatif depuis le 14/10 (optimiste : membres choisis après coup) : ${rejeu.regles} matchs · ROI ${p1(rejeu.roi)} · gain ${eur(rejeu.gain)}${rejeu.note ? ` · note ${rejeu.note.total}/100` : ""}</p>` : ""}</details>`;
-  };
-  const fusion = fusions.length ? `<h2 class="sous-titre">Fusions · membres figés</h2>
-      <details class="mode-emploi"><summary>Comment elles marchent</summary><p class="aide">Exemple : Fusion 2 joue ensemble les trois recommandées du 16/11.
-      Si deux d'entre elles prennent le même match, un seul pari compte. Ses membres ne changent plus ; à chaque nouvelle liste, une Fusion 3 naît.</p></details>
-      <div class="reco-grille">${fusions.map(carteFusion).join("")}</div>` : "";
-  zone.innerHTML = `<h2 class="sous-titre">Recommandées</h2>
-    ${cartes.length ? `<div class="reco-grille">${cartes.join("")}</div>` : '<div class="vide">Aucune stratégie ne remplit encore les critères.</div>'}
-    <div class="cache"><details class="mode-emploi"><summary>Comment elles sont choisies</summary><p class="aide">Exemple : on prend PMU à <b>2,10</b> ; juste avant le match,
-    Pinnacle estime le pari à <b>2,00</b>. On a battu la clôture de 5 %. Une stratégie entre quand ses paris font ça en moyenne, sur au moins
-    ${C.min_matchs ?? 50} matchs, et que ça tient même en comptant large le hasard. Trois au plus, revues tous les ${C.revision_jours ?? 7} jours
-    (prochaine le ${jour(R.prochaine_revision)}).</p></details>
-    ${anciennes.length ? `<details class="mode-emploi"><summary>Anciennes recommandées (${anciennes.length})</summary><ul class="reco-anciennes">${anciennes.join("")}</ul></details>` : ""}
-    ${fusion}${pausesEtDoublons(nom)}</div>`;
-}
-// Stratégies en pause (cotes/pauses.py) et doublons (cotes/recommandations.py › doublons) sous les recommandées.
-function pausesEtDoublons(nom) {
-  const P = D.pauses || {}, C = P.criteres || {}, liste = Object.entries(P.liste || {}), dbl = D.doublons || [];
-  const j = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "";
-  const pauses = `<details class="mode-emploi"><summary>En pause (${liste.length})</summary>
-    <p class="aide">Une stratégie est mise en pause toute seule quand elle a au moins ${C.min_regles ?? 200} paris réglés et perd clairement contre la cote de clôture :
-    CLV moyenne négative même au mieux (borne haute à 95 %), et négative aussi par match. En pause, elle ne prend plus de nouveaux paris et n'envoie plus d'alerte ;
-    son historique reste affiché. Jamais en pause : les stratégies de base, la convergence et les membres d'une fusion.</p>
-    ${liste.length ? `<ul class="reco-anciennes">${liste.map(([id, p]) => `<li><b>${e(nom(id))}</b> : en pause depuis le ${j(p.depuis)} · ${p.regles} réglés · CLV par pari ${e(String(p.clv).replace(".", ","))} % (au mieux ${e(String(p.clv_haute).replace(".", ","))} %) · par match ${e(String(p.clv_match).replace(".", ","))} %</li>`).join("")}</ul>` : '<p class="aide">Aucune stratégie en pause.</p>'}</details>`;
-  const doublons = `<details class="mode-emploi"><summary>Doublons possibles (${dbl.length})</summary>
-    <p class="aide">Paires de stratégies dont au moins 80 % des paris (de la plus petite) sont communs : l'une des deux n'apporte presque rien.
-    La moins bien notée est indiquée en premier candidat à la pause.</p>
-    ${dbl.length ? `<ul class="reco-anciennes">${dbl.map(d => {
-      const [faible, forte] = d.note_a <= d.note_b ? [d.a, d.b] : [d.b, d.a];
-      return `<li><b>${e(String(d.part).replace(".", ","))} %</b> en commun (${d.communs} paris) : <b>${e(nom(faible))}</b> et ${e(nom(forte))}</li>`;
-    }).join("")}</ul>` : '<p class="aide">Aucune paire à 80 % ou plus.</p>'}</details>`;
-  return protocoleResume() + pauses + doublons;
-}
-// Protocole de validation (cotes/protocole.py) : où en est chaque stratégie, sans chiffre intermédiaire.
-function protocoleResume() {
-  const P = D.protocole || {}, R = P.regles || {}, lignes = Object.values(P.lignes || {}), n = P.resume || {};
-  if (!lignes.length) return "";
-  const j = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "—";
-  const titres = {succes: "Validées", echec: "Non validées", rompu: "Protocole rompu", hors_protocole: "Hors protocole", en_cours: "En cours"};
-  const groupe = statut => {
-    const l = lignes.filter(x => x.statut === statut).sort((a, b) => (b.mesures || 0) / (b.n || 1) - (a.mesures || 0) / (a.n || 1));
-    if (!l.length) return "";
-    return `<p class="aide"><b>${titres[statut]} (${l.length})</b></p><ul class="reco-anciennes">${l.map(x => `<li><b>${e(x.nom)}</b>` +
-      (x.n ? ` : ${Math.min(x.mesures, x.n)} / ${x.n} paris mesurés` : "") + (x.motif ? ` · ${e(x.motif)}` : "") +
-      (x.statut === "en_cours" && x.fin_estimee ? ` · ${/^\d/.test(x.fin_estimee) ? "fin vers le " + j(x.fin_estimee) : e(x.fin_estimee)}` : "") + "</li>").join("")}</ul>`;
-  };
-  return `<details class="mode-emploi"><summary>Protocole de validation (${n.en_cours || 0} en cours · ${n.succes || 0} validées · ${n.echec || 0} non validées)</summary>
-    <p class="aide">Règles fixées avant les paris, les mêmes pour toutes : seuls comptent les paris détectés depuis le ${j(R.debut)} dont la clôture Pinnacle est connue.
-    Chaque stratégie a un nombre de paris à atteindre et deux lectures (mi-parcours, finale) ; entre les deux, aucun verdict. Validée si sa CLV contre la clôture Pinnacle
-    est positive avec p &lt; ${String(100 * R.alpha).replace(".", ",")} % (${R.places} places prévues, 5 % de risque pour l'ensemble). ${R.empreintes_verifiees ? "" : "Empreintes des règles non vérifiées à cette construction. "}Détail : docs/protocole.md.</p>
-    ${["succes", "echec", "rompu", "en_cours", "hors_protocole"].map(groupe).join("")}</details>`;
-}
-// Raccourcis de période et dates (Du / Au) de l'onglet Stratégies ; le choix reste sur cet appareil.
-function rendreDatesStrategies() {
-  const auj = suiviJourParis(), il = n => suiviJourParis(Date.now() - n * 86400000);
-  const rapides = [["tout", "Depuis le lancement", {}], ["30", "30 jours", {depuis:il(29), jusqua:auj}],        // aujourd'hui compris
-    ["7", "7 jours", {depuis:il(6), jusqua:auj}], ["jour", "Aujourd’hui", {depuis:auj, jusqua:auj}]];
-  const egal = d => (d.depuis || "") === (datesStrat.depuis || "") && (d.jusqua || "") === (datesStrat.jusqua || "");
-  const choisir = d => { datesStrat = d; ecrire(CLE_DATES_STRAT, JSON.stringify(d)); rendreStrategies(); };
-  const puces = document.getElementById("strategies-periodes");
-  const courant = rapides.find(([, , d]) => egal(d));
-  puces.innerHTML = `<div class="champ"><label for="strat-periode">Période</label><select id="strat-periode">${courant ? "" : '<option value="perso" selected>Dates choisies</option>'}${
-    rapides.map(([k, t, d]) => `<option value="${k}"${egal(d) ? " selected" : ""}>${t}</option>`).join("")}</select></div>`;
-  puces.onchange = ev => { const r = rapides.find(([k]) => k === ev.target?.value); if (r) choisir(r[2]); };
-  const zone = document.getElementById("strategies-dates");
-  zone.innerHTML = `<div class="filtres periode-bilan"><div class="champ"><label for="strat-depuis">Du</label><input type="date" id="strat-depuis" value="${e(datesStrat.depuis || "")}" max="${auj}"></div>
-    <div class="champ"><label for="strat-jusqua">Au</label><input type="date" id="strat-jusqua" value="${e(datesStrat.jusqua || "")}" max="${auj}"></div></div>
-    <p class="aide">Dates de détection des paris (heure de Paris). Sans dates : tout le suivi, avec la note /100.</p>`;
-  for (const [id, cle] of [["strat-depuis", "depuis"], ["strat-jusqua", "jusqua"]])
-    document.getElementById(id).onchange = ev => choisir({...datesStrat, [cle]: ev.target.value || ""});
-  const contexte = document.getElementById("strategies-contexte");
-  contexte.textContent = datesStratActives() ? libelleDatesStrat() : "Suivi prospectif";
-}
-function rendreStrategies() {
-  const lignesOuvertes=new Set([...document.querySelectorAll("#strategies-mobile > details[open]")].map(d=>d.id));
-  const L = D.laboratoire;
-  if (!L || (!L.resultats?.length && !Object.keys(L.comparateurs || {}).length)) {
-    document.getElementById("strategies-quoi").textContent = "Aucune comparaison disponible.";
-    return;
-  }
-  const pp = n => n == null ? "—" : pct(n/100);
-  // Stratégies retirées (cotes/pauses.py) : masquées, sauf avec « Afficher › Retirées » qui ne montre qu'elles.
-  const ref = document.getElementById("strategies-ref").value, retiree = r => !!(D.pauses?.liste || {})[r.id]?.retiree;
-  const toutesLignes = lignesStrategies(), nRetirees = toutesLignes.filter(retiree).length;
-  let rows = toutesLignes.filter(r => retiree(r) === (ref === "retirees"));
-  // Dates choisies : chiffres et courbe de chaque stratégie recalculés sur ses paris détectés dans ces dates (sans note
-  // /100, qui porte sur tout le suivi) ; les stratégies sans pari dans ces dates sont masquées.
-  if (datesStratActives()) {
-    const b = bornesStrat();
-    rows = rows.map(r => {
-      const parisDates = parisDeStrategie(r).filter(p => dansDatesStrat(p, b)), stats = statsStrategie(parisDates);
-      return {...r, parisDates, stats, avisSuivi:r.stats && r.stats.avis, reussite:stats.regles ? 100*stats.gagnes/stats.regles : null};
-    }).filter(r => r.stats.paris);
-  }
-  // Courbe de chaque stratégie (règles, comparateurs, bases du Bilan) : [instant, réel, attendu, écart type].
-  const courbeDe = courbeStrategie;
-  attribuerMedailles(rows);       // étiquettes : meilleur ROI, gain, réussite et CLV (50 paris réglés minimum)
-  attribuerValeur(rows);          // rang moyen ROI + CLV, calculé sur toutes les stratégies avant le filtre
-  if (ref && ref !== "retirees") rows = rows.filter(r => r.reference === ref);
-  // Verdict unique : la CLV Pinnacle corrigée (fiabilite), le même que les recommandées et la page Décision.
-  const avisChoisi = document.getElementById("strategies-avis")?.value || "", avantAvis = rows.length;
-  if (avisChoisi) rows = rows.filter(r => fiabilite(preuveDe(r.id)).texte === avisChoisi);
-  // Avec des dates, la note /100 (sur tout le suivi) n'est pas recalculée : son classement devient le gain net.
-  const triChoisi = document.getElementById("strategies-tri").value;
-  const tri = datesStratActives() && ["note", "progression"].includes(triChoisi) ? "gain" : triChoisi;
-  rows.sort((a,b) => {
-    if (tri === "nom") return a.nom.localeCompare(b.nom,"fr") || a.id.localeCompare(b.id);
-    if (tri === "preuve") { const f = r => preuveDe(r.id)?.clv_ic?.[0] ?? -1e9, bat = r => fiabilite(preuveDe(r.id)).texte === "Bat la clôture" ? 0 : 1;
-      return bat(a) - bat(b) || f(b) - f(a) || (b.stats?.regles ?? 0) - (a.stats?.regles ?? 0) || a.id.localeCompare(b.id); }
-    if (tri === "valeur") return (a.valeur ?? Infinity) - (b.valeur ?? Infinity) || (b.stats?.clv ?? -Infinity) - (a.stats?.clv ?? -Infinity) || a.id.localeCompare(b.id);
-    if (tri === "progression") return (progressionNote(b) ?? -1e9) - (progressionNote(a) ?? -1e9) || (b.stats?.note?.total ?? -1) - (a.stats?.note?.total ?? -1) || a.id.localeCompare(b.id);
-    if (tri === "note") return (b.stats?.note?.total ?? -1) - (a.stats?.note?.total ?? -1) || (b.stats?.regles ?? 0) - (a.stats?.regles ?? 0) || a.id.localeCompare(b.id);
-    const av = tri === "reussite" ? a.reussite : a.stats[tri], bv = tri === "reussite" ? b.reussite : b.stats[tri];
-    return (bv ?? -Infinity) - (av ?? -Infinity) || a.id.localeCompare(b.id);
-  });
-  rendreDatesStrategies();
-  const active = rows.filter(r => r.stats.paris), reglees = rows.filter(r => r.stats.regles);
-  document.getElementById("strategies-total").textContent = `${rows.length} stratégies${rows.length < avantAvis ? " sur " + avantAvis + " (filtre « Verdict »)" : ""} · ${reglees.length} avec des règlements · résultats non cumulables.${nRetirees && ref !== "retirees" ? ` ${nRetirees} retirées masquées (« Afficher › Retirées »).` : ""}`;
-  document.getElementById("strategies-quoi").textContent = "Suivi depuis le lancement propre à chaque stratégie : famille le 14/10 à 14 h, Gemini à 20 h, Jules v1 à 23 h 04, M3 le 15/10 à 0 h, Jules v2 à 00 h 30, convergence à 01 h, variantes prudentes le 15/10 à 06 h, M3 Max 3 le 17/10 à 03 h, Eden le 19/10 à 20 h (Paris), puis chaque nouvelle stratégie à son lancement. Les décisions sont figées ; les paris en attente ne sont pas comptés comme perdus. Avec des dates : seuls les paris détectés ces jours-là comptent, et la note /100 n'est pas recalculée." +
-    ` ${(L.resultats || []).length} règles, ${Object.keys(L.comparateurs || {}).length} comparateurs et ${Object.keys(L.bases_futur || {}).length} bases du Bilan ; aucune rentabilité future démontrée.`;
-  document.getElementById("strategies-table").innerHTML = `<thead><tr><th scope="col">Stratégie</th><th scope="col">Note<small>/100</small></th><th scope="col">Paris</th><th scope="col">Gagnés</th><th scope="col">Perdus</th><th scope="col">Réussite</th><th scope="col">ROI</th><th scope="col">CLV</th><th scope="col">Gains</th><th scope="col">Pertes</th><th scope="col">Gain net</th></tr></thead><tbody>` + rows.map(r => {
-    const s=r.stats;
-    return `<tr data-strategie="${e(r.id)}"${(D.pauses?.liste || {})[r.id] ? ' class="en-pause"' : ""}><td><b>${e(r.nomCourt || r.nom)}</b>${pastillesMedailles(r.medailles)}${etiquettesStrategie(r)}<span class="mini-courbe-table">${miniCourbe(courbeDe(r),COULEURS_COMPARATEURS[r.id] || "var(--accent)")}</span><small>${e(r.detail)}</small></td>
-      <td>${celluleNote(s.note, r.id)}</td>
-      <td>${s.paris}<small>${s.regles} réglés (${s.evenements_regles ?? "—"} matchs) · ${s.attente} en attente</small></td><td>${s.gagnes}</td><td>${s.perdus}</td>
-      <td>${r.reussite == null ? "—" : r.reussite.toFixed(1).replace(".",",")+" %"}</td><td class="${signe(s.roi)}">${pp(s.roi)}</td>
-      <td class="${signe(s.clv)}">${pp(s.clv)}<small>${s.clv_n || 0}/${s.regles} tickets mesurés</small><small>Par match ${pp(s.clv_evenement)} · ${s.clv_evenements_n ?? 0}/${s.evenements_regles ?? "—"}</small></td>
-      <td class="pos">${s.regles ? eur(s.gains_bruts) : "—"}</td><td class="neg">${s.regles ? eur(-s.pertes_brutes) : "—"}</td>
-      <td class="${signe(s.gain)}"><b>${s.regles ? eur(s.gain) : "—"}</b></td></tr>`;
-  }).join("") + `</tbody>`;
-  document.getElementById("strategies-mobile").innerHTML=rows.length ? rows.map(r =>
-    carteStrategieVisuelle(r,courbeDe(r),COULEURS_COMPARATEURS[r.id] || "var(--accent)")).join("")
-    : '<div class="vide">Aucune stratégie pour ces filtres. Choisis une autre référence.</div>';
-  for(const d of document.querySelectorAll("#strategies-mobile > details")) d.open=lignesOuvertes.has(d.id);
-  rendreRecommandees(lignesStrategies());
-  // Le résumé déplie la ligne ; seul le bouton explicite ouvre la liste des paris.
-  const toutes = lignesStrategies();
-  document.querySelectorAll("#strategies-table tbody tr, #strategies-mobile button[data-strategie], #strategies-recommandees button[data-strategie]").forEach(tr => {
-    const ligne = rows.find(r => r.id === tr.dataset.strategie) || toutes.find(r => r.id === tr.dataset.strategie);
-    if (!ligne) return;
-    tr.tabIndex = 0;
-    if (tr.tagName !== "BUTTON") tr.setAttribute("role", "link");
-    tr.setAttribute("aria-label", "Voir les paris de " + ligne.nom + " : " + ligne.detail);
-    const aller = ligne.reference === "bases" ? () => voirReference(ligne.id === "base:Uniques" ? "" : ligne.id.slice(5)) : () => {
-      strategieChoisie = {id:ligne.id, nom:ligne.nom + " · " + ligne.detail, periode:"futur", dates:{...datesStrat}};
-      document.getElementById("paris-horaire").value="";
-      document.getElementById("paris-tri").value="";
-      document.getElementById("f-q").value = "";
-      for (const id of Object.keys(FILTRES)) document.getElementById("f-"+id).value = "";
-      hashParis = null;
-      limite = 50;
-      rendreParis();
-      ouvrir("paris");
-      window.scrollTo({top:0,behavior:"instant"});
-    };
-    tr.onclick = aller;
-    tr.onkeydown = ev => {
-      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); aller(); }
-    };
-  });
-  rendreCourbesStrategies(rows);      // toutes les stratégies du filtre « Afficher » : règles, comparateurs, bases
-  const graph = document.getElementById("strategies-graph");
-  if (!reglees.length) {
-    graph.innerHTML = `<p class="aide">Le graphique apparaîtra après les premiers règlements de cette période. Choisis « Historique 7–13 oct. » pour voir les gains déjà observés.</p>`;
-    return;
-  }
-  const min = Math.min(0,...reglees.map(r => r.stats.gain)), max = Math.max(0,...reglees.map(r => r.stats.gain));
-  const span = max-min || 1, zero = -min/span*100;
-  graph.innerHTML = `<div class="strat-axe"><span>${eur(min)}</span><span>${eur(max)}</span></div>` + rows.map(r => {
-    const g = r.stats.gain, left = (Math.min(0,g)-min)/span*100, width = Math.abs(g)/span*100;
-    return `<div class="strat-bar-row" title="${e(r.nom+" · "+r.detail)}"><div class="strat-bar-label">${e(r.nom)}<small>${e(r.graphe)}</small></div>
-      <div class="strat-bar-track"><i class="strat-zero" style="left:${zero}%"></i>${r.stats.regles ? `<i class="strat-bar ${signe(g)}" style="left:${left}%;width:${width}%"></i>` : ""}</div>
-      <span class="strat-bar-value ${signe(g)}">${r.stats.regles ? eur(g) : "—"}</span></div>`;
-  }).join("");
-}
-document.getElementById("strategies-ref").onchange = rendreStrategies;
-{
-  const menuAvis = document.getElementById("strategies-avis");
-  if (menuAvis) {
-    const garde = lire("cv-strategies-verdict-v1");
-    if (garde != null && [...menuAvis.options].some(o => o.value === garde)) menuAvis.value = garde;
-    menuAvis.onchange = () => { ecrire("cv-strategies-verdict-v1", menuAvis.value); rendreStrategies(); };
-  }
-}
-document.getElementById("strategies-tri").onchange = rendreStrategies;
-rendreDiffere("bilan", rendreStrategies);
-
 
 // onglet de départ : celui de l'adresse, sinon le dernier ouvert, sinon Paris (« #jouer » reste un ancien raccourci vers Paris)
 // « #paris?ref=Smarkets » : la page est avant le ?, la référence est appliquée au filtre des paris uniques.
@@ -2134,7 +1511,7 @@ __BOOSTS_JS__
 __DEFIS_JS__
 { const nb = (D.surebets?.actuels || []).filter(s => !s.suspect).length + (D.boosts?.actuels || []).filter(b => b.value > 0).length;
   const z = document.getElementById("nb-boosts"); if (z) z.textContent = nb || ""; }
-const ONGLETS = ["accueil","decision","jouer","bilan","strategies","mes","segments","paris","boosts","bilan-boosts","defis","notifications","regler","controle","analyses"];
+const ONGLETS = ["accueil","decision","jouer","bilan","mes","segments","paris","boosts","bilan-boosts","defis","notifications","regler","controle","analyses"];
 // Menu à cinq entrées (Accueil, Décision, Bilan, Défis, Notifs) : un ancien onglet mémorisé (Paris, Boosts…) rouvre l'accueil ou le
 // bilan des boosts ; une adresse explicite (« #paris ») reste servie.
 const DEPART_MENU = {jouer: "accueil", paris: "accueil", segments: "bilan", analyses: "bilan", boosts: "bilan-boosts"};
@@ -2286,30 +1663,26 @@ async function chargerDifferes() {
 }
 chargerDifferes();
 __ACTUALISATION_JS__
-const champsVue = ["f-q", "paris-horaire", "paris-tri", ...Object.keys(FILTRES).map(k => "f-"+k), "strategies-ref", "strategies-tri", "analyse-selection", "analyse-periode", "analyse-sport", "analyse-book"];
+const champsVue = ["f-q", "paris-horaire", "paris-tri", ...Object.keys(FILTRES).map(k => "f-"+k), "analyse-periode", "analyse-sport", "analyse-book"];
 const cleDetail = d => d.id || (d.closest("section")?.id || "") + ":" +
   (d.querySelector("summary")?.textContent || "").replace(/\d+/g,"#").trim();
 installerActualisation({
   version:"__VERSION_SITE__",
-  capturer:() => ({presentation:"lignes-v1", refBilan, cumul, limite, strategieChoisie, triSeg, ctlVue,
-    courbes:[...courbesMasquees], champs:Object.fromEntries(champsVue.map(id => [id,document.getElementById(id)?.value])),
+  capturer:() => ({presentation:"lignes-v1", refBilan, cumul, limite, triSeg, ctlVue,
+    champs:Object.fromEntries(champsVue.map(id => [id,document.getElementById(id)?.value])),
     details:[...document.querySelectorAll("details[open]")].map(cleDetail), y:window.scrollY,
     defilements:[...document.querySelectorAll("[id]")].filter(x => x.scrollLeft > 0).map(x => [x.id,x.scrollLeft])}),
   restaurer:s => {
     for (const id of champsVue) {
-      if (id === "strategies-ref" && s.presentation !== "lignes-v1") continue;
       const el = document.getElementById(id), valeur = s.champs?.[id];
       if (el && typeof valeur === "string" && (el.tagName !== "SELECT" || [...el.options].some(o => o.value===valeur))) el.value = valeur;
     }
     refBilan = typeof s.refBilan === "string" ? s.refBilan : "Uniques";
     cumul = Number.isInteger(s.cumul) && CUMULS[s.cumul] ? s.cumul : CUMULS.length-1;
     limite = Number.isInteger(s.limite) && s.limite >= 50 ? s.limite : 50;
-    strategieChoisie = s.strategieChoisie || null;
     triSeg = s.triSeg in TRIS ? s.triSeg : "roi";
     ctlVue = typeof s.ctlVue === "string" ? s.ctlVue : ctlVue;
-    courbesMasquees.clear();
-    for (const id of s.courbes || []) courbesMasquees.add(id);
-    rendreAccueil(); rendreBilan(); rendreBilanUniques(); rendreMesStrategies(); rendreParis(); rendreSante(); rendreSegments(); rendreControle(); rendreStrategies(); rendreAnalyses();
+    rendreAccueil(); rendreBilan(); rendreBilanUniques(); rendreMesStrategies(); rendreParis(); rendreSante(); rendreSegments(); rendreControle(); rendreAnalyses();
     adapterTableaux();
     for (const d of document.querySelectorAll("details")) d.open = (s.details || []).includes(cleDetail(d));
     requestAnimationFrame(() => {

@@ -1,12 +1,12 @@
 # Protocole de validation fixé à l'avance — 15 novembre 2026
 
-Suite de [avantage-reel.md](avantage-reel.md) : aucun avantage n'est prouvé, et les règles de lecture ont été fixées
+Suite de [avantage-reel.md](../avantage-reel.md) : aucun avantage n'est prouvé, et les règles de lecture ont été fixées
 après avoir vu les résultats. Ce protocole fixe tout avant les paris : l'hypothèse, les règles de chaque stratégie,
 le nombre de paris à atteindre, le critère d'arrêt et le test. Il s'applique aux **paris détectés à partir du
 16/11/2026 à 00 h (Paris)**. Les résultats d'avant ne comptent pas : ils ont seulement servi à calculer le nombre de
 paris.
 
-Le protocole est écrit dans [`cotes/protocole_registre.json`](../cotes/protocole_registre.json), appliqué par
+Le protocole est écrit dans `cotes/protocole_registre.json` (retiré le 06/12/2026), appliqué par
 `cotes/protocole.py` à chaque construction du site, et verrouillé par `tests/test_protocole.py`.
 Scellé du registre au gel : `94faa228f06db04aaf16e855c0a9f604ad5dc594617497357672883fdad94651`.
 

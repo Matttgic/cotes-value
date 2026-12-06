@@ -24,37 +24,30 @@ def test_js_vue_restauree_apres_actualisation():
     executer('''
 const assert=require('node:assert/strict');
 const elements=new Map();
-for(const [id,value] of Object.entries({'f-q':'Équipe Lyon','f-book':'Winamax','strategies-ref':'comparateurs','analyse-selection':'uniques','analyse-periode':'ensemble','analyse-sport':'hockey','analyse-book':'Unibet'}))
+for(const [id,value] of Object.entries({'f-q':'Équipe Lyon','f-book':'Winamax','analyse-periode':'tout','analyse-sport':'hockey','analyse-book':'Unibet'}))
   elements.set(id,{value,tagName:'INPUT'});
 const document={getElementById:id=>elements.get(id),querySelectorAll:()=>[]};
 const window={scrollY:320,scrollTo:(x,y)=>assert.equal(y,320)};
 const requestAnimationFrame=fn=>fn();
 const adapterTableaux=()=>{};
 const FILTRES={book:[]}, CUMULS=[[]], TRIS={roi:''};
-let refBilan='Stratégie',cumul=0,limite=150,
-    strategieChoisie={id:'Claude (rejeu)',nom:'Claude',periode:'futur',dates:{depuis:'2026-11-01',jusqua:''}},triSeg='roi',ctlVue='conforme';
-const courbesMasquees=new Set(['M3']);
+let refBilan='Toutes',cumul=0,limite=150,triSeg='roi',ctlVue='conforme';
 const rendus=[];
 const rendreBilan=()=>rendus.push(refBilan),
  rendreParis=()=>rendus.push(document.getElementById('f-q').value),rendreSegments=()=>{},rendreControle=()=>{},rendreBilanUniques=()=>{},rendreSante=()=>{},
- rendreStrategies=()=>rendus.push(strategieChoisie?.dates?.depuis),rendreAnalyses=()=>{},rendreMesStrategies=()=>{},rendreAccueil=()=>{};
+ rendreAnalyses=()=>{},rendreMesStrategies=()=>{},rendreAccueil=()=>{};
 function installerActualisation(config) {
   const etat=config.capturer();
-  refBilan='Uniques';limite=50;strategieChoisie=null;
-  courbesMasquees.clear();elements.get('f-q').value='';elements.get('f-book').value='';
+  refBilan='Uniques';limite=50;
+  elements.get('f-q').value='';elements.get('f-book').value='';
   config.restaurer(JSON.parse(JSON.stringify(etat)));
   assert.equal(elements.get('f-book').value,'Winamax');
   assert.equal(elements.get('analyse-sport').value,'hockey');
-  assert.equal(elements.get('analyse-periode').value,'ensemble');
-  assert.equal(strategieChoisie.id,'Claude (rejeu)');assert.equal(limite,150);
-  assert.deepEqual([...courbesMasquees],['M3']);
-  assert.deepEqual(rendus,['Stratégie','Équipe Lyon','2026-11-01']);
-  assert.equal(etat.periodeStrategies,undefined);                 // plus de période historique
+  assert.equal(elements.get('analyse-periode').value,'tout');
+  assert.equal(limite,150);
+  assert.deepEqual(rendus,['Toutes','Équipe Lyon']);
   assert.equal(etat.presentation,'lignes-v1');
-  // Un ancien instantané ne réintroduit pas le filtre qui masquait les règles.
-  elements.get('strategies-ref').value='';delete etat.presentation;
-  config.restaurer(etat);
-  assert.equal(elements.get('strategies-ref').value,'');
+  assert.equal(etat.strategieChoisie,undefined);                  // onglet Stratégies retiré le 06/12/2026
 }
 '''+section)
 
@@ -79,11 +72,11 @@ def test_js_recherche_filtres_export_bom_echappement_et_archive_complete():
            "sport":"football","bookmaker":"Winamax","domicile":"Équipe Saint-Étienne",
            "exterieur":"Lyon","ligue":"Ligue 1","pari":"Victoire; \'a\' \"domicile\"\nligne",
            "cote":2.1,"gain":-10,"ecart":.05,"clv":None,"detecte":"2026-10-15T09:00:00Z",
-           "strategies":["chatgpt"],"convergence":True,"tranche":"2,01 – 3,00"} for i in range(75)]
+           "strategies":["base_uniques"],"tranche":"2,01 – 3,00"} for i in range(75)]
     champs=list(rows[0]); data={"paris":[],"catalogue":{"champs":champs,"lignes":[list(p.values()) for p in rows]},
-                              "strategies_badges":{"chatgpt":"ChatGPT v1"},"tranches":[],"valeurs_filtres":{},"simulations":{}}
+                              "notifications":{"strategies":{"base_uniques":"Paris uniques"}},"tranches":[],"valeurs_filtres":{},"simulations":{}}
     section=MODELE[MODELE.index("const recentes ="):MODELE.index("// --- Segments")]
-    js=DOM+"const D="+json.dumps(data)+";\nconst badgeStrategies=()=>'';\nconst ecartsReferences=()=>'';\n"+section+'''
+    js=DOM+"const D="+json.dumps(data)+";\nconst badgeStrategies=()=>'';\nconst nomSelection=k=>D.notifications.strategies[k]||k;\nconst ecartsReferences=()=>'';\n"+section+'''
 assert.equal(parisFiltres.length,75);
 assert.equal((document.getElementById("liste-paris").innerHTML.match(/<article/g)||[]).length,50);
 document.getElementById("f-q").value="EQUIPE SAINT-ETIENNE";
@@ -91,12 +84,12 @@ document.getElementById("f-q").oninput();
 assert.equal(parisFiltres.length,75);
 document.getElementById("f-book").value="Betclic"; rendreParis(); assert.equal(parisFiltres.length,0);
 document.getElementById("f-book").value="Winamax";
-document.getElementById("f-sim").value="Convergence ≥ 2"; rendreParis(); assert.equal(parisFiltres.length,75);
+document.getElementById("f-sim").value="base_uniques"; rendreParis(); assert.equal(parisFiltres.length,75);
 const csv=csvParis(parisFiltres);
 assert.equal(csv.charCodeAt(0),0xfeff);
 assert.equal(csv.split('"2026-10-15T09:00:00Z"').length-1,75);
 assert.ok(csv.includes(`"Victoire; 'a' ""domicile""\nligne"`));
-assert.ok(csv.includes('"-10"')); assert.ok(csv.includes('ChatGPT v1 | Convergence ≥ 2'));
+assert.ok(csv.includes('"-10"')); assert.ok(csv.includes('"Paris uniques"'));
 assert.equal(celluleCSV('=HYPERLINK("x")'),`"'=HYPERLINK(""x"")"`);
 assert.equal(celluleCSV('\t+cmd'),`"'\t+cmd"`);
 assert.equal(normaliserRecherche("CONFÉRENCE"),"conference");
@@ -116,7 +109,7 @@ def test_js_paris_lignes_colorees_puces_resume_et_sante():
         "etat":{"dernier_cycle":{"fin":"2026-10-15T09:00:00Z","etapes":{"pinnacle":{"ok":True,"degrade":True},
                 "pulsescore":{"ok":True,"desactive":True},"netbet":{"ok":False}}}}}
     section=MODELE[MODELE.index("const recentes ="):MODELE.index("// --- Segments")]
-    executer(DOM+"const D="+json.dumps(data)+";\nconst badgeStrategies=()=>'';\nconst ecartsReferences=()=>'';\n"+section+'''
+    executer(DOM+"const D="+json.dumps(data)+";\nconst badgeStrategies=()=>'';\nconst nomSelection=k=>D.notifications.strategies[k]||k;\nconst ecartsReferences=()=>'';\n"+section+'''
 const html=()=>document.getElementById("liste-paris").innerHTML;
 assert.equal((html().match(/etat-gagne/g)||[]).length,1);
 assert.equal((html().match(/etat-perdu/g)||[]).length,2);
@@ -232,35 +225,6 @@ assert.equal(hashParis, "paris?ref=Smarkets");
 ''')
 
 
-def test_js_courbes_legend_masquage_et_periode_vide():
-    outils = MODELE[MODELE.index("const eurC ="):MODELE.index("\n", MODELE.index("const eurC ="))] + "\n"
-    outils += MODELE[MODELE.index("function pas("):MODELE.index("function rendreCourbe()")]
-    section=MODELE[MODELE.index("const CLE_DATES_STRAT ="):MODELE.index("// Lignes de la comparaison des stratégies")]
-    executer(DOM+outils+'''
-const D={laboratoire:{courbes:{"Claude (rejeu)":{futur:[[1,10],[2,-5]]}}}};
-'''+section+'''
-const rows=[{id:"Claude (rejeu)",nom:"Claude"}];
-rendreCourbesStrategies(rows);
-assert.ok(document.getElementById("strategies-courbes").innerHTML.includes('data-serie="Claude (rejeu)"'));
-assert.ok(!document.getElementById("strategies-courbes").innerHTML.includes("NaN"));
-assert.ok(document.getElementById("strategies-legende").innerHTML.includes("Claude -5 €"));
-assert.ok(document.getElementById("strategies-courbes").innerHTML.includes("01/01 01h"));
-document.getElementById("strategies-tout").onclick();
-assert.equal(document.getElementById("strategies-courbes").style.display,"none");
-assert.ok(document.getElementById("strategies-courbes-vide").textContent.includes("masquées"));
-assert.ok(document.getElementById("strategies-legende").innerHTML.includes("Tout afficher"));
-document.getElementById("strategies-tout").onclick();
-assert.ok(document.getElementById("strategies-courbes").innerHTML.includes('data-serie="Claude (rejeu)"'));
-D.laboratoire.courbes["Claude (rejeu)"].futur=[[1,-96.46],[4*86400,340.86]];
-rendreCourbesStrategies(rows);
-const axes=document.getElementById("strategies-courbes").innerHTML.match(/<text[^>]*>[^<]*<\\/text>/g).join(" ").replace(/<[^>]+>/g,"");
-assert.ok(axes.includes("+400 €") && axes.includes("-200 €") && axes.includes("0 €"));
-assert.ok(!axes.includes("h") && !axes.includes(","));
-D.laboratoire.courbes["Claude (rejeu)"].futur=[]; rendreCourbesStrategies(rows);
-assert.ok(document.getElementById("strategies-courbes-vide").textContent.includes("Aucun pari réglé"));
-''')
-
-
 def test_cumul_evenements_pas_double_compte_entre_tranches():
     section=MODELE[MODELE.index('function additionner('):MODELE.index('function rendreBilan()')]
     executer('''
@@ -272,23 +236,6 @@ const D={bilan:{'A|Pinnacle':{paris:2,regles:2,clv_n:2,evenements_detail:{'1':[2
 const s=additionner(['A','B']);
 assert.equal(s.regles,4);assert.equal(s.evenements_regles,2);assert.equal(s.clv_evenements_n,2);
 assert.ok(Math.abs(s.clv_evenement)<1e-10);
-''')
-
-
-def test_navigation_compacte_retrouve_contrat_exact_du_catalogue():
-    # fusion faite au chargement des blocs différés (web/modele.html › chargerDifferes › appliquerMise)
-    section=MODELE[MODELE.index('const recentes = '):MODELE.index('// Modes de mise du menu')] + "\nfusionnerNavigation();\n"
-    executer('''
-const assert=require('node:assert/strict');
-const document={getElementById:()=>null};
-const D={paris:[{id:'p',trace:['preuve']}],strategies_badges:{m3_structure:'M3 Max 3'},
- catalogue:{champs:['id','cote','debut','pari','simulation','strategies'],
-            lignes:[['p',1.8,'2026-10-17T12:00:00Z','Handicap -3,5','C',['m3_structure']]]},
- laboratoire:{navigation:{paris:{p:{strategies_historiques:[],convergence_historique:false}}}}};
-'''+section+'''
-const p=D.laboratoire.navigation.paris.p;
-assert.equal(p.cote,1.8);assert.equal(p.pari,'Handicap -3,5');assert.equal(p.debut,'2026-10-17T12:00:00Z');
-assert.deepEqual(p.trace,['preuve']);assert.equal(p.m3_structure,true);
 ''')
 
 
@@ -314,7 +261,7 @@ assert.ok(html.includes('À confirmer') && html.includes('essais multiples non c
 
 def test_js_sante_niveaux_et_resume_des_erreurs():
     section = (MODELE[MODELE.index("function diagnosticSante"):MODELE.index("function rendreSanteParis")] +
-               MODELE[MODELE.index("const SOURCES_COTES"):MODELE.index("rendreDiffere(\"controle\", rendreSante);\n\n// Famille publiée")])
+               MODELE[MODELE.index("const SOURCES_COTES"):MODELE.index("rendreDiffere(\"controle\", rendreSante);")])
     cycle = {"fin": "2026-10-15T09:00:00Z", "debut": "2026-10-15T08:58:00Z", "cotes": {"francaises": 25833},
              "pinnacle_secours": {"lignes": 120, "sports": ["football", "tennis"], "erreurs": [], "retard": ["football"]},
              "pinnacle_fraicheur": {"seuil_min": 10, "lignes": 1000, "lignes_perimees": 1000, "age_min_s": 650, "age_max_s": 880},
@@ -401,35 +348,4 @@ def test_js_bilan_separe_les_cotes_de_plus_de_10():
 const note=document.getElementById("bu-note-cotes").textContent;
 assert.ok(note.includes("Cote de 10 au plus : 2 paris") && note.includes("Cote supérieure à 10 : 2 paris"), note);
 assert.ok(note.includes("−20") || note.includes("-20"), note);
-''')
-
-
-def test_js_strategies_filtre_de_dates_chiffres_recalcules():
-    section=MODELE[MODELE.index("const CLE_DATES_STRAT ="):MODELE.index("const courbesMasquees =")]
-    executer(DOM+'''
-const p=(id,detecte,statut,gain,extra={})=>({id,detecte,statut,gain,mise:10,cote:2,match_id:"m"+id,...extra});
-const fiches=[p("a","2026-11-01T10:00:00Z","gagne",10,{reference:"Pinnacle",unique_bilan:true,clv:.05}),
-  p("b","2026-11-02T10:00:00Z","perdu",-10,{reference:"Pinnacle",clv:-.01}),
-  p("c","2026-11-03T10:00:00Z","en_cours",null,{reference:"Polymarket",unique_bilan:true}),
-  p("d","2026-10-10T10:00:00Z","gagne",10,{reference:"Pinnacle"})];
-const D={laboratoire:{debut_suivi:"2026-10-14T12:00:00Z",navigation:{selections:{R1:{futur:["a","c"]}},
-  paris:Object.fromEntries(fiches.map(f=>[f.id,f]))}}};
-'''+section+'''
-assert.equal(libelleDatesStrat({}),"Depuis le lancement");
-assert.equal(libelleDatesStrat({depuis:"2026-11-01",jusqua:"2026-11-03"}),"Du 01/11 au 03/11");
-assert.equal(libelleDatesStrat({depuis:"2026-11-03",jusqua:"2026-11-03"}),"Le 03/11");
-assert.equal(datesStratActives(),false);
-datesStrat={depuis:"2026-11-02",jusqua:"2026-11-03"};
-assert.equal(datesStratActives(),true);
-const b=bornesStrat();
-assert.deepEqual(fiches.filter(f=>dansDatesStrat(f,b)).map(f=>f.id),["b","c"]);   // jour de Paris, « Au » inclus
-// Base Pinnacle depuis le lancement du suivi (le pari du 10/10 n'en fait pas partie) ; règle : ses sélections figées.
-const base=parisDeStrategie({id:"base:Pinnacle",reference:"bases"}).map(f=>f.id);
-assert.deepEqual(base,["a","b"]);
-assert.deepEqual(parisDeStrategie({id:"R1",reference:"Pinnacle"}).map(f=>f.id),["a","c"]);
-assert.deepEqual(parisDeStrategie({id:"base:Uniques",reference:"bases"}).map(f=>f.id),["a","c"]);
-const s=statsStrategie(fiches.slice(0,3));
-assert.equal(s.paris,3);assert.equal(s.regles,2);assert.equal(s.attente,1);assert.equal(s.gagnes,1);assert.equal(s.perdus,1);
-assert.equal(s.gain,0);assert.equal(s.roi,0);assert.equal(s.clv,2);assert.equal(s.clv_n,2);assert.equal(s.evenements_regles,2);
-assert.equal(statsStrategie([]).roi,null);
 ''')

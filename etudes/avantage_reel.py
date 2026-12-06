@@ -32,13 +32,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from cotes import pauses, reglement, simulation, stockage  # noqa: E402
-from cotes.convergence import CONVERGENCE, STRATEGIES, paris_convergence  # noqa: E402
+from cotes import reglement, simulation, stockage  # noqa: E402
 from cotes.evenements import identites  # noqa: E402
-from cotes.laboratoire import DEBUT_SUIVI, REGLES as REGLES_LABO, selectionner  # noqa: E402
-from cotes.protocole import clv_pinnacle  # noqa: E402
-from cotes.strategie_recommandee import charger_fusions  # noqa: E402
-from cotes.strategies_prudentes import VARIANTES, selections_prudentes  # noqa: E402
+from cotes.statistiques import clv_pinnacle  # noqa: E402
 
 REGLES = tuple(reglement.GAIN)
 PLAFOND_LE = "2026-11-11T15:30"     # plafond de cote à 5 décidé le 11/11/2026 (docs/historique/audit-bilans.md, problème 1)
@@ -144,14 +140,14 @@ def paris_necessaires(ecart_type_pari: float, effet: float | None, tests: int = 
 
 # ---------------------------------------------------------------- CLV
 
-cloture_pinnacle = clv_pinnacle     # même mesure que le protocole de validation (cotes/protocole.py)
+cloture_pinnacle = clv_pinnacle     # même mesure que la page Décision (cotes/statistiques.py)
 
 
 # ---------------------------------------------------------------- lignes à tester
 
 def lignes_a_tester(paris: list[dict], maintenant: datetime) -> list[dict]:
-    """Chaque ligne : famille, nom, paris. Les stratégies reprennent les sélections officielles du site
-    (scripts/site_web.py : décisions figées quand elles existent, suivi depuis le 14/10/2026 ou leur lancement)."""
+    """Chaque ligne : famille, nom, paris (bases, bookmakers, références, seuils). Les stratégies du laboratoire
+    (retirées le 06/12/2026) n'y sont plus."""
     uniques = simulation.premiers_par_selection(paris)
     u = [p for p in paris if id(p) in uniques]
     plafond = simulation.COTE_MAX_PRISE
@@ -173,21 +169,6 @@ def lignes_a_tester(paris: list[dict], maintenant: datetime) -> list[dict]:
     for bas, haut, nom in simulation.TRANCHES:
         lignes.append({"famille": "seuil", "nom": f"Cote {nom}", "paris": [p for p in u if bas < p["cote"] <= haut]})
 
-    debut_suivi = heure(DEBUT_SUIVI)
-    suivis = [p for p in paris if heure(p.get("detecte")) and debut_suivi <= heure(p["detecte"]) < maintenant]
-    ids_suivis = {id(p) for p in suivis}
-    officiels = {nom: selecteur(paris) for _, _, _, nom, selecteur in STRATEGIES}
-    bases = {cle: officiels[nom] for cle, _, _, nom, _ in STRATEGIES}
-    officiels[CONVERGENCE["nom"]] = paris_convergence(paris)
-    prudentes = selections_prudentes(paris, bases=bases)
-    officiels.update({v["nom"]: prudentes[v["cle"]] for v in VARIANTES})
-    for nom, ids in officiels.items():
-        membres = [p for p in suivis if id(p) in ids]
-        if membres:                          # places libres des fusions automatiques : aucune ligne
-            lignes.append({"famille": "strategie", "nom": nom.replace(" (rejeu)", ""), "paris": membres})
-    for r in REGLES_LABO:
-        lignes.append({"famille": "laboratoire", "nom": r.nom, "paris": [p for p in selectionner(suivis, r, DEBUT_SUIVI)
-                                                                         if id(p) in ids_suivis]})
     return lignes
 
 
@@ -510,8 +491,6 @@ def synthese(rapport_: dict) -> str:
 
 
 def analyser(donnees: Path, tirages: int = 50000, graine: int = GRAINE) -> dict:
-    charger_fusions(donnees)
-    pauses.charger(donnees)
     paris = stockage.fusionner_paris(stockage.lire_archives(donnees), json.loads((donnees / "paris.json").read_text()))
     maintenant = datetime.now(timezone.utc)
     liens = identites(paris)

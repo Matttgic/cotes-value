@@ -6,7 +6,7 @@ import pytest
 
 from cotes.securite import detections, json_public, verifier_public
 from scripts.site_web import construire
-from tests.test_strategie_chatgpt import pari
+from tests.outils_paris import pari_total as pari
 from tests.outils_site import donnees_site
 
 
@@ -108,7 +108,6 @@ def test_scanner_refuse_secret_actuel_et_historique_sans_imprimer_valeur(tmp_pat
 
 
 def test_marqueurs_du_gabarit_dans_un_pari_restent_des_donnees(tmp_path):
-    import re
     texte = '__INTERFACE_JS__ __VISUELS_JS__ __ACTUALISATION_JS__ __VERSION_SITE__ __DONNEES__'
     p = pari(pari=texte)
     (tmp_path/'paris.json').write_text(json.dumps([p]))

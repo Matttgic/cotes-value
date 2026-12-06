@@ -85,7 +85,7 @@ def test_chaque_fichier_du_code_est_au_catalogue():
 
 def test_detection_des_chemins():
     trouves = fichiers_du_code()
-    for attendu in ("paris.json", "etat.json", "pauses.json", "memoire/horizon_direct.json.gz",
+    for attendu in ("paris.json", "etat.json", "pushover_envoyes.json", "memoire/horizon_direct.json.gz",
                     "memoire/derive_sources.json.gz", "opportunites/*.jsonl.gz"):
         assert attendu in trouves
 

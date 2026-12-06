@@ -128,7 +128,7 @@ def messages(lignes: list[dict], bankroll: float, maintenant: datetime, par_mess
              entete: str = "") -> list[dict]:
     """Messages Pushover (HTML) : une ligne par pari, lien cliquable, mise Kelly 1/8 sur l'avantage corrigé ramenée à la bankroll et
     arrondie à l'euro supérieur. ``entete`` (la bankroll automatique) ouvre le premier message."""
-    from .strategie_optimisee import mise_conseillee
+    from .simulation import mise_conseillee
     out = []
     blocs = [lignes[i:i + par_message] for i in range(0, len(lignes), par_message)]
     for n, bloc in enumerate(blocs, 1):

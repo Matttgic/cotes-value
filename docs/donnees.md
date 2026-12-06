@@ -23,7 +23,6 @@ chaque jour terminé dans la release GitHub `references-AAAA-MM`. Pour une étud
 | `euria.json` | chaud | json compact (separators=(',', ':')), UTF-8 | scripts/cycle.py | scripts/site_web.py, scripts/envoyer_notifications.py, scripts/cycle.py | page Euria : milieux et conversions de freebets du cycle (300 publiés, tous suivis) ; milieux pas encore réglés (60 jours, 10 000 au plus) |
 | `defis.json` | chaud | json compact (separators=(',', ':')), UTF-8 | scripts/cycle.py | scripts/site_web.py, scripts/cycle.py | page Défis : défis lus (Unibet, relus toutes les 30 min), réserve de paris avec cote juste et taux de conversion des freebets du cycle |
 | `props_papier.json` | chaud | json compact (separators=(',', ':')), UTF-8 | cotes/props_papier.py | scripts/cycle.py, scripts/site_web.py | réécrit à chaque passage |
-| `persistance_qwen.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/cycle.py | scripts/cycle.py | réécrit à chaque passage |
 | `winamax_suivi.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/cycle.py | scripts/cycle.py, scripts/site_web.py | values Winamax notées sans pari depuis le 26/11/2026, gardées pour leur CLV |
 | `resultats_manuels.json` | chaud | json écrit à la main | à la main | scripts/cycle.py, études | permanent ; « supprime » retire un pari |
 | `resultats_a_saisir.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/cycle.py | scripts/site_web.py | réécrit à chaque passage |
@@ -37,14 +36,9 @@ chaque jour terminé dans la release GitHub `references-AAAA-MM`. Pour une étud
 | `sante_historique.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | cotes/surveillance.py | cotes/surveillance.py | incidents clos (surveillance.archiver) |
 | `notifications_diagnostic.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyer_notifications.py | scripts/site_web.py | derniers cycles d'alertes |
 | `pushover_envoyes.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyer_notifications.py | scripts/envoyer_notifications.py, scripts/envoyes_secours.py | dédoublonnage des alertes Pushover |
-| `webhook_envoyes.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyer_notifications.py | scripts/envoyer_notifications.py, scripts/envoyes_secours.py | dédoublonnage des alertes webhook |
 | `pushover_choix.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyer_notifications.py | scripts/envoyer_notifications.py | dernier choix des stratégies Pushover lu sur le site (repli s'il ne répond pas) |
 | `pushover_recap.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyer_notifications.py | cotes/recap_jouables.py | dernier récapitulatif envoyé |
 | `bankroll.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyer_notifications.py | scripts/envoyer_notifications.py | bankroll automatique des alertes Pushover |
-| `recommandees.json` | chaud | json compact (separators=(',', ':')), UTF-8 | cotes/recommandations.py | scripts/site_web.py, cotes/strategie_recommandee.py | revue tous les 7 jours |
-| `notes_historique.json` | chaud | json compact (separators=(',', ':')), UTF-8 | cotes/notation.py | scripts/site_web.py | une note par jour (heure de Paris) |
-| `pauses.json` | chaud | json compact (separators=(',', ':')), UTF-8 | cotes/pauses.py | scripts/cycle.py, scripts/site_web.py, scripts/envoyer_notifications.py | réécrit à chaque passage |
-| `protocole.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) + saut de ligne final | cotes/protocole.py | scripts/site_web.py | lectures du protocole, écrites une seule fois |
 | `pannes_strategies.json` | chaud | json compact (separators=(',', ':')), UTF-8 | cotes/protection.py | cotes/protection.py | échecs consécutifs par stratégie |
 | `serveur_direct.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/serveur_direct.py | scripts/serveur_actif.py, scripts/envoyer_notifications.py, cotes/direct/betfair.py | battement du serveur en direct |
 | `cotes/*.jsonl.gz` | froid | jsonl gzip, ajout par membre gzip niveau 9 (historiques.ajouter_gzip) | cotes/historiques.py | études | permanent ; mois passés aussi en release (archivage-donnees.yml) |
@@ -70,4 +64,3 @@ chaque jour terminé dans la release GitHub `references-AAAA-MM`. Pour une étud
 | `reprise/ancres_mouvement.json.gz` | reprise | json gzip (mouvement.ecrire) | cotes/mouvement.py | cotes/mouvement.py | cote juste de départ de chaque sélection |
 | `reprise/stats_mouvement.json.gz` | reprise | json gzip (mouvement.ecrire) | cotes/mouvement.py | cotes/mouvement.py | moyenne et variance des mouvements par marché (z-score) |
 | `envoyes/pushover_envoyes.json` | envoyes | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyes_secours.py | scripts/envoyes_secours.py | réécrit à chaque passage |
-| `envoyes/webhook_envoyes.json` | envoyes | json indent=1, UTF-8 (ensure_ascii=False) | scripts/envoyes_secours.py | scripts/envoyes_secours.py | réécrit à chaque passage |
