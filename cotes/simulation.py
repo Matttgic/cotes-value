@@ -114,9 +114,11 @@ REFERENCES_JOUEES = ("Pinnacle", "Polymarket", "Matchbook")
 REFERENCES_OBSERVEES = ("Betfair", "Smarkets", "Kalshi")
 # Âge réel du prix Pinnacle (en-tête Age du cache, ``age_prix_pinnacle_s``) : la fraîcheur de 5 min ne contrôle que
 # l'heure de notre lecture. Revue du 04/12/2026, 1 014 paris Pinnacle de la règle à 36 h : CLV +2,8 % sous 1 min,
-# +2,2 % de 3 à 5 min, +0,8 % de 5 à 8 min, −0,6 % au-delà (−3,0 % depuis le 20/11). Au-delà de 8 min, un pari
-# Pinnacle (ou Consensus, qui en dépend) d'une seule référence jouée est observé ; une 2ᵉ référence confirme le prix.
-AGE_PINNACLE_MAX_S = 480
+# +2,2 % de 3 à 5 min, +0,8 % de 5 à 8 min, −0,6 % au-delà (−3,0 % depuis le 20/11). Seuil de 8 min abaissé à 2 min le
+# 06/12/2026 : paris uniques depuis le 20/11, CLV +0,49 % (68) puis +0,41 % (101) sous 2 min sur les deux moitiés
+# (20–29/11, 30/11–6/12) ; depuis le 30/11, −3,6 % de 3 à 8 min et −4,8 % au-delà. Au-delà de 2 min, un pari Pinnacle
+# (ou Consensus, qui en dépend) d'une seule référence jouée est observé ; une 2ᵉ référence confirme le prix.
+AGE_PINNACLE_MAX_S = 120
 REFERENCES_AGE_PINNACLE = ("Pinnacle", "Consensus")
 
 
@@ -145,7 +147,7 @@ def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
     """Pourquoi un pari n'est ni alerté ni compté dans les bilans, ou None s'il est joué : hors règle de prise à 36 h
     (``motif_hors_regle``), ou dans la règle mais seulement observé (écart < 4 %, Betclic sous 10 % d'écart, Genybet
     en observation seule, Winamax ou Polymarket d'une seule source, référence observée, Consensus sans référence jouée,
-    prix Pinnacle de plus de 8 min en une source, mise Kelly ⅛ × sources sous ``MISE_MIN_JEU`` pour 1 000 €). Même règle
+    prix Pinnacle de plus de 2 min en une source, mise Kelly ⅛ × sources sous ``MISE_MIN_JEU`` pour 1 000 €). Même règle
     pour tous les paris, quelle que soit leur date.
     ``sources`` : nombre de références jouées qui repèrent la même cote française (``compteur_sources``, 0 possible) ;
     inconnu (None) = une."""
@@ -170,7 +172,7 @@ def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
         return "Consensus sans référence jouée (observé)"
     age = p.get("age_prix_pinnacle_s")
     if p.get("reference") in REFERENCES_AGE_PINNACLE and n < 2 and _nombre_fini(age) and age > AGE_PINNACLE_MAX_S:
-        return "prix Pinnacle de plus de 8 min (observé)"
+        return "prix Pinnacle de plus de 2 min (observé)"
     if MISE_MIN_JEU and mise_conseillee(p) * facteur_sources(n) < MISE_MIN_JEU:
         return "mise < 4 € (observé)"
     return None

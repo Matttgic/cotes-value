@@ -49,7 +49,7 @@ Un pari pris n'est **joué** que s'il passe aussi `cotes/simulation.py › motif
 | Winamax | repéré par au moins 2 références (`SOURCES_MIN_WINAMAX`) |
 | Polymarket | jamais seul : une 2ᵉ référence jouée doit repérer la même cote |
 | Consensus | une référence jouée doit repérer la même cote (Polymarket seul ne suffit pas) |
-| Prix Pinnacle | âge réel du prix (cache) ≤ 8 min (`AGE_PINNACLE_MAX_S`), sauf si une 2ᵉ référence jouée repère la cote |
+| Prix Pinnacle | âge réel du prix (cache) ≤ 2 min (`AGE_PINNACLE_MAX_S`, 8 min jusqu'au 06/12/2026), sauf si une 2ᵉ référence jouée repère la cote |
 | Betfair, Smarkets, Kalshi | références seulement observées, jamais jouées |
 | Mise | ≥ 4 € pour 1 000 € (`MISE_MIN_JEU`), mise × sources comprise |
 
@@ -140,5 +140,6 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
 | 06/12/2026 | Diagnostic : l'avantage a disparu depuis fin novembre sur toutes les détections ; chaque minute de retard coûte environ 0,5 point de CLV. Cote minimale des alertes au seuil de jeu (4 %, Betclic 10 %) au lieu de 2 % ; cote jouable enregistrée (3 min après la décision) et bilan par semaine (`scripts/bilan_joue.py`). Règle de prise et de jeu inchangées ; recommandation : couper ou réduire les mises tant que la CLV jouable n'est pas positive. |
 | 06/12/2026 | Alertes Unibet revérifiées sur la page du match juste avant l'envoi Pushover : match retiré ou commencé, cote retirée ou sous la cote minimale, l'alerte est retenue (constat : pages « expirées », cote Unibet souvent changée en 2 à 15 min). Règle de prise et de jeu inchangées. |
 | 06/12/2026 | Grand nettoyage : laboratoire retiré (~97 stratégies, page Stratégies, « Recommandées », protocole, pauses, notes, webhook Pinnacle 2 et leurs fichiers de données) : aucune ne battait la clôture Pinnacle depuis le 20/11. Notifs et Pushover ne proposent plus que les bases (paris uniques, une par référence), avec leur bilan calculé dans le navigateur ; page Décision jugée par la seule règle principale. Règle de prise, de jeu, mise et alertes (« Base · paris uniques ») inchangées. |
+| 06/12/2026 | Prix Pinnacle de plus de 2 min (au lieu de 8) observé en une source. Paris uniques depuis le 20/11 : CLV +0,49 % (68) puis +0,41 % (101) sous 2 min, sur les deux moitiés (20–29/11, 30/11–6/12), contre −2,20 % pour tous depuis le 30/11 (287) ; de 3 à 8 min, −3,6 % depuis le 30/11. Paris joués : 37 → 11 du 20 au 29/11, 36 → 18 du 30/11 au 6/12 (environ 2 par jour) ; ceux qui passent en observation (prix de 2 à 8 min, une source) : CLV +4,3 % (26) puis −3,3 % (15). Couper les totaux d'équipe, Betclic, Polymarket ou les 6–12 h n'aurait pas suffi (−1,47 % depuis le 30/11). Observé, pas joué : prix de moins de 1 min sans baisse Pinnacle de notre côté (+4,5 % puis +3,0 %, 20 et 27 paris, choisi après coup). |
 
 Détail : [docs/analyses-filtres/](docs/analyses-filtres/).
