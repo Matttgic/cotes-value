@@ -72,25 +72,18 @@ def test_enregistrer_garde_le_reste_de_etat_et_n_ecrase_pas_un_etat_illisible(tm
 
 # --- les try/except du cycle n'avalent plus les erreurs ----------------------------------------------------------
 
-def test_redecision_et_qwen_en_echec_sont_notes_sans_bloquer(tmp_path, monkeypatch, capsys):
+def test_suivi_winamax_en_echec_est_note_sans_bloquer(tmp_path, monkeypatch, capsys):
     journal = {"debut": NOW.isoformat(), "etapes": {}}
 
     def casse(*a, **k):
-        raise ValueError("registre incohérent")
-    cycle.redecider([], NOW, journal, casse)
-    from cotes import strategie_qwen
-    monkeypatch.setattr(strategie_qwen, "suivre", casse)
-    cycle.suivre_qwen(tmp_path, [], [], NOW, journal)
-    assert journal["redecision"] == {"erreur": "ValueError: registre incohérent"}
-    assert journal["qwen"] == {"erreur": "ValueError: registre incohérent"}
-    assert [e["etape"] for e in journal["echecs"]] == ["redecision", "qwen"]
-    sortie = capsys.readouterr().out
-    assert "::warning title=Non bloquant %3A redecision::ValueError: registre incohérent" in sortie
-    assert "::warning title=Non bloquant %3A qwen::" in sortie
-    # sans erreur : comportement inchangé, rien de noté
-    j2 = {"debut": NOW.isoformat(), "etapes": {}}
-    cycle.redecider([], NOW, j2, lambda r, m: 3)
-    assert j2["redecision"] == {"ajoutees": 3} and "echecs" not in j2
+        raise ValueError("suivi incohérent")
+    from cotes import winamax_suivi
+    from cotes.pipeline.prise import suivre_winamax
+    monkeypatch.setattr(winamax_suivi, "noter", casse)
+    suivre_winamax(tmp_path, [], {}, set(), NOW, journal)
+    assert journal["winamax_suivi"] == {"erreur": "ValueError: suivi incohérent"}
+    assert [e["etape"] for e in journal["echecs"]] == ["winamax_suivi"]
+    assert "::warning title=Non bloquant %3A winamax_suivi::ValueError: suivi incohérent" in capsys.readouterr().out
 
 
 def test_historique_des_cotes_en_echec_est_note(tmp_path, monkeypatch, capsys):

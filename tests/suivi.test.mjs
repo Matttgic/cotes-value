@@ -29,7 +29,7 @@ test('Début imposé à l’amorçage (abonnement existant)',()=>{
 
 const prises=[
   {id:1,detecte:'2026-10-20T11:00:00Z',statut:'gagne',cote:2,strategies:['pin2'],unique_bilan:true},   // avant la coche
-  {id:2,detecte:'2026-10-20T12:30:00Z',statut:'gagne',cote:2,gain:10,strategies:['pin2'],regles:['pol1'],unique_bilan:true},
+  {id:2,detecte:'2026-10-20T12:30:00Z',statut:'gagne',cote:2,gain:10,strategies:['pin2','pol1'],unique_bilan:true},
   {id:3,detecte:'2026-10-20T13:00:00Z',statut:'perdu',cote:1.8,strategies:['pol1']},                    // pol1 décochée
   {id:4,detecte:'2026-10-20T13:30:00Z',statut:'en_cours',cote:1.5,strategies:['pin2'],convergence:true},
 ];
@@ -112,6 +112,19 @@ test('les bases du Bilan suivies dans « Mes stratégies » : référence et par
     {id: 'd', detecte: '2026-10-30T10:00:00Z', reference: 'Pinnacle', unique_bilan: true}];
   const out = c.suiviPrises(prises, {etat});
   eq(out.map(p => [p.id, p.suivies]), [['a', ['base_pinnacle', 'base_uniques']], ['c', ['base_pinnacle']]]);
+});
+
+test('bilan de chaque base depuis le 14/10, ramené à 10 € par pari', () => {
+  const prises = [
+    {detecte: '2026-11-02T10:00:00Z', reference: 'Pinnacle', unique_bilan: true, statut: 'gagne', mise: 20, gain: 20, cote: 2},
+    {detecte: '2026-11-02T10:05:00Z', reference: 'Pinnacle', unique_bilan: false, statut: 'perdu', mise: 5, gain: -5},
+    {detecte: '2026-11-02T10:06:00Z', reference: 'Polymarket', unique_bilan: true, statut: 'en_cours'},
+    {detecte: '2026-10-13T10:00:00Z', reference: 'Pinnacle', unique_bilan: true, statut: 'gagne', gain: 10}];   // avant le suivi
+  const b = c.bilansBases(prises, at('2026-10-24T12:00:00Z'));
+  const pin = b.get('base_pinnacle'), uni = b.get('base_uniques');
+  eq([pin.paris, pin.regles, pin.gagnes, pin.gain, pin.roi, pin.jours], [2, 2, 1, 0, 0, 10]);
+  eq([uni.paris, uni.regles, uni.gagnes, uni.gain, uni.attente], [2, 1, 1, 10, 1]);
+  assert.equal(b.get('base_polymarket').attente, 1);
 });
 
 test('repartir de zéro pour une seule stratégie laisse les autres intactes',()=>{

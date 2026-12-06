@@ -1,34 +1,14 @@
 """Prise des paris du cycle (déplacée de scripts/cycle.py, E3.4) : chargement des paris, retrait des supprimés,
-placement, fusions, pauses, décisions figées, redécision, Qwen, suivi des prix et de la clôture."""
+placement, origine, suivi des prix et de la clôture, suivi de Winamax."""
 from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
 
-from cotes import comparaison, echecs, simulation, stockage
+from cotes import comparaison, echecs, simulation
 from cotes.depot.json_io import ecrire_json, lire_json
 from cotes.pipeline.contexte import Contexte
 from cotes.pipeline.outils import charger_paris, etape
-
-
-def redecider(registre: list, maintenant: datetime, journal: dict, redecider_ouverts) -> None:
-    """Redécision des paris ouverts. Jamais bloquante ; un échec est annoncé et noté (cotes/echecs.py)."""
-    try:
-        journal["redecision"] = {"ajoutees": redecider_ouverts(registre, maintenant)}
-    except Exception as e:      # une correction ratée ne doit jamais arrêter la collecte
-        journal["redecision"] = {"erreur": echecs.noter(journal, "redecision", e, maintenant)}
-
-
-def suivre_qwen(donnees: Path, registre: list, opportunites: list, maintenant: datetime, journal: dict) -> None:
-    """Qwen : validation après deux cycles consécutifs. Jamais bloquante ; un échec est annoncé et noté."""
-    try:
-        from cotes import strategie_qwen
-        chemin_qwen = donnees / "persistance_qwen.json"
-        etat_qwen, vues_qwen = strategie_qwen.suivre(lire_json(chemin_qwen, {}), opportunites, maintenant, journal["debut"])
-        journal["qwen"] = strategie_qwen.valider(registre, vues_qwen, maintenant)
-        ecrire_json(chemin_qwen, etat_qwen)
-    except Exception as e:  # noqa: BLE001
-        journal["qwen"] = {"erreur": echecs.noter(journal, "qwen", e, maintenant)}
 
 
 def suivre_winamax(donnees: Path, opportunites: list, justes: dict, prudentes: set, maintenant: datetime,
@@ -63,17 +43,6 @@ def prendre(ctx: Contexte) -> None:
     from cotes import origine
     journal["origine"] = etape("origine", journal, origine.annoter, donnees, nouveaux, maintenant) or {}
     rapide = bool(journal.get("cycle_rapide"))
-    if not rapide or nouveaux:
-        from cotes.decisions import figer_nouveaux, redecider_ouverts
-        from cotes.strategie_recommandee import charger_fusions
-        charger_fusions(donnees)          # fusions automatiques actives : leurs prises sont notées avec les autres
-        from cotes import pauses
-        pauses.charger(donnees)           # stratégies en pause (pauses.json) : plus de nouveaux paris
-        registre = stockage.fusionner_paris(paris, stockage.lire_archives(donnees))
-        figer_nouveaux(registre, nouveaux)
-        if not rapide:
-            redecider(registre, maintenant, journal, redecider_ouverts)
-            suivre_qwen(donnees, registre, opportunites, maintenant, journal)
     simulation.suivre_prix(paris, francais)
     prudentes: set[tuple] = set()     # clôtures lues au prix d'achat de Polymarket : CLV minimale
     justes = etape("cotes_cloture", journal, comparaison.cotes_justes_depuis, index,

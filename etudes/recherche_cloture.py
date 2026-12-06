@@ -33,7 +33,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from cotes import simulation, stockage  # noqa: E402
-from cotes.convergence import cle_selection  # noqa: E402
+from cotes.simulation import cle_selection  # noqa: E402
 from cotes.marge import proba_justes  # noqa: E402
 from cotes.temps import instant_utc  # noqa: E402
 

@@ -53,7 +53,6 @@ from cotes.pipeline.collecte import (HORIZON_H, BUDGETS, MEMOIRES, SMARKETS_FRAI
                                      collecter_prematch)
 from cotes.pipeline.outils import (etape, signaler, TEMOIN_ABANDONNE, FICHIERS_OBSOLETES,  # noqa: E402,F401
                                    retirer_obsoletes, charger_paris)
-from cotes.pipeline.prise import redecider, suivre_qwen  # noqa: E402,F401
 from cotes.pipeline.reglement import (REGLEMENT_MINUTES, reglement_echu,  # noqa: E402,F401
                                       conserver_journal_reglement, _regler_props, effectuer_reglement)
 from cotes.pipeline.sauvegarde import (CONTROLE_PUBLICATION_MIN, _derniere_mesure,  # noqa: E402,F401

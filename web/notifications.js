@@ -1,7 +1,7 @@
 // Intégré dans l'unique script de la page. Aucun suivi des prix en arrière-plan :
 // le serveur envoie les nouvelles prises issues des scans GitHub Actions.
 (async function notifications() {
-  // Lit le laboratoire (bloc différé, donnees.json) : attend chargerDifferes() de la page.
+  // Attend les blocs différés et le catalogue des prises (bilan de chaque base) : chargerDifferes() de la page.
   if (typeof DIFFERES_PRETS !== 'undefined') await DIFFERES_PRETS;
   const ui=document.getElementById('notif-etat'), message=document.getElementById('notif-message');
   const activer=document.getElementById('notif-activer'), arreter=document.getElementById('notif-arreter');
@@ -11,36 +11,22 @@
   try {device=JSON.parse(lire(key)||'null');} catch {}
   const supported=isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const noms=D.notifications.strategies, details=D.notifications.details||{};
-  const selected=new Set(device?.strategies || ['claude_prudent']);
-  // Toutes les stratégies du site : comparateurs, puis règles Pinnacle et Polymarket (numérotées comme la page Stratégies).
-  const futur=new Map((D.laboratoire?.futur||[]).map(r=>['labo:'+r.id,r]));
-  // Bases du Bilan (clés « base_pinnacle », « base_uniques »…) : même bilan que le classement de la page Stratégies.
-  for(const [ref,r] of Object.entries(D.laboratoire?.bases_futur||{})) futur.set('base_'+ref.toLowerCase(),r);
+  const selected=new Set(device?.strategies || ['base_uniques']);
+  // Bases des alertes (« base_uniques », « base_pinnacle »…) : bilan depuis le 14/10 (web/suivi.js, bilansBases).
+  const futur=typeof bilansBases==='function' && typeof fiches!=='undefined' ? bilansBases(fiches) : new Map();
   const parJour=r=>r?.jours?` · ${(r.paris/r.jours).toFixed(1).replace('.',',')} paris/jour`:'';
   const bilanRegle=k=>{
     const r=futur.get(k);
     if(!r?.regles) return 'Aucun pari réglé depuis le 14/10';
-    return `${r.regles} réglé${r.regles>1?'s':''} · ${Math.round(100*r.gagnes/r.regles)} % gagnés · ROI ${r.roi>0?'+':''}${r.roi.toFixed(1).replace('.',',')} %${k.startsWith('base_')?parJour(r):''}`;
+    return `${r.regles} réglé${r.regles>1?'s':''} · ${Math.round(100*r.gagnes/r.regles)} % gagnés · ROI ${r.roi>0?'+':''}${r.roi.toFixed(1).replace('.',',')} %${parJour(r)}`;
   };
   const choix=([k,v])=>{
-    const aide=k==='claude_prudent'?['1 pari par match, 10 par jour au plus']:k==='m3'?['Exploratoire']:
-      details[k]?[details[k],bilanRegle(k)]:[];
-    return `<label class="notif-choix"><span>${e(v)}${aide.length?`<small>${aide.map(e).join('<br>')}</small>`:''}</span><input type="checkbox" role="switch" class="interrupteur" value="${e(k)}" ${selected.has(k)?'checked':''}></label>`;
+    const aide=details[k]?[details[k],bilanRegle(k)]:[bilanRegle(k)];
+    return `<label class="notif-choix"><span>${e(v)}<small>${aide.map(e).join('<br>')}</small></span><input type="checkbox" role="switch" class="interrupteur" value="${e(k)}" ${selected.has(k)?'checked':''}></label>`;
   };
   // Une base sans aucun pari (référence jamais vue depuis le 14/10) n'est pas proposée, sauf si elle est déjà cochée.
-  // Les recommandées de la semaine d'abord, ouvertes ; les autres groupes restent repliés tant que rien n'y est coché.
-  const recos=new Set(((typeof D!=='undefined' && D.recommandees && D.recommandees.actuelles) || []).map(x=>x.id));
-  // Clé de notification d'une recommandée : « labo:ID » pour une règle, la clé de la variante (D.variantes) sinon.
-    const clesReco=new Set([...recos].map(id=>(typeof D!=='undefined' && D.variantes && D.variantes[id] && D.variantes[id].cle) || 'labo:'+id));
-    const estReco=k=>clesReco.has(k);
-  const proposee=k=>!k.startsWith('base_') || futur.has(k) || selected.has(k);
-  const groupes=[['Recommandées',k=>estReco(k)],['Comparateurs',k=>!estReco(k) && !k.startsWith('labo:') && !k.startsWith('base_')],['Règles Pinnacle',k=>!estReco(k) && k.startsWith('labo:PIN-')],
-    ['Règles Polymarket',k=>!estReco(k) && k.startsWith('labo:POL-')],['Bases du bilan',k=>k.startsWith('base_')]]
-    .map(([titre,f])=>[titre,Object.entries(noms).filter(([k])=>f(k) && proposee(k))]).filter(([,l])=>l.length);
-  document.getElementById('notif-strategies').innerHTML='<legend>Stratégies à suivre</legend>'+groupes.map(([titre,l],i)=>{
-    const n=l.filter(([k])=>selected.has(k)).length;
-    return `<details class="notif-groupe"${titre==='Recommandées'||n?' open':''}><summary>${e(titre)} <small>${n?n+' suivie'+(n>1?'s':''):l.length+' au choix'}</small></summary>${l.map(choix).join('')}</details>`;
-  }).join('');
+  const liste=Object.entries(noms).filter(([k])=>futur.has(k) || selected.has(k) || k==='base_uniques');
+  document.getElementById('notif-strategies').innerHTML='<legend>Sélections à suivre</legend>'+liste.map(choix).join('');
   const choices=()=>[...document.querySelectorAll('#notif-strategies input:checked')].map(x=>x.value);
   const say=(s,bad=false)=>{message.textContent=s;message.classList.toggle('neg',bad);};
   function render() {

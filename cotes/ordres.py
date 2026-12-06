@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from datetime import datetime, timedelta, timezone
 
-from .laboratoire import heure
+from .temps import instant as heure
 from .liens import lien_info
 from .notifications import empreinte_prix
 from .simulation import cote_min_jeu

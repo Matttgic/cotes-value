@@ -1,12 +1,10 @@
-"""Prises fraîches, registre persistant et limites des diagnostics exploratoires."""
+"""Prises fraîches et limites des diagnostics exploratoires."""
 from copy import deepcopy
 from datetime import timedelta
-import json
 
 import pytest
 
 from cotes import simulation as S
-from cotes.decisions import appliquer, figer_nouveaux
 from tests.test_contre_audit import NOW, candidat
 
 
@@ -97,56 +95,6 @@ def test_roi_ignore_les_mises_non_reglees_et_clv_non_finale(statut):
     assert b['mises'] == 10 and b['gains'] == 12 and b['roi'] == 1.2
     assert b['en_cours'] == 1 and b['regles'] == 1 and b['clv_n'] == 0
     assert S.bilan([ouvert])['C|Pinnacle']['roi'] is None
-
-
-@pytest.mark.parametrize('pid', [None, '', ' ', 123, True])
-def test_registre_identifiant_stable_obligatoire_avant_toute_mutation(pid):
-    bon, mauvais = candidat('bon'), candidat('bad', id=pid)
-    rows = [bon, mauvais]; avant = deepcopy(rows)
-    with pytest.raises(ValueError, match='identifiant stable'):
-        figer_nouveaux(rows, rows)
-    assert rows == avant
-
-
-def test_registre_refuse_id_absent_copies_et_doublons():
-    p = candidat('p')
-    for rows, nouveaux in [([], [p]), ([p], [deepcopy(p)]),
-                            ([p, deepcopy(p)], [p]), ([p], [p, p])]:
-        avant = deepcopy(rows)
-        with pytest.raises(ValueError):
-            figer_nouveaux(rows, nouveaux)
-        assert rows == avant
-    q = candidat(); q.pop('id')
-    with pytest.raises(ValueError, match='identifiant stable'):
-        figer_nouveaux([q], [q])
-
-
-@pytest.mark.parametrize('valeur', [None, 'invalide', '2026-10-17T02:00:00'])
-def test_registre_date_de_decision_obligatoire(valeur):
-    p = candidat(decide_le=valeur); avant = deepcopy(p)
-    with pytest.raises(ValueError, match='Date de décision'):
-        figer_nouveaux([p], [p])
-    assert p == avant
-
-
-def test_registre_persiste_acceptations_et_refus_apres_rechargement():
-    ancien = candidat('historique', reference='Kalshi')
-    rows = [ancien]
-    nouveaux = S.placer([candidat('ok', match_id='b|ok', match_id_reference=123,
-                                 score_association=.99, controle={'statut':'conforme'}),
-                        candidat('refus', match_id='k|refus', reference='Kalshi')], rows, NOW)
-    assert all(isinstance(p['id'], str) and len(p['id']) == 16 for p in nouveaux)
-    figer_nouveaux(rows, nouveaux)
-    assert 'selections_figees' not in ancien
-    assert 'm3' in nouveaux[0]['selections_figees'] and nouveaux[1]['selections_figees'] == {}
-    recharges = json.loads(json.dumps(rows))
-    assert all(id(a) != id(b) for a, b in zip(rows, recharges))
-    # La sélection calculée en mémoire peut changer : le registre prend le relais.
-    ids = appliquer(recharges, {id(recharges[2])}, 'm3')
-    assert id(recharges[1]) in ids and id(recharges[2]) not in ids
-    avant = deepcopy(recharges)
-    figer_nouveaux(recharges, recharges[1:])
-    assert recharges == avant
 
 
 def segment_rows(n=30, meme_match=False, **kwargs):

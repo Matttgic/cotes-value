@@ -1,5 +1,5 @@
 // Accueil, façon Une de journal : la date, un titre (combien de paris à jouer), un exemple concret, les chiffres,
-// les paris à jouer (règle de la page Décision), les recommandées, le gain cumulé et les derniers résultats.
+// les paris à jouer (règle de la page Décision), le gain cumulé et les derniers résultats.
 // Lecture seule des données déjà chargées : aucune sélection, aucun règlement n'est modifié.
 // À jouer en premier (audit du 30/11, cotes/simulation.py › raison_priorite) : écart de 10 % et plus ou 2 sources et plus.
 function prioritaire(p) {return (Number(p.ecart)>=0.1-1e-9) || (Number(p.sources)>=2);}
@@ -49,14 +49,6 @@ function chapoAccueil(jouer, enCours) {
   return `Exemple : ${e(x.bookmaker)} paie <b>${cote(x.cote)}</b> sur « ${e(x.pari)} » (${e(x.domicile)} – ${e(x.exterieur)}). `
     +`${e(x.reference)} estime le juste prix à <b>${cote(x.cote_juste)}</b> : on est payé ${pct(x.ecart)} de plus que ce que le pari vaut.`;
 }
-function carteRecommandee(x, i, noms) {
-  const d=x.depuis_entree || {}, jour=`${x.depuis.slice(8,10)}/${x.depuis.slice(5,7)}`;
-  const depuis=d.regles ? `<span class="${signe(d.gain)}">${eur(d.gain)}</span> depuis le ${jour} (${d.regles} paris terminés)`
-    : `recommandée depuis le ${jour}, aucun pari terminé`;
-  return `<div class="acc-rang"><span class="acc-num">${i+1}.</span><span class="acc-rang-nom"><b>${e(noms.get(x.id) || x.id)}</b>
-<small class="acc-rang-detail">${depuis}</small></span></div>`;
-}
-// Boost « jouer » du dernier relevé : la mise max en premier, c'est elle qu'on joue.
 function ligneAccueilBoost(b) {
   const match=[b.domicile, b.exterieur].filter(Boolean).join(' – ');
   return `<article class="acc-pari"><div class="acc-pari-texte"><span class="acc-meta">${b.sport ? e(nomSport(b.sport))+' · ' : ''}${e(match)}</span>
@@ -72,14 +64,6 @@ function texteSuiviWinamax(w) {
   if(!w.n) return `Mesure depuis le ${depuis} : ${w.notees} value${w.notees>1?'s':''} notée${w.notees>1?'s':''}, aucune clôture mesurée pour l'instant.`;
   const ic=w.ic95 ? ` [${pct(w.ic95[0])} ; ${pct(w.ic95[1])}]` : '';
   return `CLV Winamax depuis le ${depuis} : <b class="${signe(w.moyenne)}">${pct(w.moyenne)}</b>${ic} sur ${w.n} cote${w.n>1?'s':''} (${w.matchs} match${w.matchs>1?'s':''}). À revoir le ${revoir}.`;
-}
-// Noms des recommandées avant l'arrivée du laboratoire (bloc différé) : même numérotation que lignesStrategies
-// (« Pinnacle 12 », règles dans l'ordre du laboratoire) ; les variantes gardent leur nom.
-function nomsAvantLaboratoire() {
-  const noms=new Map(), numeros={};
-  for (const [id, ref] of D.regles_labo || []) noms.set(id, `${ref} ${numeros[ref]=(numeros[ref] || 0)+1}`);
-  for (const [id, v] of Object.entries(D.variantes || {})) if (v && v.nom) noms.set(id, v.nom);
-  return noms;
 }
 // Zones de l'accueil tirées du catalogue des prises : « en chargement » tant qu'il manque (aria-busy, comme les onglets
 // qui attendent donnees.json), puis un message si la connexion l'a empêché. Vrai quand l'accueil doit s'arrêter là.
@@ -113,12 +97,6 @@ function rendreAccueil() {
   document.getElementById('acc-winamax').innerHTML=winamax.length ? winamax.map(ligneAccueilPari).join('')
     : '<p class="aide">Aucune value Winamax au dernier relevé.</p>';
   document.getElementById('acc-winamax-clv').innerHTML=texteSuiviWinamax(D.winamax_suivi);
-  // Recommandées (cotes/recommandations.py) : la liste de la semaine, avec leur preuve et leur résultat depuis l'entrée.
-  const noms=D.laboratoire && D.laboratoire.resultats ? new Map(lignesStrategies('futur').map(r=>[r.id, r.nomCourt || r.nom]))
-    : nomsAvantLaboratoire();
-  const recos=(D.recommandees && D.recommandees.actuelles) || [];
-  document.getElementById('acc-top5').innerHTML=recos.length ? recos.map((x,i)=>carteRecommandee(x,i,noms)).join('')
-    : '<p class="aide">Aucune stratégie ne bat encore la clôture de façon prouvée.</p>';
   // Catalogue des prises encore en route (catalogue.json, web/modele.html › chargerCatalogue) : les chiffres tirés des
   // paris attendent (aria-busy), sans rien noter pour la visite suivante (comparerChiffres) ; le reste est déjà là.
   const attente=typeof catalogueEnAttente!=='undefined' && catalogueEnAttente;
@@ -141,7 +119,7 @@ function rendreAccueil() {
   ].map(([t,v,c,d,x])=>`<div class="acc-kpi"><p>${e(t)}</p><strong class="${c}">${e(v)}</strong><span>${e(d)}</span>${x}</div>`).join('');
   // À jouer : la règle de la page Décision (bookmaker ET référence qui battent la clôture Pinnacle).
   // Les paris à jouer en premier d'abord (tri stable : l'ordre de la page Décision est gardé à l'intérieur).
-  const jouer=(typeof decisionParis==='function' ? decisionParis(fiches, D.decision, D.protocole).jouer : [])
+  const jouer=(typeof decisionParis==='function' ? decisionParis(fiches, D.decision).jouer : [])
     .map((x,i)=>[x,i]).sort((a,b)=>(prioritaire(b[0].p)-prioritaire(a[0].p)) || a[1]-b[1]).map(x=>x[0]);
   document.getElementById('acc-titre').textContent=jouer.length ? `${jouer.length} pari${jouer.length>1?'s':''} à jouer` : 'Rien à jouer pour l\'instant';
   document.getElementById('une-chapo').innerHTML=chapoAccueil(jouer, enCours.length);

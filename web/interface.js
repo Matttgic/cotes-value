@@ -96,13 +96,6 @@ function actualiserFraicheur() {
   info.textContent=age==null ? 'En attente d’un relevé' : age<1 ? 'Relevé à l’instant' : `Relevé il y a ${age} min`;
   info.classList.toggle('ancien',age!=null && age>15);
 }
-function choisirVueStrategies(vue) {
-  const graphiques=vue==='graphiques';
-  document.getElementById('strategies-vue-liste').hidden=graphiques;
-  document.getElementById('strategies-vue-graphiques').hidden=!graphiques;
-  for(const b of document.querySelectorAll('[data-vue-strategies]')) b.setAttribute('aria-pressed',String(b.dataset.vueStrategies===vue));
-  ecrire('cv-vue-strategies-lignes',graphiques?'graphiques':'liste');
-}
 function compacterFiltres() {
   for(const [id,selecteur,titre] of [
     ['filtres-bilan','#puces-ref','Choisir la référence ou la stratégie'],
@@ -167,11 +160,6 @@ function initialiserInterface() {
     for(const d of conteneur.querySelectorAll('details')) d.open=ouverts.has(d.id);
   },60000);
   document.getElementById('bilan-evolution').ontoggle=()=>{if(document.getElementById('bilan-evolution').open) rendreCourbe();};
-  choisirVueStrategies(lire('cv-vue-strategies-lignes')==='graphiques'?'graphiques':'liste');
-  for(const b of document.querySelectorAll('[data-vue-strategies]')) b.onclick=()=>{
-    choisirVueStrategies(b.dataset.vueStrategies);
-    requestAnimationFrame(()=>rendreStrategies());
-  };
 }
 
 // Animations de présentation : apparition des sections, chiffres qui défilent, signal des chiffres qui ont bougé depuis

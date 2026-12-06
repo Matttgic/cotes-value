@@ -32,7 +32,7 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
 from cotes import mises, simulation, stockage  # noqa: E402
-from cotes.laboratoire import heure  # noqa: E402
+from cotes.temps import instant as heure  # noqa: E402
 
 EXCLUS = ("Winamax", "OlyBet")
 Z95 = 1.96

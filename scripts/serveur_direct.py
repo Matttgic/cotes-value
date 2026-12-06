@@ -206,7 +206,7 @@ def rafraichir_extraction(donnees: Path, maintenant: datetime, dernier_jour: str
     return jour
 
 
-ENVOYES = ("pushover_envoyes.json", "webhook_envoyes.json")
+ENVOYES = ("pushover_envoyes.json",)
 AUTEUR_GITHUB = "github-actions[bot]"
 
 

@@ -7,7 +7,7 @@ from scripts import envoyer_notifications as E
 
 NOW = datetime(2026, 12, 6, 11, 0, tzinfo=timezone.utc)
 LIEN = "https://www.unibet.fr/paris-football/serbie/d1-serbie/3404318/mladost-lucani-vs-fk-zemun"
-ENV = {"PUSHOVER_APP_TOKEN": "tok", "PUSHOVER_USER_KEY": "user", "PUSHOVER_STRATEGIES": "eden"}
+ENV = {"PUSHOVER_APP_TOKEN": "tok", "PUSHOVER_USER_KEY": "user", "PUSHOVER_STRATEGIES": "base_uniques"}
 
 
 def _issue(desc, prix, **kw):
@@ -38,7 +38,7 @@ def pari(**kw):
 
 
 def alerte(**kw):
-    return {"id": "a" * 64, "strategies": ["eden"], "labels": ["Eden"], "bookmaker": "Unibet", "sport": "football",
+    return {"id": "a" * 64, "strategies": ["base_uniques"], "labels": ["Base · paris uniques"], "bookmaker": "Unibet", "sport": "football",
             "match_id": "unibet-fr|3404318", "pari_id": "p1", "match": "Mladost Lucani – FK Zemun",
             "pari": "Match nul", "cote": 3.2, "cote_juste": 2.9, "cote_min": 2.958, "ecart": 0.1034, "mise_kelly": 6.0,
             "lien": LIEN, "debut": (NOW + timedelta(hours=3)).isoformat(), **kw}

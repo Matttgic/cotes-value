@@ -41,7 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from cotes import reglement, simulation, stockage  # noqa: E402
 from cotes.evenements import identites  # noqa: E402
-from cotes.protocole import clv_pinnacle  # noqa: E402
+from cotes.statistiques import clv_pinnacle  # noqa: E402
 from etudes.avantage_reel import grappes, heure, holm, rapport  # noqa: E402
 
 GRAINE = 20261115

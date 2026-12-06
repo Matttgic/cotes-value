@@ -128,7 +128,7 @@ Holm sur toutes les stratégies, rendement pas nettement sous la CLV, ROI positi
 basse de la CLV ; une recommandée ne sort que si elle échoue un critère ou est dépassée de 0,5 point), chacune avec sa date
 d'entrée et son résultat depuis. Puis les **Fusions**, stratégies à part aux membres figés : Fusion 1 réunit les trois
 recommandées du 8/11/2026 (un pari par match, suivie depuis le 8/11/2026 à 9 h) ; à chaque révision qui change la
-liste, une nouvelle fusion (Fusion 2, 3…) est créée automatiquement avec les recommandées du jour. [Critères, choix et limites](../recommandees.md).
+liste, une nouvelle fusion (Fusion 2, 3…) est créée automatiquement avec les recommandées du jour. [Critères, choix et limites](recommandees.md).
 
 ## Fiabilité des cotes justes selon la cote
 
@@ -167,7 +167,7 @@ n'est annoncée. La V1 reste un témoin expérimental, pas une stratégie valid�
 Les simulations se recoupent et leurs mises ne s'additionnent pas.
 
 [Résultats et limites](comparaison-strategies.md) ·
-[Protocole figé](../protocole-comparaison.md) ·
+[Protocole figé](protocole-comparaison.md) ·
 [Notebook exécuté](../../notebooks/comparaison-strategies.ipynb).
 
 ## Gemini Argon

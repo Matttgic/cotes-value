@@ -123,7 +123,7 @@ def _avec_cote(a: dict, cote: float) -> dict:
     """L'alerte avec la cote relue : écart et mise conseillée recalculés sur la cote juste."""
     if cote == _nombre(a.get("cote")):
         return a
-    from cotes.strategie_optimisee import mise_conseillee
+    from cotes.simulation import mise_conseillee
     juste = _nombre(a.get("cote_juste"))
     out = {**a, "cote": cote, "cote_alerte": a.get("cote")}
     if juste and juste > 1:

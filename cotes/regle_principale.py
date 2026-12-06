@@ -14,7 +14,7 @@ Ne plus ajouter de stratégie : ``tests/test_regle_principale.py`` bloque le reg
 """
 from __future__ import annotations
 
-from .laboratoire import heure
+from .temps import instant as heure
 
 GEL = "2026-11-15T00:00:00+01:00"       # lendemain de l'étude du 14/11 (17:17 UTC) : paris neufs seulement
 ALPHA = 0.05
@@ -25,9 +25,6 @@ REGLE = {
     "texte": "Cote ≤ 5 · écart ≥ 3 % · hors Winamax et OlyBet · au plus 24 h avant le match · une mise par cote "
              "française · jugée sur les paris détectés depuis le 15/11/2026",
 }
-# Taille du registre au gel des stratégies (20/11/2026) : aucune nouvelle stratégie, aucune nouvelle inscription.
-STRATEGIES_MAX = 97
-INSCRITES_MAX = 77
 
 
 def motif_refus(p: dict) -> str | None:
@@ -60,7 +57,7 @@ def retenus(paris: list[dict]) -> list[dict]:
 def construire(paris: list[dict], match_de, clvs: dict[int, float]) -> dict:
     """Bloc ``D.decision.principale`` : bilan des paris réglés retenus et verdict du seul test."""
     from .decision import _bilan
-    from .protocole import moyenne_par_match
+    from .statistiques import moyenne_par_match
     from .reglement import GAIN
     pris = retenus(paris)
     regles = [p for p in pris if p.get("statut") in GAIN and p.get("mise")]

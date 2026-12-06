@@ -13,29 +13,9 @@ function gainAnalyse(p) {
   return Math.round(100*(p.statut==='gagne'?mise*(c-1):p.statut==='demi_gagne'?mise*(c-1)/2:p.statut==='perdu'?-mise:p.statut==='demi_perdu'?-mise/2:0))/100;
 }
 function lignesAnalyse(d, toutes, filtre) {
-  const periode=filtre.periode || 'futur', nav=d.laboratoire?.navigation;
-  let rows;
-  if(filtre.selection && filtre.selection!=='uniques') {
-    const ids=nav?.selections?.[filtre.selection] || {};
-    const liste=periode==='tout'?[...new Set([...(ids.ensemble || []),...(ids.futur || [])])]:ids[periode] || [];
-    const index=new Map(toutes.map(p=>[p.id,p]));
-    rows=liste.map(id=>index.get(id) || nav?.paris?.[id]).filter(Boolean);
-  } else {
-    rows=toutes.filter(p=>p.unique_bilan===true);
-    if(periode==='futur') rows=rows.filter(p=>(instantAnalyse(p.detecte)??-Infinity)>=HEURE_SUIVI_ANALYSE);
-    if(periode==='ensemble') {
-      const debut=Date.parse('2026-10-07T00:00:00+02:00'),fin=Date.parse('2026-10-14T00:00:00+02:00');
-      const cutoff=instantAnalyse(d.laboratoire?.releve);
-      rows=rows.filter(p=>instantAnalyse(p.debut)>=debut && instantAnalyse(p.debut)<fin && cutoff!=null && instantAnalyse(p.detecte)!=null && instantAnalyse(p.detecte)<=cutoff);
-    }
-  }
-  if(periode==='ensemble') {
-    const cutoff=instantAnalyse(d.laboratoire?.releve);
-    rows=rows.map(p=>{
-      const t=instantAnalyse(p.regle_le),detecte=instantAnalyse(p.detecte);
-      return cutoff!=null && t!=null && detecte!=null && detecte<=t && t<cutoff?p:{...p,statut:'en_cours',gain:null,clv:null};
-    });
-  }
+  // Paris uniques du Bilan (le laboratoire et son historique figé du 7 au 13 octobre ont été retirés le 06/12/2026).
+  let rows=toutes.filter(p=>p.unique_bilan===true);
+  if((filtre.periode || 'futur')==='futur') rows=rows.filter(p=>(instantAnalyse(p.detecte)??-Infinity)>=HEURE_SUIVI_ANALYSE);
   return rows.filter(p=>(!filtre.sport || p.sport===filtre.sport) && (!filtre.book || p.bookmaker===filtre.book));
 }
 function statsAnalyse(rows) {
@@ -140,13 +120,13 @@ function seriesQuotidiennesAnalyse(rows) {
 }
 function rendreAnalyses() {
   const zone=document.getElementById('analyse-graphiques');if(!zone) return;
-  const filtre={selection:document.getElementById('analyse-selection').value,periode:document.getElementById('analyse-periode').value,sport:document.getElementById('analyse-sport').value,book:document.getElementById('analyse-book').value};
+  const filtre={periode:document.getElementById('analyse-periode').value,sport:document.getElementById('analyse-sport').value,book:document.getElementById('analyse-book').value};
   const rows=lignesAnalyse(D,fiches,filtre),s=statsAnalyse(rows);
   const affiner=document.getElementById('analyse-affiner-titre');
   if(affiner) affiner.textContent=[nomsSports[filtre.sport] || filtre.sport,filtre.book].filter(Boolean).join(' · ') || 'Sport et bookmaker';
   document.getElementById('analyse-periode-badge').textContent=filtre.periode==='futur'?'Suivi prospectif':filtre.periode==='ensemble'?'Historique figé':'Historique actualisé';
   document.getElementById('analyse-periode-badge').classList.toggle('historique',filtre.periode!=='futur');
-  document.getElementById('analyse-contexte').textContent=`${entierAnalyse(s.n)} prises · ${s.regles} réglées · ${s.attente} en attente. `+(filtre.periode==='futur'?'Depuis le 14/10 à 14 h (Paris), ou le lancement propre à la stratégie.':filtre.periode==='ensemble'?`Matchs du 7 au 13/10 · règlements figés au ${quand(D.laboratoire?.releve)}.`:(filtre.selection==='uniques'?'Règlements actuels, archives comprises.':'Sélections historiques et prospectives disponibles, règlements actualisés.'))+(s.connus<s.regles?` ${s.regles-s.connus} gains indisponibles exclus du gain et du ROI.`:'');
+  document.getElementById('analyse-contexte').textContent=`${entierAnalyse(s.n)} prises · ${s.regles} réglées · ${s.attente} en attente. `+(filtre.periode==='futur'?'Depuis le 14/10 à 14 h (Paris).':'Règlements actuels, archives comprises.')+(s.connus<s.regles?` ${s.regles-s.connus} gains indisponibles exclus du gain et du ROI.`:'');
   document.getElementById('analyse-vide').hidden=rows.length>0;zone.hidden=!rows.length;
   const kpis=[['Gain net',argentAnalyse(s.gain),`${argentAnalyse(s.mises).replace(/^\+/, '')} de mises réglées`],['ROI',tauxAnalyse(s.roi),'Gain / mises réglées'],['Paris réglés',entierAnalyse(s.regles),`${s.attente} en attente`],['CLV moyenne',tauxAnalyse(s.clv),`${s.clv_n}/${s.regles} clôtures mesurées`],['Réussite',s.reussite==null?'—':(s.reussite*100).toFixed(1).replace('.',',')+' %','Gagnés et demi-gagnés / réglés'],['Repli maximal',argentAnalyse(s.drawdown==null?null:-s.drawdown),'Baisse depuis un sommet des gains']];
   document.getElementById('analyse-kpis').innerHTML=kpis.map(([nom,val,detail])=>`<div><span>${e(nom)}</span><strong>${e(val)}</strong><small>${e(detail)}</small></div>`).join('');
@@ -172,20 +152,10 @@ function rendreAnalyses() {
   ].join('');
 }
 function initialiserAnalyses() {
-  const selection=document.getElementById('analyse-selection');
-  const choix=Object.keys(D.laboratoire?.navigation?.selections || {}).map(id=>({id,regle:D.laboratoire.resultats?.find(r=>r.regle.id===id)?.regle}));
-  choix.sort((a,b)=>Number(Boolean(a.regle))-Number(Boolean(b.regle)));
-  const groupes=new Map();
-  for(const {id,regle} of choix) {
-    const nomGroupe=regle?regle.reference:'Comparateurs';
-    if(!groupes.has(nomGroupe)) {const groupe=document.createElement('optgroup');groupe.label=nomGroupe;groupes.set(nomGroupe,groupe);selection.append(groupe);}
-    const option=document.createElement('option');option.value=id;
-    option.textContent=D.variantes?.[id]?.nom || (regle?`${regle.reference} · ${id}`:id.replace(' (rejeu)',''));groupes.get(nomGroupe).append(option);
-  }
   for(const [id,champ] of [['analyse-sport','sport'],['analyse-book','bookmaker']]) {
     const sel=document.getElementById(id);for(const val of [...new Set(fiches.map(p=>p[champ]).filter(Boolean))].sort()) {const o=document.createElement('option');o.value=val;o.textContent=nomsSports[val] || val;sel.append(o);}
   }
-  for(const id of ['analyse-selection','analyse-periode','analyse-sport','analyse-book']) document.getElementById(id).onchange=rendreAnalyses;
+  for(const id of ['analyse-periode','analyse-sport','analyse-book']) document.getElementById(id).onchange=rendreAnalyses;
   const graph=document.getElementById('analyse-graphiques');
   for(const type of ['pointerover','focusin','click']) graph.addEventListener(type,ev=>{
     const cible=ev.target.closest('[data-aide]');if(cible)cible.closest('figure').querySelector('output').textContent=cible.dataset.aide;

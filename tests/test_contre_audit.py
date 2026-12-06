@@ -1,13 +1,27 @@
-"""Régressions d’intégrité : horaires réels, catégories, carnet et registre prospectif."""
+"""Régressions d’intégrité : horaires réels, catégories et carnet."""
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import pytest
 from cotes import comparaison, simulation
 from cotes.correspondance import ressemblance
-from cotes.decisions import figer_nouveaux
-from cotes.strategie_m3 import paris_m3
-from cotes.strategie_m3 import paris_m3_structure
-from tests.test_strategie_m3 import pari
+
+
+def pari(n=1, quand="2026-10-15T10:00:00+00:00"):
+    t = datetime.fromisoformat(quand)
+    return {
+        "id": str(n), "reference": "Pinnacle", "bookmaker": "Betclic",
+        "sport": "basket", "marche": "VAINQUEUR", "periode": "MATCH",
+        "issue": "DOM", "ligne": None, "match_id": "betclic|1",
+        "detecte": t.isoformat(), "debut": (t + timedelta(hours=2)).isoformat(),
+        "lu_reference": (t - timedelta(minutes=3)).isoformat(),
+        "cote": 1.8, "cote_juste": 1.72,
+        "ecart": round(1.8 / 1.72 - 1, 4),
+        "preuve_prise": {
+            "match_id_reference": 123,
+            "controle": {"statut": "conforme"},
+        },
+    }
+
 
 NOW = datetime(2026,10,17,2,tzinfo=timezone.utc)
 
@@ -67,62 +81,13 @@ def test_betfair_carnet_croise_et_cotes_invalides_refuses():
     assert not comparaison._fiable('Betfair',{'proba_juste':.5,'liquidite':100,'ecart_achat_vente':-.01})
 
 
-def test_registre_fige_nouveaux_et_refus_sans_retroactivite():
-    ancien=candidat('ancien',match_id='b|old')
-    bon=candidat('bon',match_id='b|new')
-    mauvais=candidat('refus',reference='Kalshi',match_id='b|refus')
-    avant=deepcopy(ancien)
-    rows=[ancien,bon,mauvais]
-    figer_nouveaux(rows,[bon,mauvais])
-    assert ancien==avant and 'selections_figees' not in ancien
-    assert 'm3' in bon['selections_figees']
-    assert mauvais['selections_figees']=={}
-    fige=deepcopy([bon['selections_figees'],mauvais['selections_figees']])
-    bon.update(statut='perdu',gain=-10,clv=-.5)
-    figer_nouveaux(rows,[bon,mauvais])
-    assert fige==[bon['selections_figees'],mauvais['selections_figees']]
-    # Une modification ultérieure du moteur ne réécrit pas l'acceptation/refus.
-    bon['suspect']=True;mauvais['reference']='Pinnacle'
-    ids=paris_m3(rows)
-    assert id(bon) in ids and id(mauvais) not in ids
-
-
-def test_m3_structure_trois_familles_meilleur_edge_du_lot_et_pas_de_remplacement():
-    a=candidat('a');b=candidat('b',marche='HANDICAP',ligne=-2.5)
-    c=candidat('c',marche='HANDICAP',ligne=-3.5,cote_juste=1.7,ecart=round(1.8/1.7-1,4))
-    d=candidat('d',marche='TOTAL',ligne=150.5,issue='PLUS')
-    e=candidat('e',marche='TOTAL_EXT',ligne=75.5,issue='PLUS')
-    rows=[a,b,c,d,e]
-    ids=paris_m3_structure(rows)
-    assert ids=={id(a),id(c),id(d)}
-    # La version Rafale garde les cinq contrats.
-    assert len(paris_m3(rows))==5
-    figer_nouveaux(rows,rows)
-    tard=candidat('tard',marche='HANDICAP',ligne=-4.5,cote_juste=1.65,
-                  ecart=round(1.8/1.65-1,4),decide_le=(NOW+timedelta(minutes=5)).isoformat(),
-                  lot_decision=(NOW+timedelta(minutes=5)).isoformat())
-    rows.append(tard);figer_nouveaux(rows,[tard])
-    assert 'm3_structure' not in tard['selections_figees']
-    assert paris_m3_structure(rows)==ids
-    assert not paris_m3_structure([candidat('avant',lot_decision='2026-10-16T00:00:00Z')])
-
-
-def test_m3_structure_alias_inter_bookmakers_et_deux_directions_meme_famille():
-    a=candidat('1')
-    b=candidat('2',bookmaker='PMU',match_id='pmu|x',issue='EXT',
-                cote_juste=1.7,ecart=round(1.8/1.7-1,4))
-    # Même ID de référence, on ne prend pas les deux directions du vainqueur.
-    assert paris_m3_structure([a,b])=={id(b)}
-
-
 def test_evenements_et_clv_ponderent_les_matchs_pas_le_nombre_de_tickets():
-    from cotes.laboratoire import resume
     rows=[candidat(str(i),statut='gagne',gain=8,regle_le='2026-10-17T05:00:00Z',
                     clv=.1,cloture_lue='2026-10-17T03:50:00Z') for i in range(3)]
     autre=candidat('autre',match_id='pmu|2',bookmaker='PMU',domicile='Autre club',
                    exterieur='Autre adversaire',statut='perdu',gain=-10,
                    regle_le='2026-10-17T05:00:00Z',clv=-.1,cloture_lue='2026-10-17T03:50:00Z')
     autre['preuve_prise']=deepcopy(autre['preuve_prise']);autre['preuve_prise']['match_id_reference']=999
-    s=resume(rows+[autre],'2026-10-18T00:00:00Z',incertitude=False)
-    assert s['regles']==4 and s['evenements_regles']==2
-    assert s['clv']==5 and s['clv_evenement']==0 and s['clv_evenements_n']==2
+    b=simulation.bilan(rows+[autre])['C|Toutes']
+    assert b['regles']==4 and b['evenements_regles']==2
+    assert b['clv_moyenne']==.05 and abs(b['clv_evenement'])<1e-12 and b['clv_evenements_n']==2

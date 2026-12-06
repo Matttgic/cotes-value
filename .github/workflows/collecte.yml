@@ -108,7 +108,7 @@ jobs:
           key: memoire-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: memoire-
 
-      # Ids des alertes Pushover et webhook déjà envoyées (dédoublonnage, branche « donnees »). Si le push de « donnees »
+      # Ids des alertes Pushover déjà envoyées (dédoublonnage, branche « donnees »). Si le push de « donnees »
       # échoue, ces fichiers seraient perdus et les alertes renvoyées au cycle suivant : une copie est aussi gardée
       # dans le cache Actions (toujours sauvegardée), fusionnée ici avec la version de la branche (union des ids).
       - name: Restaurer les alertes déjà envoyées
@@ -167,10 +167,6 @@ jobs:
         id: alertes_chrome
         continue-on-error: true
         env:
-          # Webhook Pinnacle 2 : inactif sans ALERTE_WEBHOOK_URL ; l'en-tête de la clé vaut x-api-key par défaut
-          ALERTE_WEBHOOK_URL: ${{ secrets.ALERTE_WEBHOOK_URL }}
-          ALERTE_WEBHOOK_KEY: ${{ secrets.ALERTE_WEBHOOK_KEY }}
-          ALERTE_WEBHOOK_CLE_ENTETE: ${{ vars.ALERTE_WEBHOOK_CLE_ENTETE || 'x-api-key' }}
           # Pushover (envoyé avant Chrome) : inactif sans les deux secrets ET sans stratégie cochée.
           # Stratégies : celles cochées sur le site (fonction cv-notifications redéployée). PUSHOVER_STRATEGIES, si elle est
           # remplie (clés séparées par des virgules, liste : scripts/envoyer_notifications.py --strategies), les remplace.

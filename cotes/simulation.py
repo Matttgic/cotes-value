@@ -11,21 +11,13 @@ Kalshi n'est plus collecté ; le nom reste dans la liste pour les paris déjà e
 """
 from __future__ import annotations
 
-from .decisions import figer_selecteur
 
 import hashlib
 from math import isfinite
 from datetime import datetime, timedelta, timezone
 
 from . import VERSION
-from .correspondance import normaliser
 from .marches import cle
-from .strategie_chatgpt import CHATGPT, paris_chatgpt
-from .strategie_gemini import GEMINI, paris_gemini
-from .strategie_jules import JULES, paris_jules
-from .strategie_jules_v2 import JULES_V2, paris_jules_v2
-from .strategie_eden import EDEN, paris_eden
-from .strategie_qwen import QWEN, paris_qwen
 from .liens import lien_match
 from .temps import date_iso
 
@@ -512,6 +504,17 @@ def mise_conseillee(p: dict) -> float:
     return round(min(m, KELLY_BANKROLL_CONSEIL * KELLY_PLAFOND_CONSEIL), 2)
 
 
+def attendu_et_variance(p: dict, mise: float) -> tuple[float, float]:
+    """Gain attendu du pari si la cote juste est exacte (mise × (cote / cote juste − 1)) et variance de son résultat
+    (pari simple, probabilité 1 / cote juste ; à défaut 1 / cote). Sans cote juste : rien d'attendu."""
+    cote, juste = _nombre_fini_valeur(p.get("cote")), _nombre_fini_valeur(p.get("cote_juste"))
+    if not cote or cote <= 1:
+        return 0.0, 0.0
+    ok = juste is not None and juste > 1
+    q = 1 / juste if ok else 1 / cote
+    return (mise * (cote / juste - 1) if ok else 0.0), (mise * cote) ** 2 * q * (1 - q)
+
+
 def mise_kelly(p: dict) -> float:
     """Mise Kelly fractionné d'un pari (0 si cote ou écart inexploitables)."""
     cote, ecart = p.get("cote"), p.get("ecart")
@@ -640,49 +643,15 @@ def tranche(cote: float) -> str:
     return "cote invalide"
 
 
-# Stratégie du 11/10/2026 : critères tirés des paris du 5 au 11/10 (meilleure CLV), puis FIGÉS. Elle n'est
-# jugée que sur les paris repérés après sa création, pour ne pas mesurer la chance qui a servi à la trouver.
-STRATEGIE = {"nom": "Stratégie", "debut": "2026-10-11T10:30:00+00:00",
-             "references": ("Pinnacle", "Betfair", "Polymarket"),     # pas Kalshi (CLV −6 %)
-             "simulations": ("A", "B", "C", "D", "E"),                 # écart ≥ 2 %, pas les cotes > 10
-             "cote_max": 2.5,                                          # cote < 2,5
-             "avance_max_h": 12}                                       # repéré moins de 12 h avant le match
-
-
-def dans_strategie(p: dict, depuis: str | None = None) -> bool:
-    """Pari qui suit la stratégie : référence, écart, cote < 2,5, repéré moins de 12 h avant le match, et
-    hommes seniors (pas de compétition féminine ni de jeunes)."""
-    if p.get("reference") not in STRATEGIE["references"] or p.get("simulation") not in STRATEGIE["simulations"]:
-        return False
-    if not (p.get("cote") or 99) < STRATEGIE["cote_max"]:
-        return False
-    detecte, debut = _heure(p.get("detecte")), _heure(p.get("debut"))
-    if not detecte or not debut or not detecte.tzinfo or not debut.tzinfo or detecte < _heure(depuis or STRATEGIE["debut"]):
-        return False
-    if not timedelta(0) < debut - detecte < timedelta(hours=STRATEGIE["avance_max_h"]):
-        return False
-    noms = [normaliser(str(p.get(c) or "")) for c in ("domicile", "exterieur", "ligue")]
-    return not any(n[1] for n in noms) and not any(n[2] for n in noms[:2])
-
-
-@figer_selecteur("strategie")
-def paris_strategie(paris: list[dict], depuis: str | None = None) -> set[int]:
-    """Les paris de la stratégie (id() de leur dict) : une mise par cote française, à sa première détection
-    qui suit la stratégie."""
-    premiers: dict[tuple, dict] = {}
-    for p in paris:
-        if not dans_strategie(p, depuis=depuis):
-            continue
-        k = tuple(p.get(c) for c in ("match_id", "marche", "periode", "ligne", "issue", "joueur"))
-        if k not in premiers or (p.get("detecte") or "") < (premiers[k].get("detecte") or ""):
-            premiers[k] = p
-    return {id(p) for p in premiers.values()}
-
-
 # Mise selon le nombre de sources : une cote française repérée par plusieurs références (Pinnacle, Polymarket…) bat
 # mieux la clôture (CLV moyenne ≈ 8 % contre 3 % pour une seule, données au 19/11) : on la joue une fois par source,
 # SOURCES_MAX fois au plus.
 SOURCES_MAX = 3
+
+
+def cle_selection(p: dict) -> tuple:
+    """Une cote française d'un bookmaker : bookmaker, match, marché, période, ligne, issue, joueur."""
+    return tuple(p.get(k) for k in ("bookmaker", "match_id", "marche", "periode", "ligne", "issue", "joueur"))
 
 
 def cle_selection_unique(p: dict) -> tuple | None:
@@ -802,38 +771,18 @@ def premiers_par_selection(paris: list[dict]) -> set[int]:
 
 
 def _cumuler(paris: list[dict], groupe) -> dict:
-    """Résumé par (groupe, référence), (groupe, « Toutes »), (groupe, « Uniques ») et (groupe, « Stratégie ») :
+    """Résumé par (groupe, référence), (groupe, « Toutes ») et (groupe, « Uniques ») :
     nombre, mises, gains, ROI, CLV moyenne. « Toutes » = les vraies références, un pari par référence ; « Uniques » = un pari par
     cote française."""
     from .evenements import identites
     liens = identites(paris)
     numeros = {cle:i for i,cle in enumerate(dict.fromkeys(liens.values()))}
     out: dict[str, dict] = {}
-    uniques, strategie = premiers_par_selection(paris), paris_strategie(paris)
-    chatgpt = paris_chatgpt(paris)
-    gemini = paris_gemini(paris)
-    jules = paris_jules(paris)
-    jules_v2 = paris_jules_v2(paris)
-    eden = paris_eden(paris)
-    qwen = paris_qwen(paris)
+    uniques = premiers_par_selection(paris)
     for p in paris:
         clefs = [f'{groupe(p)}|{p["reference"]}', f'{groupe(p)}|Toutes']
         if id(p) in uniques:
             clefs.append(f'{groupe(p)}|Uniques')
-        if id(p) in strategie:
-            clefs.append(f'{groupe(p)}|{STRATEGIE["nom"]}')
-        if id(p) in chatgpt:
-            clefs.append(f'{groupe(p)}|{CHATGPT["nom"]}')
-        if id(p) in gemini:
-            clefs.append(f'{groupe(p)}|{GEMINI["nom"]}')
-        if id(p) in jules:
-            clefs.append(f'{groupe(p)}|{JULES["nom"]}')
-        if id(p) in jules_v2:
-            clefs.append(f'{groupe(p)}|{JULES_V2["nom"]}')
-        if id(p) in eden:
-            clefs.append(f'{groupe(p)}|{EDEN["nom"]}')
-        if id(p) in qwen:
-            clefs.append(f'{groupe(p)}|{QWEN["nom"]}')
         for clef in clefs:
             b = out.setdefault(clef, {"paris": 0, "regles": 0, "en_cours": 0, "mises": 0.0, "gains": 0.0,
                                       "clv_somme": 0.0, "clv_n": 0, "clv_positifs": 0, "gagnes": 0,

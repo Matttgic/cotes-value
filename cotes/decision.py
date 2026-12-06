@@ -12,7 +12,7 @@ Mesure : CLV contre la clôture Pinnacle sans marge (décision 1), le ROI en gar
 p-valeurs par un test de Student par match (celui du protocole, sans numpy) et non par bootstrap ; à cote ≤ 5 les gains
 sont assez peu asymétriques pour cela.
 
-Ce module ne dit jamais « prouvé » : seul le protocole fixé à l'avance le peut (docs/protocole.md, § 8). Ses décisions
+Ce module ne dit jamais « prouvé » : seule la règle principale, testée une fois, le peut (cotes/regle_principale.py). Ses décisions
 sont descriptives, recalculées sur tout l'historique, et ne lisent aucun test du protocole.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ from __future__ import annotations
 from datetime import datetime
 from functools import lru_cache
 
-from .protocole import clv_pinnacle, moyenne_par_match, p_student
+from .statistiques import clv_pinnacle, moyenne_par_match, p_student
 
 MIN_PARIS = 30                 # en dessous : ni test ni correction
 MIN_MATCHS = 10
@@ -111,7 +111,7 @@ def mesurer(ligne: dict, match_de, clvs: dict[int, float]) -> dict:
 
 def corriger(resultats: list[dict]) -> dict:
     """p-valeurs corrigées, une famille par mesure : toutes les lignes testées, dans les deux sens."""
-    from .analyste import benjamini_hochberg
+    from .statistiques import benjamini_hochberg
     tests = {}
     for mesure_, drapeau in (("roi", "teste"), ("clv", "clv_teste")):
         testees = [x for x in resultats if x[drapeau]]
@@ -205,7 +205,7 @@ def rejouer(paris: list[dict], match_de, clvs: dict[int, float]) -> dict:
     from collections import defaultdict
     from datetime import time, timezone
 
-    from .laboratoire import heure, regles_avant
+    from .statistiques import heure, regles_avant
     from .reglement import GAIN
     from .simulation import premiers_par_selection
     uniques = premiers_par_selection(paris)

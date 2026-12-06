@@ -645,11 +645,6 @@ def test_rechauffeur_timeout_120_et_etat(monkeypatch):
     assert vus['timeout']==120 and P.etat_rechauffeur=='indisponible'
 
 
-def test_gemini_version_2_et_debut_inchange():
-    from cotes.strategie_gemini import GEMINI
-    assert GEMINI['version']=='2' and GEMINI['debut']=='2026-10-14T18:00:00+00:00'
-
-
 def test_resume_rechauffeur_compte_refus_et_sautes():
     P._plans.update({4:{'statuts':{'matchups':403,'markets':None},'extrait':'Just a moment','cache':'MATCHUPS_403'},
                      29:{'statuts':{'matchups':None,'markets':None},'extrait':None,'cache':'SAUTE'},

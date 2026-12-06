@@ -157,8 +157,7 @@ def test_site_refuse_bilan_incomplet_et_conserve_html_precedent(tmp_path):
 
 def test_site_ne_double_pas_un_pari_archive_encore_actif(tmp_path):
     from scripts.site_web import construire
-    from tests.test_navigation_strategies import pari
-    import re
+    from tests.outils_paris import pari_winamax as pari
     p=pari('repris','2026-10-01T10:00:00Z','2026-10-01T18:00:00Z','gagne')
     p['bookmaker']='Betclic'
     p['regle_le']='2026-10-02T10:00:00Z'

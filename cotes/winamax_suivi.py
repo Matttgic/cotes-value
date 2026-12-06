@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from . import simulation
-from .protocole import moyenne_par_match
+from .statistiques import moyenne_par_match
 
 FICHIER = "winamax_suivi.json"
 DEBUT = "2026-11-26"

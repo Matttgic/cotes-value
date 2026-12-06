@@ -43,6 +43,26 @@ const suiviNombre = x => typeof x === 'number' && Number.isFinite(x) ? x : null;
 // drapeau « pari unique » de chaque prise, sans colonne de plus dans le catalogue.
 const suiviBases = p => [...(p.reference ? ['base_' + String(p.reference).toLowerCase()] : []), ...(p.unique_bilan ? ['base_uniques'] : [])];
 
+// Bilan de chaque base des alertes depuis le début du suivi (14/10 à 12 h UTC, cotes/notifications.py › DEBUT_SUIVI),
+// ramené à 10 € par pari : affiché à côté de chaque case dans Notifs et Pushover.
+const DEBUT_SUIVI_BASES = Date.parse('2026-10-14T12:00:00Z');
+function bilansBases(prises, maintenant = Date.now()) {
+  const out = new Map(), jours = Math.max(1, (maintenant - DEBUT_SUIVI_BASES) / 864e5);
+  for (const p of prises || []) {
+    if (!(Date.parse(p.detecte) >= DEBUT_SUIVI_BASES)) continue;
+    for (const k of suiviBases(p)) {
+      if (!out.has(k)) out.set(k, {paris: 0, regles: 0, gagnes: 0, gain: 0, attente: 0, jours});
+      const b = out.get(k); b.paris++;
+      if (!REGLES_SUIVI.has(p.statut)) { b.attente++; continue; }
+      const m = suiviNombre(p.mise_fixe ?? p.mise) || 10, g0 = suiviNombre(p.gain_fixe ?? p.gain);
+      const g = g0 == null ? (p.statut === 'gagne' ? 10 * (p.cote - 1) : p.statut === 'perdu' ? -10 : 0) : g0 * 10 / m;
+      b.regles++; b.gain += g; if (g > 0) b.gagnes++;
+    }
+  }
+  for (const b of out.values()) { b.gain = Math.round(100 * b.gain) / 100; b.roi = b.regles ? b.gain / b.regles * 10 : 0; }
+  return out;
+}
+
 function suiviObjets(catalogue) {
   const champs = catalogue?.champs || [];
   return (catalogue?.lignes || []).map(l => Object.fromEntries(champs.map((c, i) => [c, l[i]])));
@@ -56,7 +76,7 @@ function suiviPrises(prises, {depuis, jusqua, etat, unique} = {}) {
     if (!Number.isFinite(t) || (depuis != null && t < depuis) || (jusqua != null && t >= jusqua)) continue;
     if (unique && !p.unique_bilan) continue;
     if (etat) {
-      const cles = [...(p.strategies || []), ...(p.regles || []), ...suiviBases(p), ...(p.convergence ? ['convergence'] : [])].filter(k => suiviCompte(etat[k], t));
+      const cles = [...new Set([...(p.strategies || []), ...suiviBases(p)])].filter(k => suiviCompte(etat[k], t));
       if (!cles.length) continue;
       out.push({...p, suivies: cles});
     } else out.push(p);
@@ -124,7 +144,7 @@ function suiviAmorcer(cochees, since) {                  // appareil déjà abon
 // --- affichage
 function suiviBankroll(x) { return typeof enBankroll === 'function' ? enBankroll(x) : x; }      // montants pour la bankroll choisie
 const eur2 = x => { if (x == null) return '—'; x = suiviBankroll(x); return (x > 0 ? '+' : '') + x.toFixed(2).replace('.', ',') + ' €'; };
-const nomStrategie = k => (D.notifications?.strategies || {})[k] || (D.strategies_badges || {})[k] || k;
+const nomStrategie = k => (D.notifications?.strategies || {})[k] || k;
 let suiviFiltre = '', suiviLimite = 50;
 let prisesCache = [null, [], false];
 // Copie des prises propre à cet onglet, refaite quand la mise des bilans change (fixe, Kelly ¼ ou un autre mode).
@@ -175,7 +195,7 @@ function suiviHeures(prises, cles, maintenant = Date.now(), jours = 30) {
   for (const p of prises) {
     const t = Date.parse(p.detecte);
     if (!Number.isFinite(t) || t < debut || t > maintenant) continue;
-    const k = [...(p.strategies || []), ...(p.regles || []), ...suiviBases(p), ...(p.convergence ? ['convergence'] : [])];
+    const k = [...new Set([...(p.strategies || []), ...suiviBases(p)])];
     if (!k.some(x => cles.includes(x))) continue;
     const u = [p.match_id, p.marche, p.periode, p.ligne, p.issue, p.joueur].join('|');
     if (vus.has(u)) continue;

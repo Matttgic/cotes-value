@@ -14,5 +14,7 @@ Documents gardés pour mémoire, déplacés ici le 04/12/2026 sans être modifi�
 - **Prompts et idées** : [prompts-audit-26-11.md](prompts-audit-26-11.md), [prompts-fable.md](prompts-fable.md),
   [idees.md](idees.md).
 
-Certains de ces fichiers sont encore lus par le site (résultats figés du laboratoire, `*.json`) : ils restent ici,
-à ce chemin.
+Ajoutés le 06/12/2026, au retrait du laboratoire (code supprimé : aucune stratégie ne battait la clôture depuis le
+20/11) : [protocole.md](protocole.md), [protocole-comparaison.md](protocole-comparaison.md),
+[recommandees.md](recommandees.md), [variantes-prudentes.md](variantes-prudentes.md). Les `*.json` ne sont plus lus
+par le site.

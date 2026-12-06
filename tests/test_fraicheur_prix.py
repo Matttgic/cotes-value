@@ -12,7 +12,7 @@ from tests.test_theodds import NOW
 
 
 def test_relecture_preserve_prise_et_ignore_autre_contrat_et_retour_arriere():
-    from tests.test_strategie_jules_v2 import pari
+    from tests.outils_paris import pari
     p=pari('grec',cote=1.76,statut='en_cours',gain=None)
     avant=deepcopy(p)
     l={**p,'collecte':'2026-10-17T00:00:00Z','cote':1.56}
@@ -27,7 +27,7 @@ def test_relecture_preserve_prise_et_ignore_autre_contrat_et_retour_arriere():
 
 
 def test_alerte_prix_cinq_minutes_et_date_visible_sans_antidater_validation():
-    p=selection();base={'strategie':{id(p)}}
+    p=selection();base={'base_uniques':{id(p)}}
     for age,expected in [(299,True),(300,True),(301,False),(-1,False)]:
         o={**p,'collecte_recue':(NOW-timedelta(seconds=age)).isoformat()}
         alertes=flux([o],[p],base,NOW)['alertes']
@@ -35,7 +35,7 @@ def test_alerte_prix_cinq_minutes_et_date_visible_sans_antidater_validation():
         if expected:
             assert alertes[0]['age_prix_secondes']==age
             assert 'Prix relevé' in alertes[0]['pari']
-            assert alertes[0]['validations']['strategie']==p['detecte']
+            assert alertes[0]['validations']['base_uniques']==p['detecte']
     assert not flux([{**p,'cote':p['cote']-.2}],[p],base,NOW)['alertes']
 
 

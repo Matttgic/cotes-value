@@ -9,6 +9,7 @@ from tests.test_theodds import NOW, pari
 
 from pathlib import Path
 
+PIN2 = "base_pinnacle"
 RACINE_SUPABASE = Path(__file__).resolve().parent.parent / "supabase/functions/cv-notifications"
 
 
@@ -19,28 +20,28 @@ def selection(**kw):
 
 def test_flux_meme_prise_prix_et_plusieurs_strategies_sans_doublon():
     p=selection(); o=dict(p)
-    b=flux([o,{**o,"reference":"Matchbook"}],[p],{"strategie":{id(p)},"claude_prudent":{id(p)}},NOW)
+    b=flux([o,{**o,"reference":"Matchbook"}],[p],{"base_uniques":{id(p)},"base_pinnacle":{id(p)}},NOW)
     assert len(b['alertes'])==1
     a=b['alertes'][0]
-    assert a['strategies']==['claude_prudent','strategie']
-    assert a['validations']['strategie']==p['detecte']
+    assert a['strategies']==['base_pinnacle','base_uniques']
+    assert a['validations']['base_uniques']==p['detecte']
     assert a['sources']==['Matchbook','Pinnacle']        # deux références sur la même cote : mise × 2
     # Betfair (seulement observé) et une opportunité hors règle (écart < 3 %) ne comptent pas comme source
-    b=flux([o,{**o,"reference":"Betfair"},{**o,"reference":"Polymarket","ecart":0.021}],[p],{"strategie":{id(p)}},NOW)
+    b=flux([o,{**o,"reference":"Betfair"},{**o,"reference":"Polymarket","ecart":0.021}],[p],{"base_uniques":{id(p)}},NOW)
     assert b['alertes'][0]['sources']==['Pinnacle']
-    assert not flux([{**o,'cote':2.01}],[p],{'strategie':{id(p)}},NOW)['alertes']
-    assert not flux([o],[p],{'strategie':set()},NOW)['alertes']
+    assert not flux([{**o,'cote':2.01}],[p],{'base_uniques':{id(p)}},NOW)['alertes']
+    assert not flux([o],[p],{'base_uniques':set()},NOW)['alertes']
 
 
 def test_strategies_exclues_sans_alerte():
     p=selection(); o=dict(p)
-    ids={"strategie":{id(p)},"claude_prudent":{id(p)}}
-    assert flux([o],[p],ids,NOW,exclues={"strategie"})['alertes'][0]['strategies']==['claude_prudent']
-    assert not flux([o],[p],ids,NOW,exclues={"strategie","claude_prudent"})['alertes']
+    ids={"base_uniques":{id(p)},"base_pinnacle":{id(p)}}
+    assert flux([o],[p],ids,NOW,exclues={"base_uniques"})['alertes'][0]['strategies']==['base_pinnacle']
+    assert not flux([o],[p],ids,NOW,exclues={"base_uniques","base_pinnacle"})['alertes']
 
 
 def test_flux_exclut_anciens_matches_commences_et_suspects():
-    p=selection(); ids={'strategie':{id(p)}}
+    p=selection(); ids={'base_uniques':{id(p)}}
     for o in ({**p,'suspect':True},{**p,'debut':NOW.isoformat()}):
         assert not flux([o],[p],ids,NOW)['alertes']
     p['detecte']=(NOW-timedelta(minutes=16)).isoformat()
@@ -49,9 +50,9 @@ def test_flux_exclut_anciens_matches_commences_et_suspects():
 
 def test_date_de_validation_reste_propre_a_chaque_strategie():
     p=selection(); q={**p,'id':'autre','detecte':NOW.isoformat(),'reference':'Betfair'}
-    b=flux([p],[p,q],{'strategie':{id(p)},'gemini':{id(q)}},NOW)['alertes'][0]
-    assert b['validations']['strategie']==p['detecte']
-    assert b['validations']['gemini']==q['detecte']
+    b=flux([p],[p,q],{'base_uniques':{id(p)},'base_polymarket':{id(q)}},NOW)['alertes'][0]
+    assert b['validations']['base_uniques']==p['detecte']
+    assert b['validations']['base_polymarket']==q['detecte']
 
 
 def test_identite_github_et_aucun_secret_dans_le_diagnostic():
@@ -68,25 +69,6 @@ def test_identite_github_et_aucun_secret_dans_le_diagnostic():
     assert appels[1].get_header('Authorization')=='Bearer jeton-secret'
     assert 'secret' not in json.dumps(r)
     assert not transmettre({},env={})['ok']
-
-
-def test_regles_du_laboratoire_alertent_avec_le_nom_de_la_page_strategies(monkeypatch):
-    from cotes import notifications as N
-    p = selection(); o = dict(p)
-    a = flux([o], [p], {"labo:PIN-1.3-2-e2-h36": {id(p)}}, NOW)["alertes"][0]
-    assert a["strategies"] == ["labo:PIN-1.3-2-e2-h36"] and a["labels"] == ["Pinnacle 2"]
-    assert N.NOMS["labo:PIN-1.3-2-e2-h12"] == "Pinnacle 1" and N.NOMS["labo:POL-1.3-2-e2-h12"] == "Polymarket 1"
-    assert N.DETAILS["labo:PIN-1.3-2-e2-h36"] == "Cotes 1,30–2,00 · edge ≥ 2 % · ≤ 36 h avant le match"
-    vus = []
-    monkeypatch.setattr(N, "selectionner", lambda paris, r, depuis: vus.append((r.id, depuis)) or [p])
-    assert N.selections_labo([p])["labo:PIN-1.3-2-e2-h36"] == {id(p)}
-    assert len(vus) == 24 and {d for _, d in vus} == {N.DEBUT_SUIVI}
-
-
-# --- webhook Pinnacle 2 -----------------------------------------------------------------------------------------
-PIN2 = "labo:PIN-1.3-2-e2-h36"
-URL_WEBHOOK_TEST = "https://hooks.example.test/chemin-secret?token=jeton-dans-l-url"
-CLE_WEBHOOK_TEST = "cle-webhook-secrete"
 
 
 def prise_pin2(**kw):
@@ -117,14 +99,14 @@ def test_valeurs_de_la_reference_qui_a_decide_le_pari_pas_de_la_derniere_lue():
     # Audit du 02/12/2026 : pari Matchbook à 8 %, puis Betfair à 2,1 % sur la même cote PMU (tri par écart décroissant).
     p = {**selection(bookmaker="PMU", ecart=0.08, cote_juste=1.85), "reference": "Matchbook"}
     bf = {**p, "reference": "Betfair", "ecart": 0.021, "cote_juste": 1.96}
-    a = flux([dict(p), bf], [p], {"strategie": {id(p)}}, NOW)["alertes"][0]
+    a = flux([dict(p), bf], [p], {"base_uniques": {id(p)}}, NOW)["alertes"][0]
     assert a["ecart"] == 0.08 and a["cote_juste"] == 1.85 and a["sources"] == ["Matchbook"]
     # sans référence décideuse parmi les lues : Pinnacle, puis le plus grand écart
     pin = {**p, "reference": "Pinnacle", "ecart": 0.05, "cote_juste": 1.90}
     poly = {**p, "reference": "Polymarket", "ecart": 0.07, "cote_juste": 1.87}
     q = {**p, "reference": "Smarkets"}
     for ordre in ([poly, pin], [pin, poly]):
-        assert flux(ordre, [q], {"strategie": {id(q)}}, NOW)["alertes"][0]["cote_juste"] == 1.90
+        assert flux(ordre, [q], {"base_uniques": {id(q)}}, NOW)["alertes"][0]["cote_juste"] == 1.90
 
 
 @pytest.mark.regle_betclic
@@ -134,219 +116,17 @@ def test_regle_de_jeu_reverifiee_a_l_envoi_sur_le_prix_du_moment():
         return pari(**{"detecte": (maintenant-timedelta(minutes=2)).isoformat(), "debut": (maintenant+timedelta(hours=2)).isoformat(),
                        "reference": "Pinnacle", "pari": "Paris Basketball vainqueur", "bookmaker": "PMU", "ecart": 0.06, **kw})
     p = prise()
-    assert flux([dict(p)], [p], {"strategie": {id(p)}}, maintenant)["alertes"]
+    assert flux([dict(p)], [p], {"base_uniques": {id(p)}}, maintenant)["alertes"]
     # le pari a été décidé à 6 %, mais l'écart du moment est retombé à 3 % : plus d'alerte
-    assert not flux([{**p, "ecart": 0.03}], [p], {"strategie": {id(p)}}, maintenant)["alertes"]
+    assert not flux([{**p, "ecart": 0.03}], [p], {"base_uniques": {id(p)}}, maintenant)["alertes"]
     # Betclic sous 10 %, Winamax d'une seule source, référence observée : pas d'alerte
     for kw in ({"bookmaker": "Betclic"}, {"bookmaker": "Winamax"}):
         q = prise(**kw)
-        assert not flux([dict(q)], [q], {"strategie": {id(q)}}, maintenant)["alertes"]
+        assert not flux([dict(q)], [q], {"base_uniques": {id(q)}}, maintenant)["alertes"]
     w = prise(bookmaker="Winamax")
     deux = [dict(w), {**w, "reference": "Matchbook"}]
-    assert flux(deux, [w], {"strategie": {id(w)}}, maintenant)["alertes"]
-    assert not flux([dict(w), {**w, "reference": "Betfair"}], [w], {"strategie": {id(w)}}, maintenant)["alertes"]
-
-
-def test_charge_utile_champs_convenus_et_debut_en_utc():
-    from scripts.envoyer_notifications import charge_utile
-    p = prise_pin2()
-    a = flux([dict(p)], [p], {PIN2: {id(p)}}, NOW)["alertes"][0]
-    c = charge_utile({**a, "debut": "2026-10-20T19:00:00+02:00"})
-    assert set(c) == {"id", "match", "ligue", "debut", "marche", "selection", "bookmaker", "cote", "cote_min",
-                      "cote_juste", "cote_pinnacle", "ecart", "recheck"}
-    assert c["debut"] == "2026-10-20T17:00:00Z" and c["recheck"] is False and c["bookmaker"] == "Betclic"
-
-
-def test_seules_les_alertes_pinnacle_2_non_envoyees_partent():
-    from scripts.envoyer_notifications import alertes_webhook
-    p, q = prise_pin2(), prise_pin2(id="q", match_id="autre", pari="Autre")
-    f = flux([dict(p), dict(q)], [p, q], {PIN2: {id(p)}, "strategie": {id(q)}}, NOW)
-    assert [a["selection"] for a in alertes_webhook(f, [], {}, NOW)] == ["Galatasaray SK -7,5"]
-    assert alertes_webhook(f, [], {f["alertes"][0]["id"]: "x", f["alertes"][1]["id"]: "x"}, NOW) == []
-
-
-def test_post_un_par_alerte_avec_la_cle_et_sans_fuite_dans_le_resultat():
-    from scripts.envoyer_notifications import poster_webhook
-    appels = []
-
-    class Reponse:
-        status = 204
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-    def ouvrir_ok(req, timeout):
-        appels.append((req, timeout))
-        return Reponse()
-
-    env = {"ALERTE_WEBHOOK_URL": URL_WEBHOOK_TEST, "ALERTE_WEBHOOK_KEY": CLE_WEBHOOK_TEST}
-    alertes = [{"id": "a" * 64, "match": "A – B", "cote": 1.9}, {"id": "b" * 64, "match": "C – D", "cote": 2.0}]
-    r = poster_webhook(alertes, env, ouvrir_ok)
-    assert r["envoyees"] == ["a" * 64, "b" * 64] and r["echecs"] == 0 and r["actif"]
-    assert len(appels) == 2 and all(t <= 10 for _, t in appels)
-    req = appels[0][0]
-    assert req.get_method() == "POST" and req.full_url == URL_WEBHOOK_TEST
-    assert req.get_header("X-api-key") == CLE_WEBHOOK_TEST and json.loads(req.data)["id"] == "a" * 64
-    assert URL_WEBHOOK_TEST not in json.dumps(r) and CLE_WEBHOOK_TEST not in json.dumps(r)
-    env2 = {**env, "ALERTE_WEBHOOK_CLE_ENTETE": "Authorization"}
-    appels.clear()
-    poster_webhook(alertes[:1], env2, ouvrir_ok)
-    assert appels[0][0].get_header("Authorization") == CLE_WEBHOOK_TEST
-
-
-def test_post_erreurs_journalisees_sans_bloquer_ni_fuiter():
-    from urllib.error import HTTPError, URLError
-    from scripts.envoyer_notifications import poster_webhook
-    env = {"ALERTE_WEBHOOK_URL": URL_WEBHOOK_TEST, "ALERTE_WEBHOOK_KEY": CLE_WEBHOOK_TEST}
-    alertes = [{"id": c * 64, "cote": 2.0} for c in "abc"]
-    pannes = iter([HTTPError(URL_WEBHOOK_TEST, 500, "x " + CLE_WEBHOOK_TEST, {}, None), URLError(URL_WEBHOOK_TEST + CLE_WEBHOOK_TEST), TimeoutError(URL_WEBHOOK_TEST)])
-
-    def ouvrir(req, timeout):
-        raise next(pannes)
-
-    r = poster_webhook(alertes, env, ouvrir)
-    assert r["envoyees"] == [] and r["echecs"] == 3 and "HTTP 500" in r["erreurs"]
-    assert URL_WEBHOOK_TEST not in json.dumps(r) and CLE_WEBHOOK_TEST not in json.dumps(r) and "jeton" not in json.dumps(r)
-    assert poster_webhook(alertes, {}, ouvrir)["actif"] is False                                   # pas d'URL : rien
-    assert poster_webhook(alertes, {"ALERTE_WEBHOOK_URL": "http://x.test"}, ouvrir)["actif"] is False   # https obligatoire
-    horloge = iter([0, 0, 100, 100, 100])
-    r = poster_webhook(alertes, env, lambda *a, **k: (_ for _ in ()).throw(OSError()), horloge=lambda: next(horloge))
-    assert "budget de temps atteint" in r["erreurs"]
-
-
-def test_paris_redecides_repris_meme_apres_15_minutes_tant_que_le_match_n_a_pas_commence():
-    from cotes.notifications import alertes_recheck
-    base = prise_pin2(detecte=(NOW - timedelta(hours=1)).isoformat(), debut=(NOW + timedelta(hours=20)).isoformat(),
-                      selections_figees={PIN2: {}}, redecision_lecture_posterieure=NOW.isoformat())
-    a, = alertes_recheck([base], PIN2, NOW)
-    assert a["recheck"] is True and a["strategies"] == [PIN2] and a["cote_min"] == round(1.835 * 1.04, 3)
-    assert a["ligue"] == "Euroligue" and a["cote_pinnacle"] == 1.80 and a["ecart"] == .0516
-    assert not alertes_recheck([{**base, "debut": (NOW - timedelta(minutes=1)).isoformat()}], PIN2, NOW)
-    assert not alertes_recheck([{**base, "statut": "a_regler"}], PIN2, NOW)
-    assert not alertes_recheck([{**base, "selections_figees": {}}], PIN2, NOW)
-    assert not alertes_recheck([{k: v for k, v in base.items() if k != "redecision_lecture_posterieure"}], PIN2, NOW)
-    assert not alertes_recheck([{**base, "redecision_ajoutees": ["labo:autre"]}], PIN2, NOW)
-    assert alertes_recheck([{**base, "redecision_ajoutees": [PIN2]}], PIN2, NOW)
-
-
-def test_webhook_pinnacle_2_memorise_les_id_et_ne_bloque_jamais(tmp_path, monkeypatch):
-    from scripts import envoyer_notifications as E
-    p = prise_pin2(detecte=(NOW - timedelta(hours=1)).isoformat(), debut=(NOW + timedelta(hours=20)).isoformat(),
-                   selections_figees={PIN2: {}}, redecision_lecture_posterieure=NOW.isoformat(), statut="en_cours")
-    (tmp_path / "paris.json").write_text(json.dumps([p]))
-    envoyees = []
-    monkeypatch.setenv("ALERTE_WEBHOOK_URL", URL_WEBHOOK_TEST)
-    monkeypatch.setattr(E, "poster_webhook", lambda al, *a, **k: envoyees.extend(al) or
-                        {"actif": True, "envoyees": [x["id"] for x in al], "echecs": 0, "erreurs": []})
-    monkeypatch.setattr(E, "datetime", type("D", (E.datetime,), {"now": staticmethod(lambda tz=None: NOW)}))
-    r = E.webhook_pinnacle2(tmp_path, {"alertes": []})
-    assert r["envoyees"] == 1 and r["recheck"] == 1 and len(envoyees) == 1
-    assert list(json.loads((tmp_path / E.ENVOYES).read_text())) == [envoyees[0]["id"]]
-    assert E.webhook_pinnacle2(tmp_path, {"alertes": []})["envoyees"] == 0 and len(envoyees) == 1      # pas de doublon
-    (tmp_path / "paris.json").write_text("{illisible")
-    assert E.webhook_pinnacle2(tmp_path, {"alertes": []})["envoyees"] == 0                            # erreur avalée
-
-
-# --- ntfy.sh ----------------------------------------------------------------------------------------------------
-def _alerte_ntfy(**kw):
-    return {"id": "n" * 64, "match": "Galatasaray SK – Strasbourg", "ligue": "Ligue des Champions",
-            "debut": "2026-10-20T17:00:00Z", "marche": "HANDICAP", "selection": "Galatasaray SK -7,5",
-            "bookmaker": "Betclic", "cote": 1.93, "cote_min": 1.872, "cote_juste": 1.835, "cote_pinnacle": 1.80,
-            "ecart": .0516, "recheck": False, "sport": "basket", "domicile": "Galatasaray SK",
-            "exterieur": "Strasbourg", "match_id": "winamax|68932762",
-            "lien": "https://www.winamax.fr/paris-sportifs/match/68932762", **kw}
-
-
-class _Rep:
-    status = 200
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        return False
-
-
-def test_ntfy_texte_brut_titre_priorite_et_tags_sans_cle():
-    import email.header
-    from scripts.envoyer_notifications import est_ntfy, message_ntfy, poster_webhook
-    assert est_ntfy("https://ntfy.sh/mon-canal") and est_ntfy("https://www.ntfy.sh/x")
-    assert not est_ntfy("https://ntfy.sh.autre.test/x") and not est_ntfy("https://hooks.example.test/ntfy.sh")
-    titre, corps = message_ntfy(_alerte_ntfy())
-    assert titre == "Betclic – Basket"
-    assert corps == ("Galatasaray SK – Strasbourg\nGalatasaray SK -7,5 @ 1,93 (min 1,88)\nmar. 20/10 19h00")
-    assert message_ntfy(_alerte_ntfy(recheck=True))[1] == corps                   # rien d'autre
-    assert "Ligue" not in corps and "edge" not in corps
-    assert message_ntfy(_alerte_ntfy(age_prix_secondes=660))[1] == corps + "\nPrix relevé il y a 11 min"
-    assert message_ntfy(_alerte_ntfy(age_prix_secondes=120))[1] == corps
-    assert "http" not in corps and message_ntfy(_alerte_ntfy(lien=None))[1] == corps     # pas de lien dans le texte
-    assert message_ntfy(_alerte_ntfy(cote_min=1.87))[1].split("\n")[1].endswith("(min 1,87)")
-    appels = []
-    r = poster_webhook([_alerte_ntfy()], {"ALERTE_WEBHOOK_URL": "https://ntfy.sh/mon-canal"},
-                       lambda req, timeout: appels.append((req, timeout)) or _Rep())
-    assert r["envoyees"] == ["n" * 64] and r["echecs"] == 0
-    req, timeout = appels[0]
-    assert timeout <= 10 and req.full_url == "https://ntfy.sh/mon-canal"
-    en_tetes = {k.lower(): v for k, v in req.header_items()}
-    assert en_tetes["priority"] == "high" and en_tetes["tags"] == "moneybag"
-    assert en_tetes["content-type"].startswith("text/plain")
-    assert str(email.header.make_header(email.header.decode_header(en_tetes["title"]))) == titre
-    en_tetes["title"].encode("latin-1")                      # valide pour http.client
-    assert en_tetes["click"] == "https://www.winamax.fr/paris-sportifs/match/68932762"
-    assert req.data.decode() == corps and "x-api-key" not in en_tetes and "authorization" not in en_tetes
-    assert "mon-canal" not in json.dumps(r)
-
-
-def test_ntfy_avec_cle_envoie_l_en_tete_choisi_et_autre_url_reste_en_json():
-    from scripts.envoyer_notifications import poster_webhook
-    appels = []
-    ouvrir = lambda req, timeout: appels.append(req) or _Rep()
-    env = {"ALERTE_WEBHOOK_URL": "https://ntfy.sh/prive", "ALERTE_WEBHOOK_KEY": "Bearer tk_secret",
-           "ALERTE_WEBHOOK_CLE_ENTETE": "Authorization"}
-    poster_webhook([_alerte_ntfy()], env, ouvrir)
-    assert appels[0].get_header("Authorization") == "Bearer tk_secret"
-    poster_webhook([_alerte_ntfy()], {"ALERTE_WEBHOOK_URL": "https://hooks.example.test/x"}, ouvrir)
-    autre = appels[1]
-    assert autre.get_header("Content-type") == "application/json" and json.loads(autre.data)["id"] == "n" * 64
-    assert autre.get_header("Title") is None and autre.get_header("X-api-key") is None       # clé absente : rien
-
-
-def test_ntfy_erreurs_sans_fuite_et_pas_de_doublon(tmp_path, monkeypatch):
-    from urllib.error import HTTPError
-    from scripts import envoyer_notifications as E
-    env = {"ALERTE_WEBHOOK_URL": "https://ntfy.sh/canal-secret-123"}
-
-    def refus(req, timeout):
-        raise HTTPError("https://ntfy.sh/canal-secret-123", 429, "trop", {}, None)
-
-    r = E.poster_webhook([_alerte_ntfy()], env, refus)
-    assert r["echecs"] == 1 and r["erreurs"] == ["HTTP 429"] and "canal-secret-123" not in json.dumps(r)
-    # la mémoire des id est la même qu'en JSON : un envoi réussi n'est pas renvoyé
-    p = prise_pin2(detecte=(NOW - timedelta(hours=1)).isoformat(), debut=(NOW + timedelta(hours=20)).isoformat(),
-                   selections_figees={PIN2: {}}, redecision_lecture_posterieure=NOW.isoformat())
-    (tmp_path / "paris.json").write_text(json.dumps([p]))
-    monkeypatch.setenv("ALERTE_WEBHOOK_URL", "https://ntfy.sh/canal-secret-123")
-    envoyes = []
-    monkeypatch.setattr(E, "poster_webhook", lambda al, *a, **k: envoyes.extend(al) or
-                        {"actif": True, "envoyees": [x["id"] for x in al], "echecs": 0, "erreurs": []})
-    monkeypatch.setattr(E, "datetime", type("D", (E.datetime,), {"now": staticmethod(lambda tz=None: NOW)}))
-    assert E.webhook_pinnacle2(tmp_path, {"alertes": []})["envoyees"] == 1
-    assert E.webhook_pinnacle2(tmp_path, {"alertes": []})["envoyees"] == 0 and len(envoyes) == 1
-
-
-def test_webhook_envoie_tous_les_bookmakers(monkeypatch):
-    from scripts.envoyer_notifications import alertes_webhook
-    monkeypatch.setenv("ALERTE_WEBHOOK_BOOKMAKERS", "Betclic")                    # ancienne variable : ignorée
-    betclic, pmu = prise_pin2(), prise_pin2(id="pmu", match_id="pmu|1", bookmaker="PMU", pari="Autre")
-    f = flux([dict(betclic), dict(pmu)], [betclic, pmu], {PIN2: {id(betclic), id(pmu)}}, NOW)
-    assert {a["bookmaker"] for a in alertes_webhook(f, [], {}, NOW)} == {"Betclic", "PMU"}
-    vieux = dict(detecte=(NOW - timedelta(hours=1)).isoformat(), debut=(NOW + timedelta(hours=20)).isoformat(),
-                 selections_figees={PIN2: {}}, redecision_lecture_posterieure=NOW.isoformat())
-    recheck = [prise_pin2(**vieux), prise_pin2(id="r2", match_id="winamax|2", bookmaker="Winamax", pari="Z", **vieux)]
-    assert {a["bookmaker"] for a in alertes_webhook({"alertes": []}, recheck, {}, NOW)} == {"Betclic", "Winamax"}
+    assert flux(deux, [w], {"base_uniques": {id(w)}}, maintenant)["alertes"]
+    assert not flux([dict(w), {**w, "reference": "Betfair"}], [w], {"base_uniques": {id(w)}}, maintenant)["alertes"]
 
 
 def test_alerte_porte_equipes_sport_et_lien():
@@ -446,7 +226,7 @@ def test_bases_du_bilan_ont_un_nom_un_detail_et_une_cle_acceptee_par_le_service(
 
 
 def test_selections_bases_suivent_la_reference_et_les_paris_uniques_depuis_le_suivi():
-    from cotes.laboratoire import DEBUT_SUIVI, heure
+    from cotes.notifications import DEBUT_SUIVI, heure
     from cotes.notifications import selections_bases
     apres = (heure(DEBUT_SUIVI) + timedelta(days=1)).isoformat()
     p = pari(id="a", reference="Pinnacle", detecte=apres, bookmaker="Winamax")
@@ -459,12 +239,11 @@ def test_selections_bases_suivent_la_reference_et_les_paris_uniques_depuis_le_su
     assert s["base_consensus"] == set()                     # avant le début du suivi, comme le classement
 
 
-def test_alerte_d_une_base_sans_effet_sur_la_convergence():
+def test_alerte_d_une_base_porte_son_nom():
     p = selection()
     a = flux([dict(p)], [p], {"base_pinnacle": {id(p)}, "base_uniques": {id(p)}}, NOW)["alertes"][0]
     assert a["strategies"] == ["base_pinnacle", "base_uniques"]
     assert a["labels"] == ["Base · Pinnacle", "Base · paris uniques"]
-    assert "convergence" not in a["strategies"]
 
 
 def test_preparer_ajoute_les_bases_aux_alertes(tmp_path):

@@ -26,8 +26,8 @@ def _nom(seuil: float) -> str:
 def construire(paris: list[dict], match_de, clvs: dict[int, float]) -> dict:
     """Bloc ``D.decision.observes`` : un bilan par seuil (ROI et CLV Pinnacle par match), verdict sur le principal."""
     from .decision import _bilan
-    from .laboratoire import heure
-    from .protocole import moyenne_par_match
+    from .temps import instant as heure
+    from .statistiques import moyenne_par_match
     from .regle_principale import retenus
     from .reglement import GAIN
     from .simulation import cle_selection_unique, sources_par_selection

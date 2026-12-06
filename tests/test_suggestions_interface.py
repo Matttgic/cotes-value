@@ -49,6 +49,5 @@ def test_reglements_incoherents_publies_pour_la_page_sante(tmp_path):
     html = site_web.construire(tmp_path, tmp_path / "site").read_text(encoding="utf-8")
     d = donnees_site(html)
     assert d["incoherences_reglement"] == inc
-    assert 'id="sante-incoherences"' in html and 'id="strategies-avis"' in html
-    assert '<option value="" selected>Toutes</option><option value="Bat la clôture">' in html   # verdict CLV, tout par défaut
-    assert not re.search(r'<details class="mode-emploi" open><summary>(Mise Kelly|Quelle méthode|Le meilleur compromis|TRJ)', html)
+    assert 'id="sante-incoherences"' in html
+    assert not re.search(r'<details class="mode-emploi" open><summary>(Mise Kelly|Quelle méthode|TRJ)', html)

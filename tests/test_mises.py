@@ -1,6 +1,6 @@
 """Méthodes de mise : formules, absence d'information du futur, bankroll et séries au moment de la détection."""
 from cotes.mises import BANKROLL, METHODES, comparer, simuler
-from tests.test_strategie_jules_v2 import pari
+from tests.outils_paris import pari
 
 
 def regle(pid, statut, detecte, regle_le, **kw):

@@ -1,7 +1,7 @@
-"""Copie de secours des alertes déjà envoyées (Pushover, webhook Pinnacle 2), hors de la branche « donnees ».
+"""Copie de secours des alertes déjà envoyées (Pushover), hors de la branche « donnees ».
 
-``pushover_envoyes.json`` et ``webhook_envoyes.json`` vivent dans « donnees » : si le push du cycle échoue, ils
-sont perdus et le cycle suivant renverrait les mêmes alertes. Le workflow de collecte garde donc aussi une copie
+``pushover_envoyes.json`` vit dans « donnees » : si le push du cycle échoue, il
+est perdu et le cycle suivant renverrait les mêmes alertes. Le workflow de collecte garde donc aussi une copie
 dans le cache Actions (``envoyes/``, sauvegardée même si le push échoue) :
 
 - ``fusionner`` (avant le cycle) : union des id de la copie et de la branche, la date la plus récente gagnant
@@ -20,9 +20,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from cotes.alertes.envoi import ENVOYES, PUSHOVER_ENVOYES  # noqa: E402
+from cotes.alertes.envoi import PUSHOVER_ENVOYES  # noqa: E402
 
-FICHIERS = (PUSHOVER_ENVOYES, ENVOYES)
+FICHIERS = (PUSHOVER_ENVOYES,)
 
 
 def _lire(chemin: Path) -> dict | None:
