@@ -57,6 +57,13 @@ VARIABLES: dict[str, Variable] = {
     "PINBOOK_PAUSE_MIN": Variable("60", int, "pause entre deux secours PinBook (min)"),
     "PINBOOK_SPORTS": Variable("football,tennis,basket", str, "sports que PinBook peut combler"),
     "PINNACLE_SECOURS_PERIME": Variable("football", str, "sports secourus quand Pinnacle est périmé ; « non » coupe"),
+    # PinnFeed : prix Pinnacle plus frais que la copie en cache (cotes/pinnfeed.py)
+    "PINNFEED_KEY": _secret("clé PinnFeed (prix Pinnacle frais)"),
+    "PINNFEED_API_KEY": _secret("clé PinnFeed, autre nom"),
+    "PINNFEED_SPORTS": Variable("football,basket", str, "sports lus chez PinnFeed (2 en gratuit, choisis chez PinnFeed)"),
+    "PINNFEED_PAUSE_S": Variable("180", float, "pause entre deux lectures d'un sport PinnFeed (s) ; 0 en payant"),
+    "PINNFEED_LIMITE_JOUR": Variable("950", int, "requêtes PinnFeed par jour (1 000 en gratuit) ; 0 : sans limite"),
+    "PINNFEED_ESPACEMENT_S": Variable("1.1", float, "secondes entre deux requêtes PinnFeed ; 5 pour l'offre à 49 $"),
     # autres sources
     "POLYMARKET_FLUX": Variable("", str, "dossier du flux websocket Polymarket (serveur) ; vide : inactif"),
     "SMARKETS_COLLECTE": Variable("non", str, "« oui » : le cycle lit Smarkets"),

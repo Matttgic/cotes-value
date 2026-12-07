@@ -318,6 +318,7 @@ def placer(opportunites: list[dict], paris: list[dict], maintenant: datetime | N
              "mouvement_lignes": o.get("mouvement_lignes"),
              # âge réel du prix Pinnacle à la lecture (cache Cloudflare : jusqu'à ~15 min), absent des anciens paris
              "age_prix_pinnacle_s": o.get("age_prix_pinnacle_s"),
+             "flux_pinnacle": o.get("flux_pinnacle"),
              "ecart_pinnacle": o.get("ecart_pinnacle"),
              # âge de la cote française à la décision : ce qu'on peut vraiment jouer (les alertes exigent moins de 5 min)
              "age_cote_prise_s": _age_s(o.get("collecte_recue") or o.get("detecte"), decision),
