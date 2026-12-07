@@ -11,8 +11,9 @@ cote minimale de jeu (pari qu'on n'aurait pas joué). « ± » : demi-largeur de
 
 ``--fraiche`` : même tableau pour la règle observée « fraîche » (revue du 07/12/2026,
 docs/analyses-filtres/2026-12-07-recherche.md), jamais jouée ni alertée : référence Pinnacle au prix de moins de
-60 s, règle de prise jusqu'à 36 h, bookmakers jouables, un pari par cote française, 10 € fixes pour 1 000 € ; hors seuil
-= cote jouable sous la cote juste × 1,03.
+60 s, règle de prise jusqu'à 36 h, bookmakers jouables, un pari par cote française, mises Kelly comme la stratégie
+jouée (``mises_jouees`` : 4 € au moins pour 1 000 €, donc surtout les écarts de 5 % et plus) ; hors seuil = cote
+jouable sous la cote juste × 1,03.
 """
 from __future__ import annotations
 
@@ -57,14 +58,16 @@ ECART_FRAIS = 0.03
 
 
 def paris_frais(tous: list[dict]) -> tuple[list[dict], dict[int, float]]:
-    """Règle observée « fraîche » : un pari par cote française et 10 € fixes pour 1 000 € (``S.MISE``)."""
+    """Règle observée « fraîche » : un pari par cote française, mise ``mises_jouees`` pour 1 000 € (Kelly ⅛ corrigé ×
+    sources, plafonds ; 0 sous 4 €)."""
+    sources = S.compteur_sources(tous)
     candidats = [p for p in tous if p.get("reference") == "Pinnacle"
                  and S.motif_hors_regle(p, S.AVANCE_MAX_JEU_H) is None
                  and p.get("bookmaker") not in S.BOOKMAKERS_SEULEMENT_OBSERVES
                  and S._nombre_fini(p.get("age_prix_pinnacle_s")) and p["age_prix_pinnacle_s"] < AGE_FRAIS_S]
     uniques = S.premiers_par_selection(candidats)
     joues = [p for p in candidats if id(p) in uniques]
-    return joues, {id(p): S.MISE for p in joues}
+    return joues, S.mises_jouees(joues, sources)
 
 
 def jouable_frais(p: dict) -> bool | None:
