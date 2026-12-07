@@ -137,7 +137,7 @@ def test_quota_du_jour_et_erreur_http(cle, tmp_path, monkeypatch):
     assert "quota du jour atteint" in pinnfeed.ERREURS
     monkeypatch.setenv("PINNFEED_LIMITE_JOUR", "0")
     s = Session([Reponse({"error": "rate_limited"}, 429)])
-    assert pinnfeed.collecter(MAINTENANT, tmp_path, s) == [] and pinnfeed.ERREURS == ["soccer : HTTP 429"]
+    assert pinnfeed.collecter(MAINTENANT, tmp_path, s) == [] and pinnfeed.ERREURS == ["soccer : HTTP 429 (rate_limited)"]
 
 
 def test_pages_suivantes(cle, tmp_path, monkeypatch):
@@ -152,3 +152,21 @@ def test_pages_suivantes(cle, tmp_path, monkeypatch):
 def test_sports_demandes(monkeypatch):
     monkeypatch.setenv("PINNFEED_SPORTS", "football, basket,volley,handball,inconnu")
     assert pinnfeed.slugs() == ["soccer", "basketball", "volleyball-handball"]
+
+
+def test_refus_ip_et_sport_hors_offre(cle, tmp_path, monkeypatch):
+    monkeypatch.setenv("PINNFEED_SPORTS", "football,basket")
+    hors_offre = Reponse({"error": {"code": "sport_not_in_plan"}}, 403)
+    s = Session([Reponse({"asOf": "2026-12-07T14:59:30Z", "count": 1, "events": [evenement()]}), hors_offre])
+    assert len(pinnfeed.collecter(MAINTENANT, tmp_path, s)) == 7 and len(s.appels) == 2
+    assert pinnfeed.ERREURS == ["basketball : HTTP 403 (sport_not_in_plan)"]
+    # le basket n'est plus redemandé de la journée, le football si
+    s = Session([Reponse({"error": {"code": "ip_limit", "retryAfterMs": 3_600_000}}, 403)])
+    pinnfeed.collecter(MAINTENANT + timedelta(minutes=5), tmp_path, s)
+    assert [a[1]["sport"] for a in s.appels] == ["soccer"]
+    etat = json.loads((tmp_path / "pinnfeed.json").read_text())
+    assert etat["motif"] == "ip_limit" and etat["bloque_jusqu"].startswith("2026-12-07T16:05")
+    # pendant l'attente : aucune requête, le dernier passage reste rejoué
+    s = Session([])
+    lignes = pinnfeed.collecter(MAINTENANT + timedelta(minutes=30), tmp_path, s)
+    assert s.appels == [] and len(lignes) == 7 and "refusé (ip_limit)" in pinnfeed.ERREURS[0]

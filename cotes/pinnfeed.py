@@ -6,14 +6,16 @@ vieille, on en rate la plupart et on prend de fausses values. PinnFeed (https://
 Pinnacle, mêmes identifiants d'événements) donne les mêmes prix plus frais :
 
 - offre gratuite : 30 s de retard, 2 sports choisis dans son tableau de bord, lignes principales du match,
-  1 000 requêtes par jour, 1 par seconde ;
+  1 000 requêtes par jour, 1 par seconde, 2 adresses IP par clé et par jour (remise à zéro à minuit UTC) ;
 - « Realtime REST » (49 $ par mois) : temps réel, tous les sports, lignes principales, 1 requête toutes les 5 s.
 
 Sans ``PINNFEED_KEY`` (ou ``PINNFEED_API_KEY``), rien n'est lu. Avec : chaque sport de ``PINNFEED_SPORTS`` (noms
 communs, « football,basket » par défaut) est relu au plus toutes les ``PINNFEED_PAUSE_S`` secondes (180 par défaut),
 dans la limite de ``PINNFEED_LIMITE_JOUR`` requêtes par jour (950 par défaut, 0 : sans limite), avec
 ``PINNFEED_ESPACEMENT_S`` secondes entre deux requêtes (1,1 par défaut ; 5 pour l'offre à 49 $). Entre deux lectures,
-le dernier passage est rejoué avec son âge réel (mémoire ``pinnfeed_cache``, une heure au plus).
+le dernier passage est rejoué avec son âge réel (mémoire ``pinnfeed_cache``, une heure au plus). Un refus avec
+délai (``ip_limit``, ``rate_limited``…) suspend les lectures jusqu'à la fin du délai ; un sport hors de l'offre
+(``sport_not_in_plan``) n'est plus demandé de la journée.
 
 Les lignes ont le format de ``pinnacle.collecter`` (mêmes fonctions de conversion, ``source`` « pinnacle ») avec
 ``flux`` « pinnfeed » et ``as_of`` (le moment que reflètent les prix). ``fusionner`` garde, marché par marché, la
@@ -25,7 +27,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -160,7 +162,9 @@ def _lire(session, slug: str) -> tuple[str, list] | None:
                                     "offset": page * PAGE}, timeout=DELAI_S)
             RESUME["requetes"] = RESUME.get("requetes", 0) + 1
             if r.status_code != 200:
-                ERREURS.append(f"{slug} : HTTP {r.status_code}")
+                code, attente = _refus(r)
+                ERREURS.append(f"{slug} : HTTP {r.status_code}" + (f" ({code})" if code else ""))
+                RESUME["refus"] = {"code": code, "attente_s": attente}
                 return None
             doc = r.json()
         except (requests.RequestException, ValueError) as e:
@@ -180,6 +184,19 @@ def _lire(session, slug: str) -> tuple[str, list] | None:
     return as_of, evenements
 
 
+def _refus(r) -> tuple[str | None, float | None]:
+    """Code d'erreur PinnFeed (ip_limit, sport_not_in_plan, rate_limited…) et attente demandée en secondes."""
+    try:
+        err = r.json().get("error")
+    except (ValueError, AttributeError):
+        return None, None
+    if not isinstance(err, dict):
+        return (err if isinstance(err, str) else None), None
+    attente = err.get("retryAfterMs")
+    ok = isinstance(attente, (int, float)) and not isinstance(attente, bool) and attente > 0
+    return (str(err["code"]) if err.get("code") else None), (attente / 1000 if ok else None)
+
+
 def _etat(chemin: Path | None, maintenant: datetime) -> dict:
     jour = maintenant.date().isoformat()
     try:
@@ -187,7 +204,10 @@ def _etat(chemin: Path | None, maintenant: datetime) -> dict:
     except (OSError, ValueError):
         etat = {}
     if not isinstance(etat, dict) or etat.get("jour") != jour:
-        etat = {"jour": jour, "requetes": 0, "lus": (etat.get("lus") if isinstance(etat, dict) else None) or {}}
+        ancien = etat if isinstance(etat, dict) else {}
+        etat = {"jour": jour, "requetes": 0, "lus": ancien.get("lus") or {}}
+        if ancien.get("bloque_jusqu"):                      # une attente demandée peut passer minuit
+            etat.update(bloque_jusqu=ancien["bloque_jusqu"], motif=ancien.get("motif"))
     if not isinstance(etat.get("lus"), dict) or not isinstance(etat.get("requetes"), int):
         etat = {"jour": jour, "requetes": 0, "lus": {}}
     return etat
@@ -210,7 +230,13 @@ def collecter(maintenant: datetime | None = None, donnees: Path | None = None, s
     limite = int(_nombre_env(os.environ.get("PINNFEED_LIMITE_JOUR"), LIMITE_JOUR_DEFAUT))
     session = session or requests.Session()
     premiere = True
-    for slug in slugs():
+    bloque = _heure(etat.get("bloque_jusqu"))
+    if bloque is not None and maintenant < bloque:
+        ERREURS.append(f"refusé ({etat.get('motif')}) jusqu'à {etat['bloque_jusqu']}")
+    hors_offre = etat.setdefault("hors_offre", {})
+    for slug in (slugs() if bloque is None or maintenant >= bloque else []):
+        if hors_offre.get(slug) == etat["jour"]:
+            continue
         dernier = _heure(etat["lus"].get(slug))
         if dernier is not None and (maintenant - dernier).total_seconds() < pause:
             continue
@@ -225,6 +251,13 @@ def collecter(maintenant: datetime | None = None, donnees: Path | None = None, s
         etat["requetes"] += RESUME["requetes"] - avant
         etat["lus"][slug] = maintenant.isoformat(timespec="seconds")
         if lu is None:
+            refus = RESUME.pop("refus", None) or {}
+            if refus.get("code") == "sport_not_in_plan":   # pas dans l'offre : plus redemandé de la journée
+                hors_offre[slug] = etat["jour"]
+            elif refus.get("attente_s"):                    # ip_limit, rate_limited… : attente respectée
+                fin = maintenant + timedelta(seconds=min(refus["attente_s"], 86400))
+                etat.update(bloque_jusqu=fin.isoformat(timespec="seconds"), motif=refus.get("code"))
+                break
             continue
         recu = datetime.now(timezone.utc).isoformat(timespec="seconds")
         par_sport[slug] = {"as_of": lu[0], "lignes": lignes_evenements(lu[1], lu[0], recu)}
