@@ -413,6 +413,14 @@ TOLERANCE_HORLOGE_S = 60
 # observation plus ancienne (marché retiré tôt, référence absente ensuite) reste affichée sur le pari mais
 # n'entre pas dans la CLV moyenne du bilan.
 CLOTURE_MAX_MIN = 30
+# Clôture figée (revue du 07/12/2026, docs/analyses-filtres/2026-12-07-recherche.md) : le prix Pinnacle est lu dans
+# un cache (Cloudflare, max-age 905 s). Une clôture lue peu après la détection, au même prix juste, est le plus souvent
+# la même copie : sa « CLV » n'est que l'écart annoncé. Paris Pinnacle du 05/10 au 06/12/2026 : prix de clôture
+# identique à celui de la détection dans 97 % des cas sous 5 min, 90 % de 5 à 10 min, 38 % de 10 à 20 min, 13 % de 20
+# à 60 min, 6 % au-delà ; 13 % des CLV des paris joués (15 % en décembre). Une clôture Pinnacle identique lue moins de
+# CLOTURE_FIGEE_S après la détection ne mesure rien : pas de CLV, ni sur le pari ni au bilan.
+CLOTURE_FIGEE_S = 1200
+CLOTURE_FIGEE_TOLERANCE = 1e-3      # 0,1 % : les arrondis (cote juste à 3 décimales, écart à 4)
 
 
 def _heure(s) -> datetime | None:
@@ -526,6 +534,29 @@ def mise_kelly(p: dict) -> float:
     return round(min(KELLY_BANKROLL * KELLY_FRACTION * plein, KELLY_BANKROLL * KELLY_PLAFOND), 2)
 
 
+def cloture_figee(lue_detection, juste_detection, lue_cloture, juste_cloture) -> bool:
+    """Clôture Pinnacle qui n'est que la copie en cache du prix de la détection : même cote juste (à
+    ``CLOTURE_FIGEE_TOLERANCE`` près) lue moins de ``CLOTURE_FIGEE_S`` après. Valeur absente ou illisible : False
+    (rien n'est retiré)."""
+    t0, t1 = _heure(lue_detection), _heure(lue_cloture)
+    if t0 is None or t1 is None or t0.tzinfo is None or t1.tzinfo is None:
+        return False
+    if not _cote_valide(juste_detection) or not _cote_valide(juste_cloture):
+        return False
+    return (abs(juste_cloture / juste_detection - 1) < CLOTURE_FIGEE_TOLERANCE
+            and (t1 - t0).total_seconds() < CLOTURE_FIGEE_S)
+
+
+def juste_pinnacle_detection(p: dict) -> float | None:
+    """Cote juste Pinnacle à la détection : la cote juste d'un pari Pinnacle, sinon déduite de ``ecart_pinnacle``."""
+    if p.get("reference") == "Pinnacle":
+        return _nombre_fini_valeur(p.get("cote_juste"))
+    cote, ecart = _nombre_fini_valeur(p.get("cote")), _nombre_fini_valeur(p.get("ecart_pinnacle"))
+    if cote is None or ecart is None or ecart <= -1:
+        return None
+    return cote / (1 + ecart)
+
+
 def clv_pinnacle_propre(p: dict) -> float | None:
     """CLV d'un pari réglé contre la clôture Pinnacle enregistrée sur le pari lui-même (``suivre_cloture``), avec la
     même fenêtre que ``clv_finale`` ; None si elle n'a pas été lue (paris d'avant le 16/11/2026 notamment)."""
@@ -534,6 +565,8 @@ def clv_pinnacle_propre(p: dict) -> float | None:
         return None
     t, debut = _heure(p.get("cloture_pinnacle_lue")), _heure(p.get("debut"))
     if not t or not debut or t.tzinfo is None or debut.tzinfo is None:
+        return None
+    if cloture_figee(p.get("detecte"), juste_pinnacle_detection(p), p.get("cloture_pinnacle_lue"), juste):
         return None
     return p["cote"] / juste - 1 if 0 < (debut - t).total_seconds() <= CLOTURE_MAX_MIN * 60 else None
 
@@ -546,6 +579,9 @@ def clv_finale(p: dict) -> float | None:
         return None
     t, debut = _heure(p.get("cloture_lue")), _heure(p.get("debut"))
     if not t or not debut or t.tzinfo is None or debut.tzinfo is None:
+        return None
+    if p.get("reference") == "Pinnacle" and cloture_figee(p.get("lu_reference"), p.get("cote_juste"),
+                                                         p.get("cloture_lue"), p.get("cote_juste_cloture")):
         return None
     return p["clv"] if 0 < (debut - t).total_seconds() <= CLOTURE_MAX_MIN * 60 else None
 

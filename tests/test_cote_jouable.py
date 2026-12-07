@@ -66,3 +66,17 @@ def test_bilan_joue_par_semaine():
     assert (s["semaine"], s["paris"], s["mises"], s["hors_seuil"]) == ("2026-11-30", 2, 12.0, 1)
     assert s["gain"] == pytest.approx(13.2) and s["jouable"] == [pytest.approx(0.045)]
     assert bilan_joue.moyenne([]) == "—" and bilan_joue.moyenne([0.01]) == "+1,0 % (1)"
+
+
+def test_regle_fraiche_observee():
+    from scripts import bilan_joue
+    frais = {**PARI, "statut": "gagne", "ecart": 0.05, "age_prix_pinnacle_s": 40}
+    double = {**frais, "detecte": "2026-12-05T10:05:00+00:00"}                # même cote française, plus tard
+    ancien = {**frais, "match_id": "pmu|2", "age_prix_pinnacle_s": 90}
+    geny = {**frais, "match_id": "pmu|3", "bookmaker": "Genybet"}
+    poly = {**frais, "match_id": "pmu|4", "reference": "Polymarket"}
+    joues, mises = bilan_joue.paris_frais([frais, double, ancien, geny, poly])
+    assert joues == [frais] and mises == {id(frais): 10.0}
+    assert bilan_joue.jouable_frais({**frais, "cote_jouable": 2.06}) is True    # 2,00 × 1,03
+    assert bilan_joue.jouable_frais({**frais, "cote_jouable": 2.05}) is False
+    assert bilan_joue.jouable_frais(frais) is None

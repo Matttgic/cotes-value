@@ -8,6 +8,11 @@ cote française (``premiers_par_selection``), mise ``mises_jouees`` (Kelly ⅛ c
 par match). CLV : contre la clôture Pinnacle (``simulation.clv_pinnacle``). CLV jouable : au prix relu 3 min après la
 décision (``simulation.clv_jouable``, paris pris depuis le 06/12/2026) ; « hors seuil » : cote jouable passée sous la
 cote minimale de jeu (pari qu'on n'aurait pas joué). « ± » : demi-largeur de l'intervalle à 95 %.
+
+``--fraiche`` : même tableau pour la règle observée « fraîche » (revue du 07/12/2026,
+docs/analyses-filtres/2026-12-07-recherche.md), jamais jouée ni alertée : référence Pinnacle au prix de moins de
+60 s, règle de prise jusqu'à 36 h, bookmakers jouables, un pari par cote française, 10 € fixes pour 1 000 € ; hors seuil
+= cote jouable sous la cote juste × 1,03.
 """
 from __future__ import annotations
 
@@ -47,7 +52,30 @@ def paris_joues(tous: list[dict]) -> tuple[list[dict], dict[int, float]]:
     return joues, S.mises_jouees(joues, sources)
 
 
-def semaines(joues: list[dict], mises: dict[int, float], bankroll: float) -> list[dict]:
+AGE_FRAIS_S = 60          # règle observée « fraîche » (07/12/2026)
+ECART_FRAIS = 0.03
+
+
+def paris_frais(tous: list[dict]) -> tuple[list[dict], dict[int, float]]:
+    """Règle observée « fraîche » : un pari par cote française et 10 € fixes pour 1 000 € (``S.MISE``)."""
+    candidats = [p for p in tous if p.get("reference") == "Pinnacle"
+                 and S.motif_hors_regle(p, S.AVANCE_MAX_JEU_H) is None
+                 and p.get("bookmaker") not in S.BOOKMAKERS_SEULEMENT_OBSERVES
+                 and S._nombre_fini(p.get("age_prix_pinnacle_s")) and p["age_prix_pinnacle_s"] < AGE_FRAIS_S]
+    uniques = S.premiers_par_selection(candidats)
+    joues = [p for p in candidats if id(p) in uniques]
+    return joues, {id(p): S.MISE for p in joues}
+
+
+def jouable_frais(p: dict) -> bool | None:
+    """La cote jouable garde-t-elle 3 % d'écart (règle « fraîche ») ? None si elle n'a pas été relue."""
+    jouable, juste = S._nombre_fini_valeur(p.get("cote_jouable")), S._nombre_fini_valeur(p.get("cote_juste"))
+    if jouable is None or juste is None:
+        return None
+    return jouable >= juste * (1 + ECART_FRAIS) - 1e-9
+
+
+def semaines(joues: list[dict], mises: dict[int, float], bankroll: float, jouable=S.jouable_au_prix) -> list[dict]:
     """Une ligne par semaine (lundi), paris réglés et joués (mise > 0)."""
     par = defaultdict(lambda: {"paris": 0, "mises": 0.0, "gain": 0.0, "clv": [], "jouable": [], "hors_seuil": 0})
     for p in joues:
@@ -64,7 +92,7 @@ def semaines(joues: list[dict], mises: dict[int, float], bankroll: float) -> lis
             s["clv"].append(c)
         j = S.clv_jouable(p)
         if j is not None:
-            if S.jouable_au_prix(p) is False:
+            if jouable(p) is False:
                 s["hors_seuil"] += 1
             else:
                 s["jouable"].append(j)
@@ -76,9 +104,15 @@ def main(argv: list[str] | None = None) -> int:
     a = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     a.add_argument("--donnees", type=Path)
     a.add_argument("--bankroll", type=float, default=1000.0)
+    a.add_argument("--fraiche", action="store_true", help="règle observée « fraîche » (prix Pinnacle < 60 s)")
     args = a.parse_args(argv)
-    joues, mises = paris_joues(lire_donnees(args.donnees))
-    lignes = semaines(joues, mises, args.bankroll)
+    tous = lire_donnees(args.donnees)
+    if args.fraiche:
+        joues, mises = paris_frais(tous)
+        lignes = semaines(joues, mises, args.bankroll, jouable_frais)
+    else:
+        joues, mises = paris_joues(tous)
+        lignes = semaines(joues, mises, args.bankroll)
     print("| Semaine du | Paris | Mises | Gain | CLV | CLV jouable | Hors seuil |")
     print("|---|---:|---:|---:|---:|---:|---:|")
     total = {"paris": 0, "mises": 0.0, "gain": 0.0, "clv": [], "jouable": [], "hors_seuil": 0}
