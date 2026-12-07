@@ -10,7 +10,7 @@ Pinnacle, mêmes identifiants d'événements) donne les mêmes prix plus frais :
 - « Realtime REST » (49 $ par mois) : temps réel, tous les sports, lignes principales, 1 requête toutes les 5 s.
 
 Sans ``PINNFEED_KEY`` (ou ``PINNFEED_API_KEY``), rien n'est lu. Avec : chaque sport de ``PINNFEED_SPORTS`` (noms
-communs, « football,basket » par défaut) est relu au plus toutes les ``PINNFEED_PAUSE_S`` secondes (180 par défaut),
+communs, « football » par défaut : le seul sport de l'offre gratuite) est relu au plus toutes les ``PINNFEED_PAUSE_S`` secondes (92 par défaut : ≈ 940 requêtes par jour pour un sport),
 dans la limite de ``PINNFEED_LIMITE_JOUR`` requêtes par jour (950 par défaut, 0 : sans limite), avec
 ``PINNFEED_ESPACEMENT_S`` secondes entre deux requêtes (1,1 par défaut ; 5 pour l'offre à 49 $). Entre deux lectures,
 le dernier passage est rejoué avec son âge réel (mémoire ``pinnfeed_cache``, une heure au plus). Un refus avec
@@ -37,8 +37,8 @@ from cotes import memoire, pinnacle
 BASE = "https://pinnfeed.io/v1"
 FICHIER_ETAT = "pinnfeed.json"
 MEMOIRE = "pinnfeed_cache"
-SPORTS_DEFAUT = "football,basket"
-PAUSE_S_DEFAUT = 180
+SPORTS_DEFAUT = "football"
+PAUSE_S_DEFAUT = 92            # 1 000 requêtes par jour au plus en gratuit
 LIMITE_JOUR_DEFAUT = 950
 ESPACEMENT_S_DEFAUT = 1.1
 PAGE = 1000                     # maximum de l'API
