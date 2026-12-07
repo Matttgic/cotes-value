@@ -16,3 +16,6 @@
 5. Les résultats d'avant le 03/12/2026 ont servi à choisir les filtres : ils sont optimistes. Seuls les paris
    suivants jugent vraiment la stratégie, sur leur **CLV jouable** (`simulation.clv_jouable` : prix relu 3 min après la
    décision) : `python scripts/bilan_joue.py` (diagnostic du 06/12, `docs/analyses-filtres/2026-12-06-diagnostic.md`).
+6. Une clôture Pinnacle au même prix que la détection, lue moins de 20 min après, ne donne pas de CLV
+   (`simulation.cloture_figee`, 07/12/2026). Règle « fraîche » (prix Pinnacle < 60 s) observée, pas jouée :
+   `python scripts/bilan_joue.py --fraiche` (`docs/analyses-filtres/2026-12-07-recherche.md`).
