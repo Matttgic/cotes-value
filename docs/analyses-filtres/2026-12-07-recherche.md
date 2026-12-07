@@ -18,15 +18,20 @@ Une règle n'est retenue que si elle tient **sur chaque période séparément**.
    prix jouable. Aucune combinaison d'écart, cote, bookmaker, sport, marché, limite ou horaire ne tient sur les trois
    périodes. Un modèle entraîné sur P1 classe correctement P2 + P3, mais son meilleur quart reste à 0 au prix jouable.
 3. **Un seul signal tient partout : le prix Pinnacle frais (moins de 60 s).** CLV +1,7 % (P1), +3,0 % (P2), +2,2 %
-   (P3), **+2,0 % ± 2,2 au prix jouable** depuis le 20/11, environ **9 paris par jour** en décembre. Au-delà de
+   (P3), **+2,0 % ± 2,2 au prix jouable** depuis le 20/11, environ 9 détections par jour en décembre. Au-delà de
    2 min, la référence en retard choisit de fausses values (−1,6 % depuis le 20/11, résultats sous la cote juste,
    z = −1,9 sur 789 paris).
 4. **À éviter** : la cote française qui vient de monter (−3,5 % depuis le 20/11, négatif sur chaque période), le
    basket (−4,2 %), les values qui disparaissent au relevé suivant (−3,8 % en décembre) et Polymarket seul en
    décembre (matchs mal associés : 12 gagnés pour 31 attendus).
-5. **Volume et régularité** : même un vrai avantage de 2 % à 9 paris par jour rapporte environ 50 € par mois pour
-   1 000 € (10 € par pari), avec un écart-type d'environ 180 € par mois. Gagner chaque semaine n'est pas possible ;
-   il faut des centaines de paris pour voir l'avantage.
+5. **En mises Kelly** (comme le site : ⅛ corrigé × sources, 4 € au moins pour 1 000 €), Kelly mise surtout sur les
+   grands écarts. Avec un prix Pinnacle frais, ils sont réels (+11,7 % de CLV au-delà de 7 % depuis le 20/11) ; avec
+   un prix ancien, ce sont des retards (−4,9 % entre 5 et 7 %). Depuis le 20/11, 63 % des mises jouées sont allées à
+   ces prix anciens.
+6. **À quoi s'attendre** : la règle fraîche en Kelly, c'est environ **2,3 paris misés par jour** (écart moyen 7,7 %,
+   mise moyenne 9 €), **+30 à +40 € par mois** pour 1 000 € si l'avantage mesuré tient, écart-type ≈ 70 € : 2 mois
+   sur 3 positifs, 6 mois positifs 85 à 90 fois sur 100. Les petits écarts frais (71 % des paris) restent sous 4 € et
+   ne porteraient que 15 % du gain attendu : plus de paris n'apporterait presque rien.
 
 ## 1. La mesure : clôtures figées
 
@@ -93,21 +98,77 @@ Pays-Bas F. » à « Slovenia – Netherlands ». Polymarket seul est déjà obs
 - Limite : seuil (60 s) choisi après coup sur ces données, comme le 2 min du 06/12. Preuve modérée (z ≈ 2 depuis le
   20/11, non significative sur P1 seule) : à confirmer sur les paris suivants avant d'y mettre de l'argent.
 
-## 4. À quoi s'attendre
+## 4. En mises Kelly
 
-Règle fraîche, 10 € par pari pour 1 000 €, environ 9 paris par jour, +2 % au prix jouable : environ **+55 € par
-mois**, écart-type ≈ 180 € par mois (6 mois sur 10 positifs). Le nombre de paris ne crée pas l'avantage : sans
-avantage, plus de paris n'apporte que plus de variance.
+Mises comme le site (`simulation.mises_jouees` : Kelly ⅛ sur l'avantage compté × sources, plafonds de 5 % par ticket
+et par match, pari non joué sous 4 € pour 1 000 €). CLV pondérées par la mise, moyennées par match.
+
+**Le barème Kelly ne tient plus que pour les prix frais.** Kelly suppose que l'avantage grandit avec l'écart
+(avantage compté : 0,2 % à 3 % d'écart, 1,0 % à 4 %, 2,2 % à 5 %, 4,6 % à 7 %, 8,2 % à 10 %). CLV par tranche
+d'écart, détections Pinnacle de la règle de prise, une par cote française :
+
+| Écart | Prix frais, P1 | Prix frais, depuis le 20/11 (+2 min) | Autres prix ¹, P1 | Autres prix ¹, depuis le 20/11 (+2 min) |
+|---|---:|---:|---:|---:|
+| 3–4 % | +0,3 % ± 3,8 (33) | +1,3 % ± 2,3 (32) | +0,7 % ± 1,1 (407) | −1,5 % ± 1,4 (140) |
+| 4–5 % | −0,3 % ± 6,8 (17) | −0,2 % ± 5,8 (16) | +2,1 % ± 1,3 (246) | −1,8 % ± 2,4 (68) |
+| 5–7 % | +5,9 % ± 4,9 (17) | +0,9 % ± 4,6 (19) | +2,1 % ± 1,6 (244) | −4,9 % ± 2,8 (62) |
+| ≥ 7 % | +9,2 % ± 4,2 (17) | +11,7 % ± 5,2 (7) | +7,2 % ± 2,1 (245) | −1,4 % ± 4,8 (43) |
+
+¹ Prix Pinnacle de 60 s ou plus, ou d'âge inconnu.
+
+- Prix frais : la CLV monte avec l'écart sur chaque période (droite ajustée : −5,8 % + 1,6 × écart depuis le 20/11,
+  −7,1 % + 1,9 × écart sur P1, au prix jouable) ; le barème reste juste, un peu prudent au-delà de 7 %.
+- Autres prix : depuis le 20/11, négatif à chaque tranche, et un grand écart n'est pas meilleur. Kelly y mise le plus
+  sur les plus grands retards de notre copie de Pinnacle.
+
+**Où sont allées les mises de la règle jouée** :
+
+| Règle jouée | Paris | Misé | Gain | CLV | Au prix jouable (+2 min) |
+|---|---:|---:|---:|---:|---:|
+| P1, autres prix | 306 | 2 497 € (93 %) | +450 € | +8,0 % ± 2,0 (175) | +9,9 % ± 4,9 (53) |
+| P1, prix frais | 21 | 181 € (7 %) | +26 € | +8,6 % ± 3,1 (19) | +8,0 % ± 3,6 (19) |
+| Depuis le 20/11, autres prix | 22 | 193 € (63 %) | +80 € | +0,5 % ± 2,7 (13) | −0,7 % ± 2,9 (13) |
+| Depuis le 20/11, prix frais | 14 | 115 € (37 %) | +4 € | +5,9 % ± 5,6 (9) | +5,1 % ± 5,8 (9) |
+
+Depuis le 26/10, la règle jouée a gagné +551 € pour +174 € attendus au barème (écart-type 174 €, z = +2,2) : la
+chance a fait plus que l'avantage.
+
+**La règle fraîche en mises Kelly** (`python scripts/bilan_joue.py --fraiche`) :
+
+- Paris misés (4 € et plus) : 0,7 par jour en P1, 0,9 en P2, **2,3 en P3** (20 € par jour), écart moyen 7,7 %, cote
+  moyenne 1,9, mise moyenne 9 €. Sans le minimum de 4 € : 8,8 paris par jour en P3, mais les 71 % de paris sous 4 €
+  ne portent que 15 % du gain attendu.
+- Depuis le 26/10 : 55 paris, 441 € misés, **−14 €** (+21 € attendus au barème, écart-type 66 € : z = −0,5), CLV
+  +7,3 % ± 2,0 (46). Dernière semaine (30/11) : 11 paris, 92 €, −7 €, CLV +6,1 % ± 2,6 (8).
+
+Projection pour 1 000 € au volume de décembre (2,3 paris par jour, ≈ 600 € misés par mois), paris tirés de ceux du
+20/11 au 07/12 (26 paris), 20 000 mois et 5 000 semestres simulés :
+
+| Avantage supposé | Avantage moyen | Par mois | Mois positifs | Sur 6 mois | Semestres positifs | Plus grand repli sur 6 mois ² |
+|---|---:|---:|---:|---:|---:|---:|
+| Aucun | 0 % | 0 € ± 71 | 50 % | +2 € | 51 % | 192 € / 383 € |
+| Barème Kelly | +4,8 % | +28 € ± 71 | 65 % | +173 € | 84 % | 140 € / 270 € |
+| Droite mesurée (prix frais) | +5,8 % | +35 € ± 71 | 69 % | +207 € | 88 % | 132 € / 259 € |
+| CLV Kelly mesurée (+2 min) | +6,4 % | +38 € ± 71 | 70 % | +231 € | 91 % | 128 € / 245 € |
+
+² Médian / dépassé 1 fois sur 20.
+
+- À 10 € fixes (9 paris par jour, +2 %), on attendait +55 € par mois, écart-type ≈ 180 € : Kelly gagne un peu moins
+  mais avec 2,5 fois moins de risque.
+- Le gain se règle par le capital et la fraction Kelly, pas par le nombre de paris : à 2 000 €, mises, gain,
+  écart-type et replis doublent.
+- Limite : 26 paris dans le tirage et un seuil de 60 s choisi après coup ; ces chiffres ne valent que si l'avantage
+  mesuré tient sur les paris suivants.
 
 ## 5. Décisions et suite
 
 1. **Appliqué** : CLV sans les clôtures figées (`simulation.cloture_figee`), partout.
 2. **Appliqué** : règle « fraîche » observée, jamais alertée : `python scripts/bilan_joue.py --fraiche` (prix Pinnacle
-   < 60 s, règle de prise, bookmakers jouables, un pari par cote française, 10 € fixes). Depuis le 26/10 : 197 paris,
-   CLV +3,0 % ± 1,6 (158), ROI +4,8 %.
+   < 60 s, règle de prise, bookmakers jouables, un pari par cote française, mises Kelly comme la stratégie jouée).
+   Depuis le 26/10 : 55 paris misés, 441 €, −14 €, CLV +7,3 % ± 2,0 (46).
 3. **Non appliqué, au choix de l'utilisateur** : jouer la règle fraîche. Critère proposé : la jouer si sa CLV jouable
    reste positive (borne basse au-dessus de 0) sur les paris pris depuis le 07/12, à rejuger vers le 28/12 (environ
-   150 paris).
+   50 paris misés en Kelly). En Kelly, cela revient surtout à ne plus miser sur les prix Pinnacle anciens.
 4. **Pour plus de paris réellement bons** : avoir plus souvent un prix Pinnacle frais. Aujourd'hui, seule une
    détection Pinnacle sur 4 l'a. Piste : relire le prix Pinnacle du match juste avant l'alerte, hors cache, et
    n'alerter que si la value tient au prix frais.
