@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from cotes import (comparaison, derive, echecs, historiques, inconnus, memoire, pinnacle, pinnacle_secours,
+                   pinnfeed,
                    polymarket, reprise, smarkets)
 from cotes.delai import Echeance, Reduite
 from cotes.depot.json_io import ecrire_json, lire_json
@@ -524,6 +525,14 @@ def collecter_prematch(mode: str, maintenant: datetime, journal: dict, donnees: 
                                           pinnacle_secours.collecter, a_secourir, maintenant, donnees) or [])
                 journal["pinnacle_secours"] = {**pinnacle_secours.RESUME, "erreurs": list(pinnacle_secours.ERREURS),
                                                "retard": sorted(pinnacle.SPORTS[s] for s in en_retard)}
+        # PinnFeed (clé PINNFEED_KEY) : prix Pinnacle plus frais que la copie en cache ; marché par marché, la lecture
+        # la plus fraîche est gardée (cotes/pinnfeed.py, 07/12/2026).
+        if pinnfeed.disponible():
+            pf = etape_bornee("pinnfeed", journal, BUDGETS.get("pinnfeed", 30), pinnfeed.collecter,
+                              maintenant, donnees) or []
+            pin, fusion = pinnfeed.fusionner(pin, pf)
+            journal["pinnfeed"] = {**{k: v for k, v in pinnfeed.RESUME.items() if k != "erreurs"},
+                                   "erreurs": list(pinnfeed.ERREURS), **fusion}
         if pinnacle._cle_resolue:
             journal["pinnacle_configuration"] = {"mode": pinnacle.origine_cle}
         journal["pinnacle_fraicheur"] = {

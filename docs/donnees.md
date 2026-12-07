@@ -31,6 +31,7 @@ chaque jour terminé dans la release GitHub `references-AAAA-MM`. Pour une étud
 | `thesportsdb.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/cycle.py | scripts/cycle.py | budget du jour (TheSportsDB) |
 | `propline.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | scripts/cycle.py | scripts/cycle.py | budget du jour (PropLine) |
 | `pinnacle_secours.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | cotes/pinnacle_secours.py | cotes/pinnacle_secours.py | budget du jour des secours Pinnacle |
+| `pinnfeed.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | cotes/pinnfeed.py | cotes/pinnfeed.py | requêtes PinnFeed du jour et dernière lecture de chaque sport |
 | `sante_alertes.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | cotes/surveillance.py | cotes/surveillance.py | réécrit à chaque passage |
 | `sante_incidents.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | cotes/surveillance.py | scripts/site_web.py | incidents ouverts |
 | `sante_historique.json` | chaud | json indent=1, UTF-8 (ensure_ascii=False) | cotes/surveillance.py | cotes/surveillance.py | incidents clos (surveillance.archiver) |
@@ -55,6 +56,7 @@ chaque jour terminé dans la release GitHub `references-AAAA-MM`. Pour une étud
 | `memoire/unibet_refus.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | scripts/cycle.py | scripts/cycle.py | refus 403 de suite de l'accueil Unibet (pause entre deux essais) |
 | `memoire/betfair_catalogue.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/direct/betfair.py | cotes/direct/betfair.py | catalogue Betfair, un sport relu par cycle |
 | `memoire/pinnacle_secours_cache.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/pinnacle_secours.py | cotes/pinnacle_secours.py | réécrit à chaque passage |
+| `memoire/pinnfeed_cache.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/pinnfeed.py | cotes/pinnfeed.py | dernier passage PinnFeed de chaque sport, rejoué avec son âge |
 | `memoire/derive_sources.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/derive.py | cotes/derive.py | réécrit à chaque passage |
 | `memoire/historique_references.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/historiques.py | cotes/historiques.py | dernières cotes de référence écrites |
 | `memoire/historique_correspondances.json.gz` | memoire | json compact gzip niveau 5, mtime 0 (memoire.ecrire) | cotes/historiques.py | cotes/historiques.py | derniers rapprochements écrits |
