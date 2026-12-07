@@ -1,6 +1,6 @@
 {
  "dernier_cycle": {
-  "debut": "2026-12-07T17:16:48+00:00",
+  "debut": "2026-12-07T17:22:32+00:00",
   "mode": "complet",
   "etapes": {
    "betfair": {
@@ -40,39 +40,45 @@
     "cycle_rapide": true
    },
    "matchbook": {
-    "secondes": 2.5,
+    "secondes": 2.2,
     "ok": true
    },
    "betclic_direct": {
-    "secondes": 5.4,
+    "secondes": 4.9,
     "ok": true
    },
    "polymarket": {
-    "secondes": 6.5,
+    "secondes": 7.1,
+    "ok": true
+   },
+   "unibet_direct": {
+    "secondes": 19.9,
     "ok": true
    },
    "pinnacle": {
-    "secondes": 27.2,
-    "ok": true
+    "secondes": 32.5,
+    "ok": true,
+    "degrade": true,
+    "erreurs": [
+     "sport 22 matchups : HTTP 403",
+     "sport 6 matchups : HTTP 403",
+     "sport 17 matchups : HTTP 403"
+    ]
    },
    "pinnfeed": {
     "secondes": 0.0,
     "ok": true
    },
    "pmu_direct": {
-    "secondes": 40.7,
+    "secondes": 38.7,
     "ok": true
    },
    "winamax_direct": {
-    "secondes": 41.5,
+    "secondes": 39.6,
     "ok": true
    },
    "netbet": {
-    "secondes": 44.0,
-    "ok": true
-   },
-   "unibet_direct": {
-    "secondes": 46.6,
+    "secondes": 44.2,
     "ok": true
    },
    "smarkets": {
@@ -86,7 +92,7 @@
     "ok": true
    },
    "comparaison": {
-    "secondes": 1.4,
+    "secondes": 1.3,
     "ok": true
    },
    "origine": {
@@ -94,19 +100,19 @@
     "ok": true
    },
    "cotes_cloture": {
-    "secondes": 0.5,
+    "secondes": 0.3,
     "ok": true
    }
   },
   "phases": {
-   "demarrage": 0.3,
+   "demarrage": 0.2,
    "hors_cycle_precedent": 2.6,
-   "collecte": 49.7,
-   "analyse": 6.9,
-   "prise": 1.1,
+   "collecte": 47.4,
+   "analyse": 6.4,
+   "prise": 0.9,
    "reglement": 0.0,
-   "sauvegarde": 1.3,
-   "alertes": 2.1
+   "sauvegarde": 0.6,
+   "alertes": 1.8
   },
   "cycle_rapide": true,
   "betfair": {
@@ -133,17 +139,17 @@
    "ok": true,
    "requetes": 2,
    "erreurs": [],
-   "matchs": 129,
-   "lignes": 4868
+   "matchs": 133,
+   "lignes": 4871
   },
   "matchbook_fraicheur": {
-   "lignes": 4868,
-   "source_connue": 4808,
+   "lignes": 4871,
+   "source_connue": 4867,
    "source_inconnue": 0,
-   "source_invalide": 60,
+   "source_invalide": 4,
    "mouvement_min_s": 0,
-   "mouvement_max_s": 7508,
-   "reception": "2026-12-07T17:16:48+00:00"
+   "mouvement_max_s": 7852,
+   "reception": "2026-12-07T17:22:32+00:00"
   },
   "pinnfeed": {
    "requetes": 0,
@@ -162,13 +168,13 @@
    "seuil_min": 10,
    "seuil_loin_min": 16,
    "proche_h": 2,
-   "age_max_s": 772,
-   "age_min_s": 21,
-   "lignes": 79371,
-   "lignes_perimees": 226,
+   "age_max_s": 762,
+   "age_min_s": 25,
+   "lignes": 79361,
+   "lignes_perimees": 4682,
    "rechauffeur": "ok",
    "rechauffeur_cause": null,
-   "rechauffeur_duree_s": 7.7,
+   "rechauffeur_duree_s": 7.8,
    "rechauffeur_detail": {
     "statuts": {
      "matchups_200": 22,
@@ -178,19 +184,20 @@
     "extrait": null
    },
    "choix_prix": {
-    "head_200": 53,
+    "head_200": 50,
+    "choisi_autre": 4,
     "head_403": 3,
+    "complement": 4,
+    "complement_marches": 572,
+    "choisi_fixe": 5,
     "ortho_refusee": 2,
-    "choisi_fixe": 3,
-    "complement": 5,
-    "complement_marches": 3144,
-    "choisi_autre": 2,
-    "sport_vide": 2
+    "reprise_403": 3,
+    "matchups_sans_speciaux": 3
    }
   },
   "polymarket_flux": {
-   "jetons": 370,
-   "utilises": 344
+   "jetons": 352,
+   "utilises": 341
   },
   "reprise": {
    "actif": true
@@ -221,16 +228,21 @@
   },
   "unibet_rotation": {
    "secondaires": 63,
-   "depart": 0,
+   "depart": 34,
    "lances": 32,
    "props": 7,
-   "requetes": 60
+   "requetes": 41
   },
   "betclic_onglets": {
-   "hockey": {
-    "Buts *": 2,
+   "basket": {
     "Le Top": 2,
+    "Points *": 1,
     "Résultats *": 2
+   },
+   "hockey": {
+    "Buts *": 3,
+    "Le Top": 3,
+    "Résultats *": 3
    }
   },
   "netbet_controle": {
@@ -239,59 +251,35 @@
    "examines": 9,
    "comparaisons": [
     {
-     "match": "Amarante – AVS Futebol",
+     "match": "Hibernian – Rangers",
      "source": "Pinnacle",
-     "cote_netbet": 1.83,
-     "cote_reference": 1.926,
-     "ecart_relatif": 0.0498,
+     "cote_netbet": 4.9,
+     "cote_reference": 5.7,
+     "ecart_relatif": 0.1404,
      "aberrant": false
     },
     {
-     "match": "Amarante – AVS Futebol",
+     "match": "Hibernian – Rangers",
      "source": "PMU",
-     "cote_netbet": 1.83,
-     "cote_reference": 1.97,
-     "ecart_relatif": 0.0711,
+     "cote_netbet": 4.9,
+     "cote_reference": 5.0,
+     "ecart_relatif": 0.02,
      "aberrant": false
     },
     {
-     "match": "América de Cali – Atlético Bucaramanga",
+     "match": "Larne – Dungannon Swifts",
      "source": "Pinnacle",
-     "cote_netbet": 1.85,
-     "cote_reference": 2.0,
-     "ecart_relatif": 0.075,
+     "cote_netbet": 1.43,
+     "cote_reference": 1.521,
+     "ecart_relatif": 0.0597,
      "aberrant": false
     },
     {
-     "match": "América de Cali – Atlético Bucaramanga",
+     "match": "Larne – Dungannon Swifts",
      "source": "PMU",
-     "cote_netbet": 1.85,
-     "cote_reference": 1.79,
-     "ecart_relatif": 0.0335,
-     "aberrant": false
-    },
-    {
-     "match": "Millonarios – Deportivo Cali",
-     "source": "Pinnacle",
-     "cote_netbet": 1.4,
-     "cote_reference": 1.465,
-     "ecart_relatif": 0.0444,
-     "aberrant": false
-    },
-    {
-     "match": "Millonarios – Deportivo Cali",
-     "source": "PMU",
-     "cote_netbet": 1.4,
-     "cote_reference": 1.44,
-     "ecart_relatif": 0.0278,
-     "aberrant": false
-    },
-    {
-     "match": "Nea Salamis – Karmiotissa",
-     "source": "Pinnacle",
-     "cote_netbet": 1.48,
-     "cote_reference": 1.565,
-     "ecart_relatif": 0.0543,
+     "cote_netbet": 1.43,
+     "cote_reference": 1.45,
+     "ecart_relatif": 0.0138,
      "aberrant": false
     },
     {
@@ -308,6 +296,30 @@
      "cote_netbet": 3.05,
      "cote_reference": 3.05,
      "ecart_relatif": 0.0,
+     "aberrant": false
+    },
+    {
+     "match": "Millwall FC – Sheffield United",
+     "source": "Pinnacle",
+     "cote_netbet": 2.32,
+     "cote_reference": 2.54,
+     "ecart_relatif": 0.0866,
+     "aberrant": false
+    },
+    {
+     "match": "Millwall FC – Sheffield United",
+     "source": "PMU",
+     "cote_netbet": 2.32,
+     "cote_reference": 2.3,
+     "ecart_relatif": 0.0087,
+     "aberrant": false
+    },
+    {
+     "match": "Queens Park Rangers – Wolverhampton",
+     "source": "Pinnacle",
+     "cote_netbet": 2.97,
+     "cote_reference": 3.22,
+     "ecart_relatif": 0.0776,
      "aberrant": false
     }
    ],
@@ -357,18 +369,18 @@
    "reference_seule": true
   },
   "fraicheur_prematch": {
-   "pinnacle_premiere_lecture": "2026-12-07T17:16:58+00:00",
-   "pinnacle_derniere_lecture": "2026-12-07T17:17:10+00:00",
-   "books_premiere_lecture": "2026-12-07T17:08:02+00:00",
-   "books_derniere_lecture": "2026-12-07T17:16:49+00:00",
-   "ecart_enveloppe_secondes": 548.0
+   "pinnacle_premiere_lecture": "2026-12-07T17:22:42+00:00",
+   "pinnacle_derniere_lecture": "2026-12-07T17:22:58+00:00",
+   "books_premiere_lecture": "2026-12-07T17:09:19+00:00",
+   "books_derniere_lecture": "2026-12-07T17:22:33+00:00",
+   "ecart_enveloppe_secondes": 819.0
   },
   "historique_cotes": {
-   "lignes": 465
+   "lignes": 559
   },
   "marches_inconnus": {
-   "betclic": 12,
-   "pmu": 695
+   "betclic": 6,
+   "pmu": 711
   },
   "smarkets_cache": {
    "reutilise": false,
@@ -386,13 +398,13 @@
    "conforme": 525,
    "a_verifier": 7,
    "non_conforme": 8,
-   "mesures": 17115,
+   "mesures": 16155,
    "matchs_suspects": 0
   },
   "mouvement": {
    "actif": true,
-   "ancres": 9989,
-   "mesures": 2076,
+   "ancres": 8635,
+   "mesures": 7149,
    "annotees": 0,
    "figees": 0
   },
@@ -400,7 +412,7 @@
    "surebets": 0,
    "suspects": 0,
    "verifies": 0,
-   "familles": 7766
+   "familles": 7927
   },
   "origine": {},
   "reglement": false,
@@ -408,17 +420,17 @@
    "saute": true,
    "dernier_reglement": "2026-12-07T16:48:28+00:00"
   },
-  "controle_publie": true,
-  "fin": "2026-12-07T17:17:47+00:00",
+  "controle_publie": false,
+  "fin": "2026-12-07T17:23:27+00:00",
   "cotes": {
-   "francaises": 56628,
-   "pinnacle": 79371,
-   "polymarket": 10667,
+   "francaises": 57161,
+   "pinnacle": 79361,
+   "polymarket": 10659,
    "smarkets": 0,
-   "matchbook": 4868,
+   "matchbook": 4871,
    "betfair": 0
   },
-  "matchs_francais": 548,
+  "matchs_francais": 557,
   "opportunites": 0,
   "opportunites_suspectes": 0,
   "nouveaux_paris": 0,
@@ -431,36 +443,6 @@
   }
  },
  "historique": [
-  {
-   "debut": "2026-12-07T13:13:31+00:00",
-   "mode": "complet",
-   "opportunites": 0,
-   "nouveaux_paris": 0
-  },
-  {
-   "debut": "2026-12-07T13:14:31+00:00",
-   "mode": "complet",
-   "opportunites": 0,
-   "nouveaux_paris": 0
-  },
-  {
-   "debut": "2026-12-07T13:15:31+00:00",
-   "mode": "complet",
-   "opportunites": 0,
-   "nouveaux_paris": 0
-  },
-  {
-   "debut": "2026-12-07T13:16:50+00:00",
-   "mode": "complet",
-   "opportunites": 0,
-   "nouveaux_paris": 0
-  },
-  {
-   "debut": "2026-12-07T13:17:51+00:00",
-   "mode": "complet",
-   "opportunites": 0,
-   "nouveaux_paris": 0
-  },
   {
    "debut": "2026-12-07T13:18:56+00:00",
    "mode": "complet",
@@ -1633,6 +1615,36 @@
   },
   {
    "debut": "2026-12-07T17:16:48+00:00",
+   "mode": "complet",
+   "opportunites": 0,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-07T17:17:52+00:00",
+   "mode": "complet",
+   "opportunites": 0,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-07T17:19:32+00:00",
+   "mode": "complet",
+   "opportunites": 0,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-07T17:20:32+00:00",
+   "mode": "complet",
+   "opportunites": 0,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-07T17:21:32+00:00",
+   "mode": "complet",
+   "opportunites": 0,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-07T17:22:32+00:00",
    "mode": "complet",
    "opportunites": 0,
    "nouveaux_paris": 0
