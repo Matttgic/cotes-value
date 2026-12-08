@@ -97,7 +97,8 @@ def test_meme_prise_vue_par_deux_references_garde_les_valeurs_de_pinnacle():
 
 def test_valeurs_de_la_reference_qui_a_decide_le_pari_pas_de_la_derniere_lue():
     # Audit du 02/12/2026 : pari Matchbook à 8 %, puis Betfair à 2,1 % sur la même cote PMU (tri par écart décroissant).
-    p = {**selection(bookmaker="PMU", ecart=0.08, cote_juste=1.85), "reference": "Matchbook"}
+    # football : Matchbook seul reste joué (basket observé seul depuis le 08/12/2026)
+    p = {**selection(bookmaker="PMU", ecart=0.08, cote_juste=1.85, sport="football"), "reference": "Matchbook"}
     bf = {**p, "reference": "Betfair", "ecart": 0.021, "cote_juste": 1.96}
     a = flux([dict(p), bf], [p], {"base_uniques": {id(p)}}, NOW)["alertes"][0]
     assert a["ecart"] == 0.08 and a["cote_juste"] == 1.85 and a["sources"] == ["Matchbook"]
@@ -218,7 +219,8 @@ def test_bases_du_bilan_ont_un_nom_un_detail_et_une_cle_acceptee_par_le_service(
     from cotes import notifications as N
     from cotes.simulation import REFERENCES
     regex = (RACINE_SUPABASE / "core.mjs").read_text(encoding="utf-8").split("CLE_STRATEGIE = /", 1)[1].split("/;", 1)[0]
-    assert set(N.BASES) == {"base_uniques", *("base_" + r.lower() for r in REFERENCES)}
+    assert set(N.BASES) == {"base_uniques", *(N.cle_base(r) for r in REFERENCES)}
+    assert N.cle_base("Modèle") == "base_modele"
     for cle in N.BASES:
         assert re.fullmatch(regex, cle), cle                # aucun redéploiement de la fonction nécessaire
         assert N.NOMS[cle].startswith("Base · ") and N.DETAILS[cle].endswith("toutes tranches")

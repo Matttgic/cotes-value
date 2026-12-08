@@ -104,6 +104,9 @@ BOOKMAKERS_SEULEMENT_OBSERVES = ("Genybet",)
 ECART_MIN_BETCLIC = 0.10
 SOURCES_MIN_WINAMAX = 2
 REFERENCES_SEULES_OBSERVEES = ("Polymarket",)
+# Matchbook hors football et tennis (basket, hockey, football américain lus depuis le 08/12/2026, sans règlement
+# Matchbook relu) : observé tant qu'une 2ᵉ référence jouée ne repère pas la même cote, comme Polymarket.
+SPORTS_MATCHBOOK_VERIFIES = frozenset({"football", "tennis"})
 # Références jouées : les seules comptées comme sources (mise × sources, Winamax et Polymarket à 2 références).
 # Revue du 04/12/2026 (docs/analyses-filtres/2026-12-04-revue.md) : le Consensus, moyenne des autres références,
 # comptait comme une source de plus (mise × 3 pour 2 vraies références ; Polymarket « confirmé » par sa propre moyenne :
@@ -111,7 +114,8 @@ REFERENCES_SEULES_OBSERVEES = ("Polymarket",)
 REFERENCES_JOUEES = ("Pinnacle", "Polymarket", "Matchbook")
 # Références observées : leurs paris sont pris et réglés, jamais alertés ni comptés. Betfair (relais en Irlande,
 # 2/12/2026) : à juger sur sa CLV. Smarkets : hors décision (README). Kalshi : arrêté en octobre (04/12/2026).
-REFERENCES_OBSERVEES = ("Betfair", "Smarkets", "Kalshi")
+# Modèle (08/12/2026, cotes/modele_lignes.py) : cote juste estimée des lignes que Pinnacle ne cote pas, à juger sur sa CLV.
+REFERENCES_OBSERVEES = ("Betfair", "Smarkets", "Kalshi", "Modèle")
 # Âge réel du prix Pinnacle (en-tête Age du cache, ``age_prix_pinnacle_s``) : la fraîcheur de 5 min ne contrôle que
 # l'heure de notre lecture. Revue du 04/12/2026, 1 014 paris Pinnacle de la règle à 36 h : CLV +2,8 % sous 1 min,
 # +2,2 % de 3 à 5 min, +0,8 % de 5 à 8 min, −0,6 % au-delà (−3,0 % depuis le 20/11). Seuil de 8 min abaissé à 2 min le
@@ -166,6 +170,8 @@ def motif_hors_jeu(p: dict, sources: int | None = None) -> str | None:
         return "Winamax, 1 source (observé)"
     if p.get("reference") in REFERENCES_SEULES_OBSERVEES and n < 2:
         return f"{p['reference']} seul (observé)"
+    if p.get("reference") == "Matchbook" and p.get("sport") not in SPORTS_MATCHBOOK_VERIFIES and n < 2:
+        return f"Matchbook {p.get('sport')} seul (observé)"
     if p.get("reference") in REFERENCES_OBSERVEES:
         return f"référence {p['reference']} (observé)"
     if p.get("reference") == "Consensus" and n < 1:          # Polymarket seul ne compte pas (nombre_sources)
@@ -259,7 +265,7 @@ def simulation_de(ecart: float, cote: float) -> str | None:
         if s["ecart"] <= ecart < s["ecart_max"] and s["cote_min"] <= cote <= s["cote_max"]:
             return code
     return None
-REFERENCES = ["Pinnacle", "Betfair", "Polymarket", "Matchbook", "Smarkets", "Kalshi", "Consensus"]
+REFERENCES = ["Pinnacle", "Betfair", "Polymarket", "Matchbook", "Smarkets", "Kalshi", "Modèle", "Consensus"]
 
 
 def _id(*parts) -> str:

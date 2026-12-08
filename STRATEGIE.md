@@ -18,7 +18,10 @@ la repèrent à la décision (3 au plus), **5 % de la bankroll au plus par ticke
   sources (`REFERENCES_JOUEES`).
 - **Consensus** (moyenne des références) : référence de prise, jamais comptée comme source ; joué seulement si une
   référence jouée repère la même cote, Polymarket seul ne suffisant pas.
-- **Observées** (prises et réglées, jamais jouées) : Betfair, Smarkets, Kalshi (`REFERENCES_OBSERVEES`).
+- **Observées** (prises et réglées, jamais jouées) : Betfair, Smarkets, Kalshi, Modèle (`REFERENCES_OBSERVEES`).
+  Modèle (08/12/2026, `cotes/modele_lignes.py`) : cote juste estimée d'une demi-ligne de total ou de handicap
+  qu'aucune référence ne cote, à partir des autres lignes Pinnacle du match (Poisson pour les buts du football,
+  loi normale sur au moins 5 lignes ailleurs ; hockey et handicaps du football exclus). Jamais dans le Consensus.
 - **Bookmakers français** (cotes à jouer) : PMU, Unibet, NetBet, Betclic, Winamax (OlyBet exclu). Genybet (lu par
   le relais de Paris depuis le 04/12) est seulement observé (`BOOKMAKERS_SEULEMENT_OBSERVES`).
 - **Écart** = cote française × probabilité juste − 1 (`cotes/comparaison.py`).
@@ -50,7 +53,8 @@ Un pari pris n'est **joué** que s'il passe aussi `cotes/simulation.py › motif
 | Polymarket | jamais seul : une 2ᵉ référence jouée doit repérer la même cote |
 | Consensus | une référence jouée doit repérer la même cote (Polymarket seul ne suffit pas) |
 | Prix Pinnacle | âge réel du prix (cache) ≤ 2 min (`AGE_PINNACLE_MAX_S`, 8 min jusqu'au 06/12/2026), sauf si une 2ᵉ référence jouée repère la cote |
-| Betfair, Smarkets, Kalshi | références seulement observées, jamais jouées |
+| Betfair, Smarkets, Kalshi, Modèle | références seulement observées, jamais jouées |
+| Matchbook hors football et tennis | basket, hockey, football américain (lus depuis le 08/12/2026) : jamais seul, une 2ᵉ référence jouée doit repérer la même cote (`SPORTS_MATCHBOOK_VERIFIES`) |
 | Mise | ≥ 4 € pour 1 000 € (`MISE_MIN_JEU`), mise × sources comprise |
 
 **Sources** (`compteur_sources`) : les références jouées qui repèrent la même cote française dans la règle de prise
@@ -152,5 +156,6 @@ Les autres paris restent pris et réglés (« observés ») pour l'analyse, mais
 | 07/12/2026 | PinnFeed, offre gratuite : la clé ne sert qu'à 2 adresses IP par jour (remise à zéro à minuit UTC), le basket n'est pas dans les 2 sports de la clé (`sport_not_in_plan`). La collecte respecte ces refus : attente demandée suspendue jusqu'à son terme, sport hors offre plus demandé de la journée ; `PINNFEED_SPORTS` doit reprendre les sports choisis dans le tableau de bord PinnFeed. |
 | 07/12/2026 | PinnFeed branché (`cotes/pinnfeed.py`) : avec la clé `PINNFEED_KEY` sur le serveur, le prix Pinnacle de chaque marché principal du match est celui de PinnFeed quand il est plus frais que notre copie en cache (0 à 15 min) ; gratuit : 30 s de retard, 2 sports (football et basket par défaut), relus toutes les 3 min. Le pari garde `flux_pinnacle` (« pinnfeed » ou vide) pour mesurer l'effet (`bilan_joue --fraiche`, objectif : values fraîches par jour doublées). Règle de prise, de jeu, mise et alertes inchangées ; sans clé, rien ne change. |
 | 07/12/2026 | Paris à moins d'une heure du match : pas de filtre de délai. En mises Kelly, « règle jouée ∩ < 1 h » ne relève pas le CLV (+5,1 % contre +7,3 % avant le 20/11, +2,1 % contre +1,9 % depuis) et divise le gain mensuel par 5 à 7 ; horizon de 36 h inchangé (docs/analyses-filtres/2026-12-07-moins-1h.md). |
+| 08/12/2026 | Couverture : Matchbook lu aussi en basket, hockey et football américain (marchés dont le nom fixe la période ; observé quand il est seul) ; référence observée « Modèle » pour les demi-lignes de totaux et handicaps absentes chez toutes les références ; PinnFeed espace ses lectures sur le plafond de bande passante constaté (`pause_effective`) ; règlements rangés un fichier par site dans [docs/reglements/](docs/reglements/README.md), avec les questions encore ouvertes (OlyBet, Genybet, PMU actuel, Betclic jamais lus). |
 
 Détail : [docs/analyses-filtres/](docs/analyses-filtres/).

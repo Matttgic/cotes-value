@@ -33,6 +33,11 @@ from cotes.temps import instant_utc
 
 BASE = "https://api.matchbook.com/edge/rest"
 SPORTS = {15: "football", 9: "tennis"}
+# Autres sports (08/12/2026) : identifiants lus dans /lookups/sports par leur nom, jamais devinés. Leurs marchés
+# « match entier » ne sont gardés que quand la prolongation ne fait pas de doute (``regle``).
+AUTRES_SPORTS = {"basketball": "basket", "ice hockey": "hockey", "american football": "football_americain"}
+_IDS_AUTRES: dict = {"lu": None, "ids": {}}
+IDS_AGE_MAX = timedelta(hours=12)
 NOM_SOURCE = "Matchbook"
 # Toujours hors de la moyenne partagée : les stratégies qui lisent le Consensus
 # (Grok 3, entre autres) ne voient pas Matchbook. La table de paris, elle, existe.
@@ -57,6 +62,51 @@ MARCHES_NOM = {
 # au tennis, totaux et handicaps sont en jeux
 TENNIS = {"TOTAL": "JEUX_TOTAL", "HANDICAP": "JEUX_HANDICAP"}
 MODES = ("off", "shadow", "direct")
+
+
+def regle(nom: str, sport: str):
+    """(marché interne, période) d'un marché Matchbook, ou None s'il n'est pas lu.
+
+    Football et tennis : ``MARCHES_NOM``. Basket, hockey et football américain, sans règlement Matchbook relu :
+    - « Match Odds » (avec nul) : forcément le temps réglementaire (comme ``pulsescore.MARCHES_AVEC_NUL``) ;
+    - « Moneyline » (2 issues, sans nul) : forcément prolongation comprise, comme chez Pinnacle ;
+    - mi-temps (« Half-time Result », « 1st Half Total ») : la prolongation n'y entre pas (pas au hockey : 3 tiers) ;
+    - handicap et total du match : prolongation comprise au basket et au football américain (règle de Pinnacle et des
+      bookmakers français par défaut, docs/reglements.md) ; au hockey, ignorés (temps réglementaire ou non : inconnu).
+    Le reste (totaux d'équipe, double chance, score exact…) est ignoré hors football et tennis."""
+    base = MARCHES_NOM.get(str(nom or ""))
+    if base is None:
+        return None
+    if sport in ("football", "tennis"):
+        return base
+    interne, periode = base
+    if interne == "RESULTAT_1N2":
+        return ("RESULTAT_1N2", "TEMPS_REG") if periode == "MATCH" else (None if sport == "hockey" else base)
+    if interne == "VAINQUEUR":
+        return base
+    if interne in ("TOTAL", "HANDICAP") and sport in ("basket", "football_americain"):
+        return base
+    return None
+
+
+def ids_autres_sports(client) -> dict[int, str]:
+    """{identifiant Matchbook: sport interne} des ``AUTRES_SPORTS``, lus par leur nom (relus toutes les 12 h)."""
+    lu = _IDS_AUTRES.get("lu")
+    maintenant = datetime.now(timezone.utc)
+    if lu is not None and maintenant - lu < IDS_AGE_MAX:
+        return dict(_IDS_AUTRES["ids"])
+    doc = client.get("lookups/sports", {"per-page": 500, "offset": 0})
+    if doc is None:
+        return dict(_IDS_AUTRES["ids"])
+    ids = {}
+    for s in doc.get("sports") or []:
+        if not isinstance(s, dict) or isinstance(s.get("id"), bool) or not isinstance(s.get("id"), int):
+            continue
+        interne = AUTRES_SPORTS.get(str(s.get("name") or "").strip().lower())
+        if interne and s["id"] not in SPORTS:
+            ids[s["id"]] = interne
+    _IDS_AUTRES.update(lu=maintenant, ids=ids)
+    return dict(ids)
 
 
 def mode(environ=None) -> str:
@@ -220,8 +270,10 @@ def _ligue(ev: dict):
     return None
 
 
-def lignes_brutes(events: list, sport: str, maintenant: datetime, heures: float = 36) -> list[dict]:
-    """Événements Matchbook -> lignes achat/vente au format du dépôt (avant cote juste)."""
+def lignes_brutes(events: list, sport: str, maintenant: datetime, heures: float = 36,
+                  ignores: dict | None = None) -> list[dict]:
+    """Événements Matchbook -> lignes achat/vente au format du dépôt (avant cote juste). ``ignores`` reçoit le nombre
+    de marchés non lus par nom (« basket · Total Points »), pour savoir quoi ajouter."""
     moment = maintenant.isoformat(timespec="seconds")
     horizon = maintenant + timedelta(hours=heures)
     out = []
@@ -233,10 +285,13 @@ def lignes_brutes(events: list, sport: str, maintenant: datetime, heures: float 
         if debut is None or not dom or not ext or not (maintenant < debut <= horizon):
             continue
         for m in ev.get("markets") or []:
-            regle = MARCHES_NOM.get(str(m.get("name") or ""))
-            if not regle or m.get("status") not in (None, "open"):
+            r_ = regle(m.get("name"), sport)
+            if not r_ or m.get("status") not in (None, "open"):
+                if not r_ and ignores is not None:
+                    cle_i = f"{sport} · {m.get('name')}"
+                    ignores[cle_i] = ignores.get(cle_i, 0) + 1
                 continue
-            interne, periode = regle
+            interne, periode = r_
             if sport == "tennis":
                 interne = TENNIS.get(interne, interne)
             runners = [r for r in m.get("runners") or [] if not r.get("withdrawn") and r.get("status") in (None, "open")]
@@ -284,10 +339,10 @@ def collecter(sports: set[str] | None = None, heures: float = 36, session=None,
         return [], {"ok": True, "requetes": 0, "erreurs": [], "matchs": 0, "mode": "off"}
     client = Client(session, pause=pause, echeance=echeance if echeance is not None else _echeance)
     avant = int((maintenant + timedelta(hours=heures)).timestamp())
-    bruts, matchs = [], 0
-    for sid, sport in SPORTS.items():
-        if sports is not None and sport not in sports:
-            continue
+    bruts, matchs, ignores, lus = [], 0, {}, []
+
+    def lire_sport(sid, sport):
+        nonlocal bruts, matchs
         offset = 0
         for _ in range(3):
             doc = client.get("events", {"sport-ids": sid, "states": "open", "per-page": 200, "offset": offset,
@@ -297,14 +352,28 @@ def collecter(sports: set[str] | None = None, heures: float = 36, session=None,
                 break
             evs = doc.get("events") or []
             matchs += len(evs)
-            bruts += lignes_brutes(evs, sport, maintenant, heures)
+            bruts += lignes_brutes(evs, sport, maintenant, heures, ignores)
             offset += 200
             if offset >= int(doc.get("total") or 0) or not evs:
                 break
+        lus.append(sport)
+
+    for sid, sport in SPORTS.items():
+        if sports is not None and sport not in sports:
+            continue
+        lire_sport(sid, sport)
         if client.bloque:
             break
+    # Basket, hockey, football américain : après les deux sports historiques, pour ne pas les retarder.
+    if not client.bloque and (sports is None or set(AUTRES_SPORTS.values()) & set(sports)):
+        for sid, sport in ids_autres_sports(client).items():
+            if (sports is not None and sport not in sports) or client.bloque:
+                continue
+            lire_sport(sid, sport)
     from cotes.comparaison import reference_echange
     # Même sélection revue dans la pagination : une seule observation, la plus récente de cette lecture.
     justes = reference_echange(derniere_observation(bruts), NOM_SOURCE)
     return justes, {"ok": not client.erreurs or bool(justes), "requetes": client.requetes,
-                    "erreurs": list(client.erreurs), "matchs": matchs, "mode": actif}
+                    "erreurs": list(client.erreurs), "matchs": matchs, "mode": actif,
+                    "sports": lus,
+                    "marches_ignores": dict(sorted(ignores.items(), key=lambda kv: -kv[1])[:15])}

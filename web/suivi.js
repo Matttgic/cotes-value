@@ -41,7 +41,7 @@ const suiviCompte = (intervalles, t) => (intervalles || []).some(([a, b]) => t >
 const suiviNombre = x => typeof x === 'number' && Number.isFinite(x) ? x : null;
 // Bases du Bilan cochées dans Notifications (cotes/notifications.py, selections_bases) : déduites de la référence et du
 // drapeau « pari unique » de chaque prise, sans colonne de plus dans le catalogue.
-const suiviBases = p => [...(p.reference ? ['base_' + String(p.reference).toLowerCase()] : []), ...(p.unique_bilan ? ['base_uniques'] : [])];
+const suiviBases = p => [...(p.reference ? ['base_' + String(p.reference).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()] : []), ...(p.unique_bilan ? ['base_uniques'] : [])];
 
 // Bilan de chaque base des alertes depuis le début du suivi (14/10 à 12 h UTC, cotes/notifications.py › DEBUT_SUIVI),
 // ramené à 10 € par pari : affiché à côté de chaque case dans Notifs et Pushover.

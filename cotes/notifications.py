@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -41,8 +42,13 @@ DEBUT_SUIVI = "2026-10-14T12:00:00+00:00"     # début du suivi prospectif des b
 
 
 # Bases du Bilan : tous les paris d'une référence, ou les paris uniques (une mise par cote française), toutes tranches.
-# Clés en minuscules, acceptées telles quelles par le service de notifications. Seule « base_uniques » est jouée.
-BASES = {"base_uniques": "Uniques", **{"base_" + ref.lower(): ref for ref in REFERENCES}}
+# Clés en minuscules sans accent (« Modèle » -> base_modele), acceptées telles quelles par le service de notifications.
+# Seule « base_uniques » est jouée.
+def cle_base(ref: object) -> str:
+    return "base_" + unicodedata.normalize("NFKD", str(ref or "")).encode("ascii", "ignore").decode().lower()
+
+
+BASES = {"base_uniques": "Uniques", **{cle_base(ref): ref for ref in REFERENCES}}
 NOMS = {k: "Base · paris uniques" if ref == "Uniques" else "Base · " + ref for k, ref in BASES.items()}
 DETAILS = {k: ("Une mise par cote française, toutes références" if ref == "Uniques"
                else f"Tous les paris repérés par {ref}") + " · toutes tranches" for k, ref in BASES.items()}
@@ -56,7 +62,7 @@ def selections_bases(paris: list[dict]) -> dict[str, set[int]]:
         t = heure(p.get("detecte"))
         if not t or t < debut:
             continue
-        cle = "base_" + str(p.get("reference") or "").lower()
+        cle = cle_base(p.get("reference"))
         if cle in out and cle != "base_uniques":
             out[cle].add(id(p))
         if id(p) in uniques:

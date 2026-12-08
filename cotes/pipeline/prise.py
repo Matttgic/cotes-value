@@ -45,8 +45,11 @@ def prendre(ctx: Contexte) -> None:
     rapide = bool(journal.get("cycle_rapide"))
     simulation.suivre_prix(paris, francais)
     prudentes: set[tuple] = set()     # clôtures lues au prix d'achat de Polymarket : CLV minimale
-    justes = etape("cotes_cloture", journal, comparaison.cotes_justes_depuis, index,
-                   hors_consensus=hors, prudentes=prudentes) or {}
+    # clôture des paris « Modèle » : estimée à chaque cycle comme à la prise, jamais dans le consensus
+    from cotes.modele_lignes import NOM as MODELE
+    index_cloture = {**index, MODELE: ctx.index_modele} if ctx.index_modele else index
+    justes = etape("cotes_cloture", journal, comparaison.cotes_justes_depuis, index_cloture,
+                   hors_consensus=set(hors or ()) | {MODELE}, prudentes=prudentes) or {}
     simulation.suivre_cloture(paris, justes, prudentes=prudentes)      # heure réelle : un match peut commencer pendant le cycle
     if not rapide:
         suivre_winamax(donnees, opportunites, justes, prudentes, maintenant, journal)

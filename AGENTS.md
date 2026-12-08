@@ -19,3 +19,6 @@
 6. Une clôture Pinnacle au même prix que la détection, lue moins de 20 min après, ne donne pas de CLV
    (`simulation.cloture_figee`, 07/12/2026). Règle « fraîche » (prix Pinnacle < 60 s, mises Kelly) observée, pas jouée :
    `python scripts/bilan_joue.py --fraiche` (`docs/analyses-filtres/2026-12-07-recherche.md`).
+7. **Règlements des bookmakers** : un fichier par site dans [docs/reglements/](docs/reglements/README.md). Avant de
+   chercher en ligne si un marché compte la prolongation, relis le fichier du site ; une règle nouvelle y est écrite
+   (citation exacte, date, source) en même temps que dans `cotes/pulsescore.py`.

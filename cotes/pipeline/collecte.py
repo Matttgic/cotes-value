@@ -707,7 +707,7 @@ def collecter(ctx: Contexte) -> None:
         journal["cycle_rapide"] = True
     # Matchbook ne dépend d'aucune autre source (sports fixes) : lu dès le départ, en parallèle de la collecte,
     # au lieu d'attendre Pinnacle, les bookmakers français puis Smarkets. Son résultat n'est lu qu'au même endroit.
-    sports_mb = {"football"} if mode == "test" else {"football", "tennis"}
+    sports_mb = {"football"} if mode == "test" else {"football", "tennis", "basket", "hockey", "football_americain"}
     pool_mb = ThreadPoolExecutor(max_workers=4, thread_name_prefix="bourses")
     futur_mb = pool_mb.submit(appliquer_matchbook, sports_mb, 12 if mode == "test" else HORIZON_H,
                               maintenant, journal)
