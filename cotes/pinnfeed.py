@@ -321,8 +321,18 @@ def _age_effectif(l: dict, maintenant: datetime) -> float | None:
 
 def fusionner(pin: list[dict], pf: list[dict], maintenant: datetime | None = None) -> tuple[list[dict], dict]:
     """Lignes Pinnacle du cycle : pour chaque marché (match, marché, période, ligne), la lecture PinnFeed si elle
-    est plus fraîche que la lecture directe (ou si le direct n'a pas ce marché), sinon la lecture directe."""
+    est plus fraîche que la lecture directe (ou si le direct n'a pas ce marché), sinon la lecture directe.
+    Un match lu des deux côtés garde la compétition et les équipes de la lecture directe. La nuit du 08/12/2026, la
+    dérive signalait « football RESULTAT_1N2 MATCH (0 % des matchs) » de minuit à 9 h UTC (fin du quota PinnFeed)
+    alors que des paris 1N2 sortaient sur des prix PinnFeed : cause probable, le 1N2, toujours repris de PinnFeed,
+    portait le nom de compétition de PinnFeed et sortait des compétitions habituelles de la mesure."""
     maintenant = maintenant or datetime.now(timezone.utc)
+    identites: dict[str, dict] = {}
+    for l in pin:
+        if l.get("ligue") and str(l.get("match_id")) not in identites:
+            identites[str(l.get("match_id"))] = {c: l.get(c) for c in ("ligue", "domicile", "exterieur") if l.get(c)}
+    for l in pf:
+        l.update(identites.get(str(l.get("match_id")), {}))
     for l in pf:
         age = _age_effectif(l, maintenant)
         l["age_cache_s"] = int(age) if age is not None else None

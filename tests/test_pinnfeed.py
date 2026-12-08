@@ -71,6 +71,20 @@ def test_fusion_garde_le_prix_le_plus_frais_par_marche():
     assert resume["marches_pinnfeed"] == 2 and resume["marches_lus"] == 3
 
 
+def test_fusion_garde_competition_et_equipes_du_direct():
+    """Le 1N2 repris de PinnFeed reste dans la compétition de la lecture directe (fausse dérive du 08/12/2026)."""
+    ev = {**evenement(), "league": {"id": 1, "name": "Ligue 1 France"}, "home": "RC Lens"}
+    pf = pinnfeed.lignes_evenements([ev], "2026-12-07T14:59:30Z", "2026-12-07T15:00:00+00:00")
+    direct = [{**ligne_directe("TOTAL", i, 1.9, 600, 3.5), "ligue": "France - Ligue 1", "domicile": "Lens",
+               "exterieur": "Lille"} for i in ("PLUS", "MOINS")]
+    out, _ = pinnfeed.fusionner(direct, pf, MAINTENANT)
+    un_n_deux = [l for l in out if l["marche"] == "RESULTAT_1N2"]
+    assert len(un_n_deux) == 3 and {l["flux"] for l in un_n_deux} == {"pinnfeed"}
+    assert {(l["ligue"], l["domicile"], l["exterieur"]) for l in out} == {("France - Ligue 1", "Lens", "Lille")}
+    seul, _ = pinnfeed.fusionner([], pinnfeed.lignes_evenements([ev], "2026-12-07T14:59:30Z", "x"), MAINTENANT)
+    assert {l["ligue"] for l in seul} == {"Ligue 1 France"}          # sans lecture directe : celle de PinnFeed
+
+
 def test_age_direct_compte_le_temps_ecoule_depuis_la_lecture():
     pf = pinnfeed.lignes_evenements([evenement()], "2026-12-07T14:58:00Z", "x")            # 120 s
     direct = [ligne_directe("RESULTAT_1N2", i, 2.2, 30, recue="2026-12-07T14:57:00+00:00")  # 30 + 180 s
