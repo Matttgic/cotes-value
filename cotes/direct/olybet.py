@@ -7,8 +7,8 @@ ramener props, corners ni pair/impair.
 
 ``SOURCE_OLYBET`` vaut ``direct`` (défaut) ou ``off``. PulseScore n'a pas
 d'OlyBet : il n'y a pas de mode shadow. Hockey et basket « match entier » sans
-mention explicite de prolongation restent en période ``MATCH?`` tant que le
-règlement n'est pas vérifié, et la comparaison les ignore.
+mention explicite de prolongation suivent le règlement OlyBet (hockey : temps
+réglementaire ; basket : prolongations incluses ; docs/reglements/olybet.md).
 
 Vbet tourne sur la même plateforme : ``Site`` porte ce qui change d'un site à
 l'autre (adresse, origine, site_id, nom du bookmaker) et ``collecter_site`` lit

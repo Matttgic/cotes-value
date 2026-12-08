@@ -192,15 +192,19 @@ def test_tennis_heure_annoncee_tres_differente():
 def test_tennis_abandon_et_match_reporte():
     from datetime import timedelta
     from cotes.reglement import appliquer
-    # abandon chez ESPN (6-3, 2-2) : réglé selon les règles d'abandon (vainqueur remboursé)
+    # abandon chez ESPN (6-3, 2-2) : réglé selon les règles d'abandon (vainqueur remboursé chez Betclic)
     pari = {"id": "a", "sport": "tennis", "domicile": "Adrian Mannarino", "exterieur": "Nikoloz Basilashvili",
             "debut": "2026-10-06T05:10:00Z", "match_id": "pmu|1", "statut": "a_regler", "marche": "VAINQUEUR",
-            "periode": "MATCH", "issue": "DOM", "ligne": None, "mise": 10, "cote": 2.1, "bookmaker": "PMU"}
+            "periode": "MATCH", "issue": "DOM", "ligne": None, "mise": 10, "cote": 2.1, "bookmaker": "Betclic"}
     ab = enr("espn", "Nikoloz Basilashvili", "Adrian Mannarino", (0, 1), periodes=[(3, 6), (2, 2)], sport="tennis")
     ab["debut"], ab["abandon"] = T + timedelta(hours=3, minutes=40), True
     r = R.consensus(pari, [ab], T + timedelta(hours=12))
     appliquer([pari], {"pmu|1": r}, {})
     assert pari["statut"] == "rembourse"
+    # PMU (règlement du 01/12/2026) : le joueur qui abandonne après un set complet perd ; sans savoir lequel, à la main
+    pmu = {**pari, "id": "c", "statut": "a_regler", "bookmaker": "PMU"}
+    appliquer([pmu], {"pmu|1": r}, {})
+    assert pmu["statut"] == "a_regler"
     # match annoncé ce matin, reprogrammé demain : reste en cours, n'est jamais réglé avec ce rendez-vous
     p2 = {**pari, "id": "b", "domicile": "Hubert Hurkacz", "exterieur": "James Duckworth", "statut": "en_cours"}
     plus_tard = enr("espn", "James Duckworth", "Hubert Hurkacz", (0, 0), sport="tennis")

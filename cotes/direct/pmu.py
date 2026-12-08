@@ -47,9 +47,12 @@ SPORTS = {
 }
 PAR_LOT = 20
 _HORLOGE = re.compile(r"\d{1,2}:\d{2}")
+# « Moneyline - 20UP Paiement anticipé » (basket), « 3UP » (hockey) : payé dès 20 points (3 buts) d'avance, même si
+# l'équipe perd ensuite. Autre pari que le vainqueur ; sans période dans l'intitulé, il remplaçait la vraie Moneyline
+# (« Prolongations incluses », priorité plus basse dans ``_retenir``) : constaté le 08/12/2026 sur 2 matchs NBA.
 _EXCLU = re.compile(
     r"corner|carton|\bcards?\b|booking|pair\s*/\s*impair|impair\s*/\s*pair|"
-    r"odd\s*/\s*even|even\s*/\s*odd",
+    r"odd\s*/\s*even|even\s*/\s*odd|paiement\s+anticip|early\s+payout|\b\d+\s?up\b",
     re.I)
 _ISSUES = {
     "OT_ONE": "HOME", "OT_CROSS": "DRAW", "OT_TWO": "AWAY",
