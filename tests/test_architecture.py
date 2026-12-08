@@ -47,7 +47,7 @@ _PAR_COUCHE = {
                "scripts.analyse_filtres scripts.bilan_joue",
     "etudes": "etudes etudes.manuels_sans_preuve etudes.etude_surebets etudes.erreurs_systematiques etudes.analyse_marche etudes.audit_bilans etudes.avantage_reel "
               "etudes.comparer_secours_pinnacle etudes.cote_juste etudes.durer "
-              "etudes.etude_duree_values etudes.modele_prix etudes.recherche_cloture etudes.strategie_mises etudes.milieux_euria etudes.winamax_betclic",
+              "etudes.etude_duree_values etudes.modele_prix etudes.recherche_cloture etudes.strategie_mises etudes.milieux_euria etudes.winamax_betclic etudes.analyse_complete",
 }
 COUCHES = {m: c for c, noms in _PAR_COUCHE.items() for m in noms.split()}
 
