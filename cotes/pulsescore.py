@@ -130,21 +130,28 @@ SPORTS_PROLONGATION = {"hockey", "basket", "football_americain", "baseball"}
 REGLE_PAR_DEFAUT = {
     # Winamax : hockey « par défaut sur la base du temps règlementaire » ; basket « temps total du match »
     ("winamax", "hockey"): "TEMPS_REG", ("winamax", "basket"): "MATCH",
-    # Betclic (vérifié dans l'appli) : sans mention entre parenthèses, la prolongation compte
-    ("betclic", "hockey"): "MATCH", ("betclic", "basket"): "MATCH",
+    # Betclic (règlement v8.10 du 23/11/2026, docs/reglements/betclic.md) : basket « Sauf indication contraire les
+    # résultats incluent les prolongations » ; hockey « Par défaut en l'absence d'indication contraire, le pari est
+    # proposé sur le temps réglementaire du match » (handicap, score exact : temps réglementaire « même pour les matchs
+    # de championnat américain »). Vainqueur à 2 issues : prolongation et tirs au but inclus (PERIODE_VERIFIEE).
+    ("betclic", "hockey"): "TEMPS_REG", ("betclic", "basket"): "MATCH",
     # Unibet (vérifié dans l'appli) : « temps réglementaire » est écrit dans l'intitulé quand il s'applique ;
     # sans mention, la prolongation compte (face à face et handicaps : règlement 2.3.1.40)
     ("unibet-fr", "hockey"): "MATCH", ("unibet-fr", "basket"): "MATCH",
     # NetBet : « le résultat qui fait foi est celui ... après le temps réglementaire » sauf mention ; au
     # basket, « prolongations incluses » est écrit dans l'intitulé quand elles comptent (vérifié dans l'appli)
     ("netbet", "hockey"): "TEMPS_REG", ("netbet", "basket"): "TEMPS_REG",
-    # PMU : basket « temps réglementaire ... ainsi que des prolongations le cas échéant » (règlement) ;
-    # hockey : « Prol. et t.a.b. inc. » écrit quand la prolongation compte, sinon temps réglementaire (appli)
-    ("pmu", "hockey"): "TEMPS_REG", ("pmu", "basket"): "MATCH",
+    # PMU (règlement du 01/12/2026, docs/reglements/pmu.md) : basket, prolongations comptées pour toutes les offres
+    # sur le match ; hockey, les offres « qui ne font pas référence à une période spécifique […] incluront également
+    # les résultats issus d'éventuelles prolongations et tirs au but » (les intitulés lus le 08/12/2026 sont tous explicites)
+    ("pmu", "hockey"): "MATCH", ("pmu", "basket"): "MATCH",
     # Vbet (règlement lu le 30/11/2026, scripts/sonde_bookmakers.py) : basket « Sauf indication contraire, les
     # prolongations sont prises en compte » ; hockey « sur la base du temps réglementaire […] mais excluant les
     # prolongations ou la séance de tirs aux buts »
     ("vbet", "hockey"): "TEMPS_REG", ("vbet", "basket"): "MATCH",
+    # OlyBet (règlement collé le 08/12/2026, docs/reglements/olybet.md), mêmes règles que Vbet : basket « Sauf
+    # indication contraire, les prolongations sont prises en compte » ; hockey « sur la base du temps réglementaire »
+    ("olybet", "hockey"): "TEMPS_REG", ("olybet", "basket"): "MATCH",
 }
 # Football américain et baseball : prolongation (manches supplémentaires) incluse chez tous les bookmakers
 # (vérifié dans les applis ; NetBet : « résultat final prolongations incluses ») ; le 1N2 reste sur le temps
@@ -154,9 +161,12 @@ REGLE_PAR_SPORT = {"football_americain": "MATCH", "baseball": "MATCH"}
 # - Winamax, hockey : « Nombre de buts » du match prolongations incluses (vérifié sur winamax.fr) ;
 #   vainqueur à 2 issues = prolongation et tirs au but inclus (règlement) ;
 # - Winamax et Unibet, hockey : total par équipe sur le temps réglementaire seulement (vérifié dans l'appli).
+# - Betclic, hockey : « Vainqueur du match » = « résultat à la fin du match, incluant les prolongations éventuelles et
+#   tirs au but » (règlement v8.10).
 # Le contrôle de conformité ne remet pas en cause ces périodes vérifiées (cotes/controle.py).
 PERIODE_VERIFIEE = {
     ("winamax", "hockey"): {"TOTAL": "MATCH", "TOTAL_DOM": "TEMPS_REG", "TOTAL_EXT": "TEMPS_REG", "VAINQUEUR": "MATCH"},
+    ("betclic", "hockey"): {"VAINQUEUR": "MATCH"},
     ("unibet-fr", "hockey"): {"TOTAL_DOM": "TEMPS_REG", "TOTAL_EXT": "TEMPS_REG"},
 }
 # Périodes constatées sur les cotes par le contrôle de conformité (que le contrôle continue de vérifier) :

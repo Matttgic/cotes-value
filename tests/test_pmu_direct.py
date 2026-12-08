@@ -156,9 +156,10 @@ def test_periode_apres_l_unite_ne_se_confond_pas_avec_le_match():
     ]
     hockey = _lignes(offres[:4], sport="hockey", domicile=domicile, exterieur=exterieur)
     scores = {(l["periode"], l["issue"], l["cote"]) for l in hockey if l["marche"] == "CORRECT_SCORE"}
-    assert ("TEMPS_REG", "1-0", 7.0) in scores
+    # sans période dans l'intitulé, prolongation et tirs au but inclus (règlement PMU du 01/12/2026, hockey art. 1)
+    assert ("MATCH", "1-0", 7.0) in scores
     assert ("P1", "1-0", 4.5) in scores
-    assert not any(l["periode"] == "TEMPS_REG" and l["cote"] == 4.5 for l in hockey if l["marche"] == "CORRECT_SCORE")
+    assert not any(l["periode"] == "MATCH" and l["cote"] == 4.5 for l in hockey if l["marche"] == "CORRECT_SCORE")
     totaux = [l for l in hockey if l["marche"] == "TOTAL" and l["issue"] == "PLUS"]
     assert totaux and totaux[0]["periode"] == "P2" and totaux[0]["ligne"] == 1.5
     equipe = [l for l in hockey if l["marche"] == "TOTAL_DOM"]
@@ -324,6 +325,20 @@ def test_lot_plafonne_a_2000_offres_est_redemande_par_moities():
         (200, {"betOffers": [_offre_simple(2)]})])
     assert meta["decoupes"] == 2
     assert {l["match_id"] for l in lignes if l["marche"] == "RESULTAT_1N2"} == {"pmu|1", "pmu|2"}
+
+
+def test_paiement_anticipe_ne_remplace_pas_la_moneyline():
+    """« Moneyline - 20UP Paiement anticipé » (payé dès 20 points d'avance) est un autre pari : écarté (08/12/2026)."""
+    offres = [
+        _offre("Match", "Cotes du match - Prolongations incluses", "Moneyline - Including Overtime",
+               [("Knicks", 1600, "OT_ONE", None), ("Blazers", 2400, "OT_TWO", None)], lifetime="FULL_TIME_OVERTIME"),
+        _offre("Match", "Moneyline - 20UP Paiement anticipé", "Moneyline - 20UP Early Payout",
+               [("Knicks", 1400, "OT_ONE", None), ("Blazers", 2280, "OT_TWO", None)]),
+    ]
+    lignes = _lignes(offres, sport="basket", domicile="Knicks", exterieur="Blazers")
+    assert {(l["issue"], l["cote"]) for l in lignes if l["marche"] == "VAINQUEUR"} == {("DOM", 1.6), ("EXT", 2.4)}
+    assert not any("anticip" in (l.get("libelle") or "").lower() for l in lignes)
+    assert pmu._EXCLU.search("Moneyline - 3UP Paiement anticipé") and not pmu._EXCLU.search("Cotes du match")
 
 
 def test_basket_prolongations_incluses_est_le_match_entier():

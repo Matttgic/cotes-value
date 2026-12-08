@@ -67,15 +67,16 @@ def test_football_traduit_et_ecarte_corners_et_commence():
     assert liste["what"]["region"] == ["alias"] and "id" in liste["what"]["competition"]
 
 
-def test_hockey_et_basket_ambigus_ne_sont_pas_compares():
+def test_hockey_et_basket_suivent_le_reglement():
     lignes, meta, _ = _lire({"football", "hockey", "basket"})
     assert meta["ok"]
     total = next(l for l in lignes if l["sport"] == "hockey" and l["marche"] == "TOTAL")
     vainqueur = next(l for l in lignes if l["sport"] == "hockey" and l["marche"] == "VAINQUEUR")
     basket = next(l for l in lignes if l["sport"] == "basket")
-    assert total["periode"] == "MATCH?"
+    # règlement OlyBet : hockey sur le temps réglementaire, basket prolongations incluses, sauf mention contraire
+    assert total["periode"] == "TEMPS_REG"
     assert vainqueur["periode"] == "MATCH"
-    assert basket["periode"] == "MATCH?"
+    assert basket["periode"] == "MATCH"
     base = {"sport": "hockey", "ligue": "NHL", "domicile": "Boston Bruins", "exterieur": "Toronto Maple Leafs",
             "debut": "2026-10-18T20:00:00Z", "collecte": "2026-10-18T12:00:00Z", "marche": "TOTAL",
             "periode": "MATCH", "ligne": 5.5, "issue": "PLUS", "joueur": None, "cote": 2.4, "proba_juste": 0.5}

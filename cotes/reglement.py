@@ -174,7 +174,7 @@ def scores_par_periode(sport: str, score: tuple[int, int], periodes: list[tuple[
     return out
 
 
-def _regler_abandon(p: dict, scores: dict) -> str:
+def _regler_abandon(p: dict, scores: dict) -> str | None:
     """Tennis, abandon ou disqualification : seuls les paris déjà décidés sont réglés, les autres remboursés.
 
     Winamax, Unibet, NetBet, PMU : les paris sur une période terminée sont maintenus ; un « plus de X jeux »
@@ -185,11 +185,20 @@ def _regler_abandon(p: dict, scores: dict) -> str:
     moins un set terminé, le pari sur le joueur qui reste est gagné, celui sur le joueur qui abandonne remboursé.
     Le joueur qui reste n'est connu que par ESPN (``VAINQUEUR_ABANDON``, simples ATP/WTA seulement) : sans lui
     (Challenger, ITF, double, ESPN absent), le pari est remboursé comme avant.
+
+    PMU (règlement du 01/12/2026, tennis chap. 1) : vainqueur du match, « Le joueur qui abandonne ou est disqualifié
+    sera considéré comme perdant » si au moins un set a été joué en entier ; avant, remboursé. Sans le nom du joueur
+    qui reste, le pari n'est pas réglé (None) : un remboursement serait faux.
     """
     m, per, i, ligne = p["marche"], p["periode"], p["issue"], p.get("ligne")
-    if (m == "VAINQUEUR" and per == "MATCH" and (p.get("bookmaker") or "").lower() == "winamax"
+    bookmaker = (p.get("bookmaker") or "").lower()
+    if (m == "VAINQUEUR" and per == "MATCH" and bookmaker == "winamax"
             and scores.get("SETS_TERMINES", 0) >= 1 and scores.get("VAINQUEUR_ABANDON") in ("DOM", "EXT")):
         return "gagne" if i == scores["VAINQUEUR_ABANDON"] else "rembourse"
+    if m == "VAINQUEUR" and per == "MATCH" and bookmaker == "pmu" and scores.get("SETS_TERMINES", 0) >= 1:
+        if scores.get("VAINQUEUR_ABANDON") not in ("DOM", "EXT"):
+            return None
+        return "gagne" if i == scores["VAINQUEUR_ABANDON"] else "perdu"
     if per.startswith("SET"):
         if per in scores:
             return regler({**p}, {k: v for k, v in scores.items() if k != "ABANDON"}) or "rembourse"

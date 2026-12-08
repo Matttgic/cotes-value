@@ -1,6 +1,7 @@
 # Règlements des bookmakers français : ce que le code applique
 
-Lus le 05/10/2026. Pour chaque bookmaker : la règle officielle, ce que le code en fait, et ce qui reste à
+Lus le 05/10/2026 ; PMU, Unibet, Betclic et OlyBet lus (ou relus) le 08/12/2026. Pour chaque bookmaker : la
+règle officielle, ce que le code en fait, et ce qui reste à
 vérifier. Le code concerné est dans `cotes/pulsescore.py` (`REGLE_PAR_DEFAUT`, `PERIODE_VERIFIEE`,
 `periode_match`) pour la comparaison, et dans `cotes/reglement.py` (`scores_par_periode`, `_regler_abandon`)
 pour le règlement.
@@ -15,11 +16,11 @@ Principe : quand on ne sait pas si une prolongation compte, le marché **n'est p
 | Bookmaker | Document | Accès |
 |---|---|---|
 | Winamax | Règlement des paris sportifs, <https://www.winamax.fr/cgu-paris-sportifs> | Lu en entier |
-| Unibet | Règlement des paris sportifs FDJ Online (Unibet est dans le groupe FDJ United), applicable au 29/09/2026 | Lu en entier (PDF) |
+| Unibet | Règlement FDJ Online Gaming and Betting France, applicable au 04/12/2026 | Lu en entier (PDF déposé, 08/12/2026 ; [texte](reglements/textes/unibet-2026-12-04.txt)) |
 | NetBet | Règlement des paris sportifs et règles BetBuilder, netbet.fr | Lu en entier |
-| PMU | Règlement des paris sportifs, version du 05/07/2022 | Lu en entier (PDF), mais ancien : PMU a changé de plateforme depuis |
+| PMU | Règlement PMU des Paris en Ligne du 01/12/2026 | Lu en entier (PDF, 08/12/2026 ; [texte](reglements/textes/pmu-2026-12-01.txt)) |
 | Vbet | Règlement général des paris sportifs, <https://www.vbet.fr/reglement-general-des-paris-sportifs-proposes> | Sections basket, hockey, football américain lues le 30/11/2026 (depuis GitHub Actions) |
-| Betclic | Règlement des paris sportifs | **Inaccessible** (le site bloque toute lecture automatique). Règles déduites des libellés des marchés |
+| Betclic | Règlement des paris sportifs Betclic FR v8.10 du 23/11/2026 | Lu en entier (PDF, 08/12/2026 ; [texte](reglements/textes/betclic-fr-2026-11-23.txt)) |
 
 ## Prolongations : hockey, basket, football américain, baseball
 
@@ -39,9 +40,9 @@ match) portent toujours sur le temps réglementaire.
 | Winamax | « Les paris sur le hockey sur glace sont proposés par défaut sur la base du temps règlementaire. Dans certains cas, les prolongations sont comptabilisées : le cas échéant, Winamax le précisera dans l'intitulé ou l'aide du pari. » | Temps réglementaire par défaut. **Exception** : « Nombre de buts » du match et vainqueur à 2 issues = prolongation incluse ; totaux par équipe = temps réglementaire seulement (vérifié sur le site et dans l'appli) |
 | Unibet | « A défaut d'être précisée, la période à prendre en compte est le temps réglementaire. » ; pour les face-à-face et handicaps, « pour certains sports, il sera tenu compte des éventuelles prolongations ». **Vérifié dans l'appli** : « temps réglementaire » est écrit dans l'intitulé quand il s'applique | Temps réglementaire si l'intitulé le dit, sinon prolongation incluse. **Exception** : totaux par équipe = temps réglementaire seulement (vérifié dans l'appli) |
 | NetBet | « Dans tous les sports qui adoptent un certain temps de jeu, le résultat qui fait foi est celui qui est établi après le temps de jeu normal (ou temps réglementaire) […]. Les prolongations ou séance de tirs au but n'auront aucune influence sur l'issue des paris sauf dans les cas contraires mentionnés sur le site. » | Temps réglementaire, sauf libellé contraire. (Les règles BetBuilder, prolongation incluse, ne concernent que les paris BetBuilder, qu'on ne simule pas) |
-| PMU | Règlement de 2022 : prolongation incluse en NHL et AHL, temps réglementaire ailleurs. **Vérifié dans l'appli** : la mention « Prol. et t.a.b. inc. » est écrite quand la prolongation compte | Temps réglementaire, sauf « Prol. et t.a.b. inc. » |
+| PMU | Règlement du 01/12/2026 : les offres « qui ne font pas référence à une période spécifique (ex. tiers-temps 1, temps réglementaire, etc.) incluront également les résultats issus d'éventuelles prolongations et tirs au but » ; le vainqueur en prolongation n'est crédité que d'un but | Prolongation et tirs au but inclus sauf période écrite (08/12/2026) |
 | Vbet | « Sauf indication contraire, tous les paris sur le hockey sur glace sont établis sur la base du temps réglementaire, soit une durée de match de 60 minutes […] mais excluant les prolongations ou la séance de tirs aux buts. » | Temps réglementaire |
-| Betclic | Règlement inaccessible. **Vérifié dans l'appli** : sans mention entre parenthèses, la prolongation compte (vainqueur, totaux) ; « (tps rég.) » = temps réglementaire | Prolongation incluse, sauf « tps rég. » |
+| Betclic | Règlement v8.10 : « Par défaut en l'absence d'indication contraire, le pari est proposé sur le temps réglementaire du match soit 60 (soixante) minutes. » Vainqueur du match : « incluant les prolongations éventuelles et tirs au but ». Handicap : temps réglementaire « même pour les matchs de championnat américain » | Temps réglementaire sauf intitulé (08/12/2026 ; avant : prolongation incluse) ; vainqueur à 2 issues : prolongation incluse |
 
 **Handicaps à ±1,5, ±2,5…** : la prolongation (but en or) ou les tirs au but partent d'une égalité et
 donnent toujours 1 but d'écart. Un handicap -1,5 est donc perdu et un +1,5 gagné avec ou sans
@@ -62,12 +63,12 @@ but pour tous les marchés « prolongation incluse ».
 | Winamax | « Les paris sur le basket sont proposés sur la base du temps total du match (temps règlementaire et prolongations éventuelles). Dans certains cas, les prolongations ne sont pas comptabilisées : le cas échéant, Winamax le précisera dans l'intitulé ou l'aide du pari. » | Prolongation incluse, sauf libellé contraire |
 | Unibet | Temps réglementaire à défaut de précision (règle générale ci-dessus). Pour les « face à face », « pour certains sports, il sera tenu compte des éventuelles prolongations ». **Vérifié dans l'appli** : « temps réglementaire » est écrit dans l'intitulé quand il s'applique | Temps réglementaire si l'intitulé le dit (non comparé : Pinnacle ne cote le basket que prolongation incluse), sinon prolongation incluse |
 | NetBet | Temps réglementaire (règle générale 4.2) ; « En cas d'égalité sur le résultat d'un pari et si cette option n'a pas été proposée par NETBET, tous les paris seront considérés comme nuls. » **Vérifié dans l'appli** : « prolongations incluses » est écrit dans l'intitulé quand elles comptent | Prolongation incluse si l'intitulé le dit (comparé), sinon temps réglementaire (non comparé) |
-| PMU (2022) | « tous les paris […] sont sur la base du temps réglementaire de 40 minutes […] ainsi que des prolongations le cas échéant » (idem 48 minutes en NBA) | Prolongation incluse |
+| PMU | « les prolongations pour départager les équipes en cas d'égalité à la fin du temps réglementaire comptent pour toutes les offres de paris portant sur le match » (règlement du 01/12/2026) | Prolongation incluse |
 | Vbet | « Sauf indication contraire, les prolongations sont prises en compte dans le calcul des résultats. » (sauf matchs aller-retour à score cumulé : temps réglementaire) | Prolongation incluse |
-| Betclic | **Vérifié dans l'appli** : sans mention entre parenthèses, la prolongation compte (vainqueur, total de points) | Prolongation incluse |
+| Betclic | « Sauf indication contraire les résultats incluent les prolongations. » (v8.10) | Prolongation incluse |
 
-Deuxième mi-temps et 4e quart-temps : selon les bookmakers, la prolongation y est ajoutée ou non. Ces
-marchés ne sont pas comparés.
+Deuxième mi-temps et 4e quart-temps : PMU, Betclic, Unibet et OlyBet n'y comptent pas la prolongation ; Pinnacle la
+compte dans sa 2e mi-temps. Ces marchés ne sont pas comparés.
 
 ### Football américain et baseball
 
@@ -84,7 +85,7 @@ incluses, sauf mention contraire dans l'intitulé du pari. » Dans le code : pro
 |---|---|
 | Winamax | « Les éventuels tie-breaks joués au cours d'un match sont considérés comme un jeu. Les éventuels super tie-breaks joués au cours d'un match sont considérés à la fois comme un jeu et comme un set. » |
 | NetBet | « Si un match se termine par un Super Tie-Break, le match sera considéré comme ayant été joué en 3 sets. Tout Tie-Break ou Super Tie-Break sera considéré comme un jeu seulement dans le total de jeu du match. » |
-| PMU (2022) | « un jeu décisif (tie-break) est considéré comme un jeu. Dans l'éventualité d'un jeu décisif pour le gain de la partie (super tie-break), cela sera considéré comme un set à part entière. » |
+| PMU | « un jeu décisif (tie-break) est considéré comme un jeu, quel que soit le nombre de points nécessaires pour gagner ou quel que soit le format du tie-break. » « Tie-break de match » : « considéré comme un set à part entière, ainsi que comme un jeu pour les offres impliquant le total de jeux du match » (01/12/2026) |
 
 Dans le code : un dernier set à 10 points ou plus est un super tie-break, compté comme 1 jeu et 1 set.
 
@@ -95,7 +96,7 @@ Dans le code : un dernier set à 10 points ou plus est un super tie-break, compt
 | Winamax | « Sauf mention contraire, tous les paris concernant une phase de jeu en cours au moment de l'abandon ou la disqualification (notamment le vainqueur du match, le score du match en sets...) sont annulés. Ainsi, les paris sur le nombre de jeux […] seront annulés si la valeur seuil proposée par Winamax n'est pas dépassée au moment de l'abandon […]. Par exception, les paris sur le nombre de sets […] sont validés dès lors que le résultat est sûr d'être atteint à la fin d'un set. » |
 | Unibet | « tous les paris, portant sur une période de jeu (point, jeu, set) totalement terminée et/ou si la valeur seuil proposée dans le pari est atteinte ou dépassée au moment de l'abandon ou de la disqualification, sont promulgués » |
 | NetBet | « seuls les paris dont le résultat est déjà définitivement acquis au moment de l'interruption seront validés […]. Par exemple, pour un pari sur le nombre total de sets (plus ou moins 2.5 sets) : si un joueur abandonne au cours du troisième set, le pari sera annulé (remboursé) » |
-| PMU (2022) | « Si un match ayant débuté ne va pas à son terme ou s'il se termine sur un abandon ou une disqualification d'un joueur, les paris seront annulés, sauf si leur résultat est déjà entériné sans équivoque (par exemple le nombre de jeux du 1er set si le 1er set a été joué en totalité). » |
+| PMU | Vainqueur du match : « Le joueur qui abandonne ou est disqualifié sera considéré comme perdant » si au moins un set a été joué en entier ; avant, remboursé (01/12/2026 ; dans le code depuis le 08/12/2026). Totaux et handicaps : réglés si le résultat est déjà acquis. |
 
 **Garantie Abandon Winamax** (annoncée par @WinamaxSport le 3/1/2026 ; conditions officielles non relues ici) :
 simples ATP/WTA, pari « vainqueur » avant-match ; abandon après le 1er set, le pari sur le joueur qui reste est

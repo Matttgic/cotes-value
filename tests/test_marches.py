@@ -54,11 +54,18 @@ def test_hockey_prolongation():
     assert {l["periode"] for l in traduire(ev([tot]), "betclic", "hockey", "t")} == {"TEMPS_REG"}
     # Winamax : nombre de buts prolongations incluses (vérifié sur le site)
     assert {l["periode"] for l in traduire(ev([tot2]), "winamax", "hockey", "t")} == {"MATCH"}
-    # PMU : temps réglementaire sauf « Prol. et t.a.b. inc. » ; Betclic : prolongation sauf mention
-    assert {l["periode"] for l in traduire(ev([tot2]), "pmu", "hockey", "t")} == {"TEMPS_REG"}
+    # PMU (règlement du 01/12/2026) : prolongation et tirs au but inclus sauf période précisée
+    assert {l["periode"] for l in traduire(ev([tot2]), "pmu", "hockey", "t")} == {"MATCH"}
+    # OlyBet : hockey sur le temps réglementaire, basket prolongations incluses (règlement)
+    assert {l["periode"] for l in traduire(ev([tot2]), "olybet", "hockey", "t")} == {"TEMPS_REG"}
+    assert {l["periode"] for l in traduire(ev([tot2]), "olybet", "basket", "t")} == {"MATCH"}
     tot3 = {**tot, "rawName": "Nombre de buts (Prol. et t.a.b. inc.)"}
     assert {l["periode"] for l in traduire(ev([tot3]), "pmu", "hockey", "t")} == {"MATCH"}
-    assert {l["periode"] for l in traduire(ev([tot2]), "betclic", "hockey", "t")} == {"MATCH"}
+    # Betclic (règlement v8.10) : temps réglementaire sauf mention ; vainqueur à 2 issues prolongation incluse
+    assert {l["periode"] for l in traduire(ev([tot2]), "betclic", "hockey", "t")} == {"TEMPS_REG"}
+    vq = {"canonicalMarket": "MATCH_RESULT", "period": "FULL_TIME", "rawName": "Vainqueur du match",
+          "selections": [sel("HOME", "A", 1.6), sel("AWAY", "B", 2.3)]}
+    assert {l["periode"] for l in traduire(ev([vq]), "betclic", "hockey", "t")} == {"MATCH"}
     assert {l["periode"] for l in traduire(ev([dc]), "winamax", "hockey", "t")} == {"TEMPS_REG"}
     # Unibet : « Temps réglementaire » écrit dans l'intitulé, sinon prolongation incluse
     tot4 = {**tot, "rawName": "Nombre total de buts - Temps Réglementaire"}
@@ -87,8 +94,9 @@ def test_handicap_hockey_prolongation_sans_effet():
                 "selections": [sel("HOME", "A", 2.0, ligne), sel("AWAY", "B", 1.8, ligne)]}
     # ±1,5 : la prolongation ne donne qu'un but d'écart, même règlement -> comparable à Pinnacle (match entier)
     assert {l["periode"] for l in traduire(ev([hc(-1.5)]), "winamax", "hockey", "t")} == {"MATCH"}
-    # ±0,5 : la prolongation change tout -> règle du bookmaker (PMU : temps réglementaire)
-    assert {l["periode"] for l in traduire(ev([hc(-0.5)]), "pmu", "hockey", "t")} == {"TEMPS_REG"}
+    # ±0,5 : la prolongation change tout -> règle du bookmaker (NetBet : temps réglementaire ; PMU : prolongation)
+    assert {l["periode"] for l in traduire(ev([hc(-0.5)]), "netbet", "hockey", "t")} == {"TEMPS_REG"}
+    assert {l["periode"] for l in traduire(ev([hc(-0.5)]), "pmu", "hockey", "t")} == {"MATCH"}
     # Winamax : son handicap ±0,5 a les cotes de son vainqueur prolongation incluse (archive des 12-14/11/2026 :
     # 1,90 / 1,60 sur Björklöven – Örebro pour les deux marchés, 1N2 des 60 minutes à 2,50 / 3,65 / 2,05)
     assert {l["periode"] for l in traduire(ev([hc(-0.5)]), "winamax", "hockey", "t")} == {"MATCH"}

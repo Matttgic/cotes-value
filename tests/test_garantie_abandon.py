@@ -49,7 +49,10 @@ def test_winamax_paye_le_joueur_qui_reste_et_rembourse_celui_qui_abandonne():
     enr = _lire("mens-singles")
     assert _regle(_pari("Winamax", "DOM"), enr) == "gagne"
     assert _regle(_pari("Winamax", "EXT"), enr) == "rembourse"
-    assert _regle(_pari("PMU", "DOM"), enr) == "rembourse"                    # autres bookmakers : règle d'avant
+    assert _regle(_pari("Betclic", "DOM"), enr) == "rembourse"                # autres bookmakers : règle d'avant
+    # PMU (règlement du 01/12/2026) : le joueur qui abandonne après un set complet est perdant
+    assert _regle(_pari("PMU", "DOM"), enr) == "gagne"
+    assert _regle(_pari("PMU", "EXT"), enr) == "perdu"
     # match noté à l'envers par le bookmaker : le vainqueur est retourné avec le score
     assert _regle(_pari("Winamax", "EXT", inverse=True), enr) == "gagne"
     assert _regle(_pari("Winamax", "DOM", inverse=True), enr) == "rembourse"
@@ -69,3 +72,9 @@ def test_regle_et_frere_inverse():
     assert regler({**winamax, "periode": "SET1"}, {**s, "VAINQUEUR_ABANDON": "EXT"}) == "perdu"   # set 1 terminé
     assert regler({**winamax, "marche": "HANDICAP", "ligne": 1.5}, {**s, "VAINQUEUR_ABANDON": "EXT"}) == "rembourse"
     assert R._inverser_scores({**s, "VAINQUEUR_ABANDON": "EXT"})["VAINQUEUR_ABANDON"] == "DOM"
+    pmu = {**winamax, "bookmaker": "PMU"}
+    assert regler(pmu, {**s, "VAINQUEUR_ABANDON": "EXT"}) == "gagne"
+    assert regler({**pmu, "issue": "DOM"}, {**s, "VAINQUEUR_ABANDON": "EXT"}) == "perdu"
+    assert regler(pmu, {**s, "ABANDON": True}) is None                     # joueur restant inconnu : pas réglé
+    pendant = scores_par_periode("tennis", (0, 0), [(4, 2)], ["1", "2"])
+    assert regler(pmu, {**pendant, "ABANDON": True}) == "rembourse"        # aucun set terminé
