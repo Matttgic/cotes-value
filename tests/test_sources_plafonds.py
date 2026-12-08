@@ -1,5 +1,5 @@
 """Revue du 04/12/2026 (docs/analyses-filtres/2026-12-04-revue.md) : références jouées seules comptées comme sources,
-sans regard vers l'avenir, prix Pinnacle de plus de 2 min observé en une source, plafonds de mise par ticket et
+sans regard vers l'avenir, prix Pinnacle de plus de 60 s observé en une source, plafonds de mise par ticket et
 par match."""
 from datetime import datetime, timedelta, timezone
 
@@ -52,15 +52,15 @@ def test_source_hors_regle_de_prise_non_comptee():
     assert compteur_sources(w)(w[0]) == 2
 
 
-def test_prix_pinnacle_de_plus_de_2_min_observe_en_une_source():
+def test_prix_pinnacle_de_plus_de_60_s_observe_en_une_source():
     vieux = pari(age_prix_pinnacle_s=AGE_PINNACLE_MAX_S + 1)
-    assert AGE_PINNACLE_MAX_S == 120
-    assert motif_hors_jeu(vieux) == "prix Pinnacle de plus de 2 min (observé)"
+    assert AGE_PINNACLE_MAX_S == 60
+    assert motif_hors_jeu(vieux) == "prix Pinnacle de plus de 60 s (observé)"
     assert motif_hors_jeu({**vieux, "age_prix_pinnacle_s": AGE_PINNACLE_MAX_S}) is None
     assert motif_hors_jeu({**vieux, "age_prix_pinnacle_s": None}) is None      # anciens paris : âge inconnu
     assert motif_hors_jeu(vieux, 2) is None                                    # confirmé par une 2ᵉ référence
     assert motif_hors_jeu({**vieux, "reference": "Matchbook"}) is None         # âge de Pinnacle, pas de Matchbook
-    assert motif_hors_jeu({**vieux, "reference": "Consensus"}) == "prix Pinnacle de plus de 2 min (observé)"
+    assert motif_hors_jeu({**vieux, "reference": "Consensus"}) == "prix Pinnacle de plus de 60 s (observé)"
 
 
 def test_sources_sans_regard_vers_l_avenir():
