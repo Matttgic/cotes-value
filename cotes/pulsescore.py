@@ -191,12 +191,13 @@ MARCHES_AVEC_NUL = {"RESULTAT_1N2", "DOUBLE_CHANCE", "DRAW_NO_BET", "HANDICAP_3"
 def _temps_reglementaire(libelle: str) -> bool:
     l = (libelle or "").lower()
     return any(x in l for x in ("t. rég", "tps rég", "temps réglementaire", "temps règlementaire", "regular time",
-                                "regulation", "60 min", "90 min", "(rt)", "hors prolong"))
+                                "regulation", "60 min", "90 min", "(rt)", "hors prolong")) \
+        or bool(re.search(r"prol[^,;]*?\b(?:non|pas)\s+(?:inclu|compt)", l))   # « prolongations non incluses »
 
 
 def _prolongation_incluse(libelle: str) -> bool:
     l = (libelle or "").lower()
-    if re.search(r"prol[^,;]*?inclu", l) and "non inclu" not in l:
+    if re.search(r"prol[^,;]*?inclu", l) and not re.search(r"\b(?:non|pas)\s+(?:inclu|compt)", l):
         return True                       # « prolongations incluses », « Prolongation(s) incluse(s) »…
     return any(x in l for x in ("prolongations incluses", "prolongation incluse", "prol. incl", "incl. ot",
                                 "including overtime", "incl. overtime", "tirs au but inclus", "t.a.b. inc", "(ot)"))
@@ -217,10 +218,15 @@ def periode_match(bookmaker: str, sport: str, marche: str, libelle: str, ligne=N
         return "MATCH"
     if marche in PERIODE_FORCEE.get((bookmaker, sport), {}):
         return PERIODE_FORCEE[(bookmaker, sport)][marche]
-    if _temps_reglementaire(libelle) or marche in MARCHES_AVEC_NUL:
+    if _temps_reglementaire(libelle):
         return "TEMPS_REG"
     if _prolongation_incluse(libelle):
+        # Intitulé explicite, même pour un marché avec nul : Winamax, baseball 12.1.3 « Pari sur le résultat d'un
+        # match (prolongations incluses) », 1, N ou 2 (docs/reglements/winamax.md). Ce 1N2 n'est pas celui des
+        # 9 manches : classé temps réglementaire, il était comparé à tort au 1N2 de Pinnacle.
         return "MATCH"
+    if marche in MARCHES_AVEC_NUL:
+        return "TEMPS_REG"
     if (marche == "HANDICAP" and ligne is not None and abs(ligne) == 0.5
             and (bookmaker, sport) in HANDICAP_DEMI_PROLONGATION):
         return "MATCH"
