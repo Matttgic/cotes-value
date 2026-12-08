@@ -15,7 +15,7 @@ Principe : quand on ne sait pas si une prolongation compte, le marché **n'est p
 
 | Bookmaker | Document | Accès |
 |---|---|---|
-| Winamax | Règlement des paris sportifs, <https://www.winamax.fr/cgu-paris-sportifs> | Lu en entier |
+| Winamax | Règlement des paris sportifs, <https://www.winamax.fr/cgu-paris-sportifs> | Lu en entier ; texte entier gardé le 08/12/2026 ([reglements/textes/winamax-2026-12-08.txt](reglements/textes/winamax-2026-12-08.txt)) |
 | Unibet | Règlement FDJ Online Gaming and Betting France, applicable au 04/12/2026 | Lu en entier (PDF déposé, 08/12/2026 ; [texte](reglements/textes/unibet-2026-12-04.txt)) |
 | NetBet | Règlement des paris sportifs et règles BetBuilder, netbet.fr | Lu en entier |
 | PMU | Règlement PMU des Paris en Ligne du 01/12/2026 | Lu en entier (PDF, 08/12/2026 ; [texte](reglements/textes/pmu-2026-12-01.txt)) |

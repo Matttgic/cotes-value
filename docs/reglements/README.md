@@ -21,7 +21,7 @@ temps réglementaire ; Pinnacle compte la prolongation dans sa 2e mi-temps. Ces 
 
 | Site | Fichier | Lu | Questions ouvertes qui bloquent des comparaisons |
 |---|---|---|---|
-| Winamax | [winamax.md](winamax.md) | 05/10/2026 et 08/12/2026 en entier (page web ; PDF refusé, 403) | 2e mi-temps et 4e quart-temps (basket, football américain) |
+| Winamax | [winamax.md](winamax.md) | 05/10/2026 et 08/12/2026 en entier (page web, puis PDF collé, [texte](textes/winamax-2026-12-08.txt)) | 2e mi-temps (basket, football américain) : non définie |
 | Betclic | [betclic.md](betclic.md) | 08/12/2026, v8.10 du 23/11/2026 ([texte](textes/betclic-fr-2026-11-23.txt)) | — (2e mi-temps et 4e quart-temps du basket hors prolongation, Pinnacle les compte) |
 | Unibet | [unibet.md](unibet.md) | 08/12/2026, version du 04/12/2026 ([texte](textes/unibet-2026-12-04.txt)) | 4e quart-temps |
 | PMU | [pmu.md](pmu.md) | 08/12/2026, version du 01/12/2026 ([texte](textes/pmu-2026-12-01.txt)) | 4e quart-temps |

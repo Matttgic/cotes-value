@@ -88,6 +88,22 @@ def test_hockey_prolongation():
             assert {l["periode"] for l in traduire(ev([tot2]), bm, sp, "t")} == {"MATCH"}
 
 
+def test_resultat_avec_nul_prolongations_incluses():
+    """Winamax, baseball 12.1.3 : « résultat d'un match (prolongations incluses) », 1, N ou 2. Un intitulé explicite
+    l'emporte sur la règle des marchés avec nul (sinon comparé au 1N2 des 9 manches)."""
+    def res(nom):
+        return {"canonicalMarket": "MATCH_RESULT", "period": "FULL_TIME", "rawName": nom,
+                "selections": [sel("HOME", "A", 1.9), sel("DRAW", "Nul", 25.0), sel("AWAY", "B", 2.0)]}
+    def per(nom, sport="baseball"):
+        return {l["periode"] for l in traduire(ev([res(nom)]), "winamax", sport, "t")}
+    assert per("Résultat (prolongations incluses)") == {"MATCH"}
+    assert per("Résultat (hors prolongations)") == {"TEMPS_REG"}
+    assert per("Résultat") == {"TEMPS_REG"}
+    assert per("Résultat (prolongations non incluses)") == {"TEMPS_REG"}
+    assert per("Résultat - les prolongations ne sont pas incluses") == {"TEMPS_REG"}
+    assert per("Résultat (prolongations incluses)", "football_americain") == {"MATCH"}
+
+
 def test_handicap_hockey_prolongation_sans_effet():
     def hc(ligne):
         return {"canonicalMarket": "ASIAN_HANDICAP", "period": "FULL_TIME", "rawName": "Handicap",
