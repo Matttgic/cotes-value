@@ -118,3 +118,13 @@ def test_mise_minimale_4_euros_pour_1000():
     assert MISE_MIN_JEU == 4.0 and mise_conseillee(petit) < 4 <= mise_conseillee(gros)
     assert motif_hors_jeu(petit) == "mise < 4 € (observé)" and motif_hors_jeu(gros) is None
     assert motif_hors_jeu(petit, 2) is None                     # 2 sources : mise doublée, au-dessus de 4 €
+
+
+def test_matchbook_nouveaux_sports_seul_observe():
+    """Matchbook en basket, hockey, football américain (lus depuis le 08/12/2026) : observé seul, joué à 2 références."""
+    from cotes.simulation import motif_hors_jeu
+    p = {**BASE, "reference": "Matchbook", "detecte": "2026-12-09T10:00:00+00:00",
+         "debut": "2026-12-09T18:00:00+00:00", "ecart": 0.08, "sport": "basket"}
+    assert motif_hors_jeu(p) == "Matchbook basket seul (observé)"
+    assert motif_hors_jeu(p, 2) is None
+    assert motif_hors_jeu({**p, "sport": "football"}) is None                 # football et tennis : comme avant

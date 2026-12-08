@@ -45,6 +45,11 @@ PAGE = 1000                     # maximum de l'API
 PAGES_MAX = 3
 CACHE_MAX_S = 3600
 DELAI_S = 20
+# Offre gratuite : un quota de bande passante par jour (« bandwidth_quota »), atteint le 08/12/2026 à 9 h UTC après
+# 251 requêtes football, toutes les 2 min depuis minuit : le reste de la journée (l'après-midi et la soirée
+# européens, où sont la plupart des paris) était sans prix frais. Le nombre de requêtes au moment du refus est
+# gardé (``plafond_requetes``) et la pause est allongée pour étaler ce budget sur 24 h (``MARGE_PLAFOND`` de marge).
+MARGE_PLAFOND = 0.9
 
 # nom commun (cotes/pinnacle.py › SPORTS) -> sport PinnFeed ; volley et handball partagent le même
 SLUGS = {"football": "soccer", "tennis": "tennis", "basket": "basketball", "hockey": "hockey",
@@ -206,11 +211,22 @@ def _etat(chemin: Path | None, maintenant: datetime) -> dict:
     if not isinstance(etat, dict) or etat.get("jour") != jour:
         ancien = etat if isinstance(etat, dict) else {}
         etat = {"jour": jour, "requetes": 0, "lus": ancien.get("lus") or {}}
+        if isinstance(ancien.get("plafond_requetes"), int) and ancien["plafond_requetes"] > 0:
+            etat.update(plafond_requetes=ancien["plafond_requetes"], plafond_le=ancien.get("plafond_le"))
         if ancien.get("bloque_jusqu"):                      # une attente demandée peut passer minuit
             etat.update(bloque_jusqu=ancien["bloque_jusqu"], motif=ancien.get("motif"))
     if not isinstance(etat.get("lus"), dict) or not isinstance(etat.get("requetes"), int):
         etat = {"jour": jour, "requetes": 0, "lus": {}}
     return etat
+
+
+def pause_effective(pause: float, etat: dict, n_sports: int) -> float:
+    """Pause entre deux lectures d'un sport : celle demandée, allongée pour que les requêtes du jour tiennent sous le
+    dernier plafond de bande passante constaté (``plafond_requetes``), réparties sur 24 h."""
+    plafond = etat.get("plafond_requetes")
+    if not isinstance(plafond, int) or isinstance(plafond, bool) or plafond <= 0:
+        return pause
+    return max(pause, 86400 * max(1, n_sports) / (MARGE_PLAFOND * plafond))
 
 
 def collecter(maintenant: datetime | None = None, donnees: Path | None = None, session=None) -> list[dict]:
@@ -234,6 +250,9 @@ def collecter(maintenant: datetime | None = None, donnees: Path | None = None, s
     if bloque is not None and maintenant < bloque:
         ERREURS.append(f"refusé ({etat.get('motif')}) jusqu'à {etat['bloque_jusqu']}")
     hors_offre = etat.setdefault("hors_offre", {})
+    actifs = [s for s in slugs() if hors_offre.get(s) != etat["jour"]]
+    pause = pause_effective(pause, etat, len(actifs))
+    RESUME["pause_s"] = round(pause)
     for slug in (slugs() if bloque is None or maintenant >= bloque else []):
         if hors_offre.get(slug) == etat["jour"]:
             continue
@@ -255,6 +274,8 @@ def collecter(maintenant: datetime | None = None, donnees: Path | None = None, s
             if refus.get("code") == "sport_not_in_plan":   # pas dans l'offre : plus redemandé de la journée
                 hors_offre[slug] = etat["jour"]
             elif refus.get("attente_s"):                    # ip_limit, rate_limited… : attente respectée
+                if refus.get("code") == "bandwidth_quota":   # plafond du jour : la pause s'y ajuste dès demain
+                    etat.update(plafond_requetes=etat["requetes"], plafond_le=etat["jour"])
                 fin = maintenant + timedelta(seconds=min(refus["attente_s"], 86400))
                 etat.update(bloque_jusqu=fin.isoformat(timespec="seconds"), motif=refus.get("code"))
                 break

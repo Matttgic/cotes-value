@@ -30,7 +30,8 @@ _PAR_COUCHE = {
                "cotes.direct.betclic cotes.direct.betfair cotes.direct.draftkings cotes.direct.fanduel "
                "cotes.direct.genybet cotes.direct.horizon cotes.direct.matchbook cotes.direct.netbet cotes.direct.olybet "
                "cotes.direct.pmu cotes.direct.unibet cotes.direct.vbet cotes.direct.winamax cotes.direct.boosts_sites cotes.direct.ws",
-    "domaine": "cotes.controle cotes.comparaison cotes.mouvement cotes.props cotes.surebets cotes.boosts cotes.euria cotes.defis",
+    "domaine": "cotes.controle cotes.comparaison cotes.mouvement cotes.props cotes.surebets cotes.boosts cotes.euria cotes.defis "
+               "cotes.modele_lignes",
     "paris": "cotes.simulation cotes.reglement cotes.mises cotes.props_papier cotes.origine",
     "strategies": "cotes.memo",
     "bilans": "cotes.statistiques cotes.decision cotes.regle_principale cotes.winamax_suivi cotes.filtres_observes cotes.evenements "

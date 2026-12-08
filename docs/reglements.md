@@ -5,6 +5,8 @@ vérifier. Le code concerné est dans `cotes/pulsescore.py` (`REGLE_PAR_DEFAUT`,
 `periode_match`) pour la comparaison, et dans `cotes/reglement.py` (`scores_par_periode`, `_regler_abandon`)
 pour le règlement.
 
+Un fichier par site, avec les questions encore ouvertes : [`docs/reglements/`](reglements/README.md) (08/12/2026).
+
 Principe : quand on ne sait pas si une prolongation compte, le marché **n'est pas comparé** (période
 `MATCH?`). On préfère rater une erreur de cote que parier sur un marché différent de celui de la référence.
 

@@ -1,6 +1,8 @@
 """Matchbook : connecteur public, mêmes seuils de pari que les autres références, hors stratégies."""
 import copy
 import json
+
+import pytest
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -35,6 +37,12 @@ class Session:
     def get(self, url, params=None, timeout=None, headers=None):
         self.appels.append((url, dict(params or {}), dict(headers or {})))
         return self.reponses.pop(0)
+
+
+@pytest.fixture(autouse=True)
+def _sans_autres_sports(monkeypatch):
+    """Identifiants des autres sports déjà connus (aucun) : pas de requête /lookups/sports, sauf test dédié."""
+    monkeypatch.setattr(mb, "_IDS_AUTRES", {"lu": datetime.now(timezone.utc), "ids": {}})
 
 
 def _par(lignes, marche, periode="MATCH", ligne=None):
@@ -278,7 +286,7 @@ def test_matchbook_hors_de_l_ordre_des_references():
 
 
 def test_filtre_reference_et_liste_des_bilans():
-    assert REFERENCES == ["Pinnacle", "Betfair", "Polymarket", "Matchbook", "Smarkets", "Kalshi", "Consensus"]
+    assert REFERENCES == ["Pinnacle", "Betfair", "Polymarket", "Matchbook", "Smarkets", "Kalshi", "Modèle", "Consensus"]
     texte = Path("web/modele.html").read_text()
     assert 'Matchbook:"Matchbook "' in texte
     assert 'champ === "reference" ? [...(D.references || []), ...depuisFiches]' in texte
@@ -336,3 +344,50 @@ def test_cycle_off_shadow_403_et_exception(monkeypatch):
     assert cycle.appliquer_matchbook({"football"}, 36, AVANT_LILLE, journal) == []
     assert journal["matchbook"]["erreurs"] == ["lecture interrompue"]
     assert journal["etapes"]["matchbook"]["ok"] is False
+
+
+def test_autres_sports_lus_par_leur_nom(monkeypatch):
+    """Basket, hockey, football américain (08/12/2026) : identifiants lus dans /lookups/sports, après les deux sports
+    historiques ; un nom absent n'est pas deviné."""
+    monkeypatch.setattr(mb, "_IDS_AUTRES", {"lu": None, "ids": {}})
+    sports = {"sports": [{"id": 15, "name": "Soccer"}, {"id": 4, "name": "Basketball"},
+                         {"id": 77, "name": "Ice Hockey"}, {"id": 5, "name": "Politics"}]}
+    vide = {"total": 0, "events": []}
+    s = Session([Rep(200, vide), Rep(200, vide), Rep(200, sports), Rep(200, vide), Rep(200, vide)])
+    _, info = mb.collecter(session=s, maintenant=AVANT_LILLE, environ={}, pause=(0, 0))
+    chemins = [(a[0].rsplit("/", 1)[-1], a[1].get("sport-ids")) for a in s.appels]
+    assert chemins == [("events", 15), ("events", 9), ("sports", None), ("events", 4), ("events", 77)]
+    assert info["sports"] == ["football", "tennis", "basket", "hockey"]
+    # relu au plus toutes les 12 h : pas de nouvelle requête /lookups/sports
+    s = Session([Rep(200, vide), Rep(200, vide), Rep(200, vide), Rep(200, vide)])
+    mb.collecter(session=s, maintenant=AVANT_LILLE, environ={}, pause=(0, 0))
+    assert [a[1].get("sport-ids") for a in s.appels] == [15, 9, 4, 77]
+
+
+@pytest.mark.parametrize("nom,sport,attendu", [
+    ("Match Odds", "football", ("RESULTAT_1N2", "MATCH")),
+    ("Match Odds", "hockey", ("RESULTAT_1N2", "TEMPS_REG")),        # avec nul : temps réglementaire
+    ("Match Odds", "basket", ("RESULTAT_1N2", "TEMPS_REG")),
+    ("Moneyline", "hockey", ("VAINQUEUR", "MATCH")),               # 2 issues : prolongation comprise
+    ("Moneyline", "basket", ("VAINQUEUR", "MATCH")),
+    ("Total", "basket", ("TOTAL", "MATCH")),
+    ("Handicap", "football_americain", ("HANDICAP", "MATCH")),
+    ("Total", "hockey", None),                                     # règle de prolongation inconnue
+    ("Handicap", "hockey", None),
+    ("Half-time Result", "hockey", None),                          # 3 tiers-temps, pas de mi-temps
+    ("Half-time Result", "basket", ("RESULTAT_1N2", "MT1")),
+    ("1st Half Total", "basket", ("TOTAL", "MT1")),
+    ("Home Team Total Goals", "basket", None),
+    ("Draw No Bet", "hockey", None),
+    ("Inconnu", "basket", None),
+])
+def test_regle_des_autres_sports(nom, sport, attendu):
+    assert mb.regle(nom, sport) == attendu
+
+
+def test_marches_ignores_comptes():
+    ev = copy.deepcopy(LILLE)
+    ev["markets"] = [{**ev["markets"][0], "name": "Total Points"}]
+    ignores = {}
+    assert mb.lignes_brutes([ev], "basket", AVANT_LILLE, ignores=ignores) == []
+    assert ignores == {"basket · Total Points": 1}

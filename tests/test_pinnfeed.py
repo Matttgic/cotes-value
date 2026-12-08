@@ -170,3 +170,30 @@ def test_refus_ip_et_sport_hors_offre(cle, tmp_path, monkeypatch):
     s = Session([])
     lignes = pinnfeed.collecter(MAINTENANT + timedelta(minutes=30), tmp_path, s)
     assert s.appels == [] and len(lignes) == 7 and "refusé (ip_limit)" in pinnfeed.ERREURS[0]
+
+
+def test_plafond_de_bande_passante_etale_les_lectures(cle, tmp_path):
+    """Refus « bandwidth_quota » (08/12/2026, 251 requêtes à 9 h UTC) : le lendemain, la pause étale ce budget sur 24 h."""
+    (tmp_path / "pinnfeed.json").write_text(json.dumps({"jour": "2026-12-07", "requetes": 250, "lus": {}}))
+    s = Session([Reponse({"error": {"code": "bandwidth_quota", "retryAfterMs": 30_000_000}}, 429)])
+    pinnfeed.collecter(MAINTENANT, tmp_path, s)
+    etat = json.loads((tmp_path / "pinnfeed.json").read_text())
+    assert etat["plafond_requetes"] == 251 and etat["motif"] == "bandwidth_quota"
+    # le lendemain : plafond gardé, pause = 86 400 / (0,9 × 251) ≈ 382 s au lieu de 92
+    lendemain = MAINTENANT + timedelta(days=1)
+    doc = {"asOf": "2026-12-08T14:59:30Z", "count": 1, "events": [evenement()]}
+    s = Session([Reponse(doc)])
+    pinnfeed.collecter(lendemain, tmp_path, s)
+    assert len(s.appels) == 1 and pinnfeed.RESUME["pause_s"] == 382
+    s = Session([])
+    pinnfeed.collecter(lendemain + timedelta(seconds=300), tmp_path, s)
+    assert s.appels == []
+    s = Session([Reponse(doc)])
+    pinnfeed.collecter(lendemain + timedelta(seconds=400), tmp_path, s)
+    assert len(s.appels) == 1
+    assert json.loads((tmp_path / "pinnfeed.json").read_text())["plafond_requetes"] == 251
+
+
+def test_pause_effective_sans_plafond():
+    assert pinnfeed.pause_effective(92, {}, 1) == 92
+    assert pinnfeed.pause_effective(600, {"plafond_requetes": 1000}, 1) == 600

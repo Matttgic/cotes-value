@@ -26,6 +26,7 @@ class Contexte:
     defis_lus: object = None                   # relecture des défis lancée pendant la collecte (Future), ou None
     # analyse
     index: dict = field(default_factory=dict)             # association : référence -> match français -> lignes
+    index_modele: dict = field(default_factory=dict)      # lignes estimées par modèle (cotes/modele_lignes.py)
     etat_controle: dict = field(default_factory=dict)
     suspects: dict = field(default_factory=dict)          # matchs suspects du contrôle des intitulés
     opportunites: list = field(default_factory=list)

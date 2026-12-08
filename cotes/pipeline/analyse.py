@@ -6,7 +6,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-from cotes import boosts, comparaison, controle, echecs, historiques, surebets
+from cotes import boosts, comparaison, controle, echecs, historiques, modele_lignes, surebets
 from cotes.depot.json_io import ecrire_json, lire_json
 from cotes.pipeline.contexte import Contexte
 from cotes.pipeline.outils import etape
@@ -42,9 +42,15 @@ def analyser(ctx: Contexte, annexes_apres: bool = False) -> None:
         for l in {l["match_id"]: l for l, *_ in mesures if l["match_id"] in suspects}.values()]
     journal["controle"] = controle.resume(etat_controle) | {"mesures": len(mesures),
                                                             "matchs_suspects": len(suspects)}
-    opportunites = etape("comparaison", journal, comparaison.comparer, francais, references,
-                         index=index, controle=(etat_controle, suspects),
-                         hors_consensus=hors) or []
+    # Lignes à demi-ligne que Pinnacle ne cote pas : cote juste estimée par modèle, table « Modèle » observée,
+    # jamais dans le consensus ni dans le contrôle des intitulés (cotes/modele_lignes.py).
+    index_modele, journal["modele_lignes"] = etape("modele_lignes", journal, modele_lignes.estimer,
+                                                   index, francais) or ({}, {})
+    index_cmp = {**index, modele_lignes.NOM: index_modele} if index_modele else index
+    references_cmp = {**references, modele_lignes.NOM: []} if index_modele else references
+    opportunites = etape("comparaison", journal, comparaison.comparer, francais, references_cmp,
+                         index=index_cmp, controle=(etat_controle, suspects),
+                         hors_consensus=set(hors or ()) | {modele_lignes.NOM}) or []
     if not annexes_apres:
         props_du_cycle(ctx)
     for o in opportunites:           # marqueur de cycle : sert à la persistance (Qwen) et au diagnostic
@@ -70,6 +76,7 @@ def analyser(ctx: Contexte, annexes_apres: bool = False) -> None:
         journal["boosts"] = boosts_du_cycle(donnees, francais, index, journal, controle=(etat_controle, suspects),
                                             lire=ctx.boosts_lus.result if ctx.boosts_lus is not None else None)
     ctx.index, ctx.etat_controle, ctx.opportunites, ctx.suspects = index, etat_controle, opportunites, suspects
+    ctx.index_modele = index_modele
     if not annexes_apres:
         euria_et_defis(ctx)
 
