@@ -1,6 +1,6 @@
 {
  "dernier_cycle": {
-  "debut": "2026-12-09T13:24:40+00:00",
+  "debut": "2026-12-09T13:30:46+00:00",
   "mode": "complet",
   "etapes": {
    "betfair": {
@@ -40,24 +40,36 @@
     "cycle_rapide": true
    },
    "matchbook": {
-    "secondes": 6.1,
+    "secondes": 5.2,
+    "ok": true
+   },
+   "betclic_direct": {
+    "secondes": 5.1,
     "ok": true
    },
    "polymarket": {
-    "secondes": 8.9,
+    "secondes": 8.0,
     "ok": true,
     "degrade": true,
     "erreurs": [
      "dérive : 1 marché presque disparu : hockey HANDICAP MATCH (27% des matchs, 100% d'habitude)",
      "1N2 incomplet ou issues dupliquées : référence rejetée"
-    ]
+    ],
+    "reprise": 2
+   },
+   "pmu_direct": {
+    "secondes": 39.6,
+    "ok": true
    },
    "pinnacle": {
-    "secondes": 44.0,
+    "secondes": 42.7,
     "ok": true,
     "degrade": true,
     "erreurs": [
-     "sport 28 matchups : HTTP 403",
+     "sport 4 matchups : HTTP 403",
+     "sport 34 matchups : HTTP 403",
+     "sport 22 matchups : HTTP 403",
+     "sport 17 matchups : HTTP 403",
      "sport 37 matchups : HTTP 403"
     ]
    },
@@ -66,19 +78,11 @@
     "ok": true
    },
    "netbet": {
-    "secondes": 46.3,
-    "ok": true
-   },
-   "pmu_direct": {
-    "secondes": 51.1,
+    "secondes": 45.8,
     "ok": true
    },
    "winamax_direct": {
-    "secondes": 57.4,
-    "ok": true
-   },
-   "betclic_direct": {
-    "secondes": 66.4,
+    "secondes": 48.4,
     "ok": true
    },
    "unibet_direct": {
@@ -96,15 +100,15 @@
     "cycle_rapide": true
    },
    "association": {
-    "secondes": 2.5,
+    "secondes": 2.7,
     "ok": true
    },
    "modele_lignes": {
-    "secondes": 0.6,
+    "secondes": 0.7,
     "ok": true
    },
    "comparaison": {
-    "secondes": 2.9,
+    "secondes": 2.7,
     "ok": true
    },
    "origine": {
@@ -112,19 +116,19 @@
     "ok": true
    },
    "cotes_cloture": {
-    "secondes": 0.7,
+    "secondes": 0.8,
     "ok": true
    }
   },
   "phases": {
-   "demarrage": 0.3,
-   "hors_cycle_precedent": 0.0,
-   "collecte": 75.8,
-   "analyse": 12.7,
+   "demarrage": 0.2,
+   "hors_cycle_precedent": 1.4,
+   "collecte": 75.7,
+   "analyse": 12.8,
    "prise": 1.5,
    "reglement": 0.0,
-   "sauvegarde": 1.5,
-   "alertes": 2.1
+   "sauvegarde": 0.7,
+   "alertes": 2.7
   },
   "cycle_rapide": true,
   "betfair": {
@@ -151,17 +155,17 @@
    "ok": true,
    "requetes": 6,
    "erreurs": [],
-   "matchs": 183,
-   "lignes": 8069
+   "matchs": 182,
+   "lignes": 8006
   },
   "matchbook_fraicheur": {
-   "lignes": 8069,
-   "source_connue": 8068,
-   "source_inconnue": 1,
+   "lignes": 8006,
+   "source_connue": 8006,
+   "source_inconnue": 0,
    "source_invalide": 0,
    "mouvement_min_s": 0,
-   "mouvement_max_s": 10851,
-   "reception": "2026-12-09T13:24:40+00:00"
+   "mouvement_max_s": 9777,
+   "reception": "2026-12-09T13:30:46+00:00"
   },
   "pinnfeed": {
    "requetes": 0,
@@ -181,13 +185,13 @@
    "seuil_min": 10,
    "seuil_loin_min": 16,
    "proche_h": 2,
-   "age_max_s": 892,
-   "age_min_s": 122,
-   "lignes": 93492,
-   "lignes_perimees": 3531,
+   "age_max_s": 890,
+   "age_min_s": 27,
+   "lignes": 93411,
+   "lignes_perimees": 124,
    "rechauffeur": "ok",
    "rechauffeur_cause": null,
-   "rechauffeur_duree_s": 8.2,
+   "rechauffeur_duree_s": 8.4,
    "rechauffeur_detail": {
     "statuts": {
      "matchups_200": 22,
@@ -197,24 +201,27 @@
     "extrait": null
    },
    "choix_prix": {
-    "head_200": 61,
-    "choisi_autre": 4,
-    "head_403": 3,
-    "ortho_refusee": 2,
-    "complement": 4,
-    "complement_marches": 904,
+    "head_200": 55,
+    "choisi_autre": 2,
+    "complement": 5,
+    "complement_marches": 972,
     "choisi_fixe": 3,
-    "reprise_403": 2,
-    "matchups_sans_speciaux": 2,
+    "head_403": 3,
+    "reprise_403": 5,
+    "matchups_sans_speciaux": 5,
+    "ortho_refusee": 2,
     "sport_vide": 3
    }
   },
   "polymarket_flux": {
-   "jetons": 465,
-   "utilises": 329
+   "jetons": 447,
+   "utilises": 324
   },
   "reprise": {
-   "actif": true
+   "actif": true,
+   "Polymarket": {
+    "flechettes": 2
+   }
   },
   "sports_francais": {
    "source": "cycle précédent",
@@ -239,71 +246,19 @@
    "plus_chez_les_references": []
   },
   "betclic_proches": {
-   "proches": 4,
+   "proches": 0,
    "relances": 0,
    "proches_non_lus": 0,
    "proches_vides": 0
   },
   "unibet_rotation": {
    "secondaires": 63,
-   "depart": 55,
-   "lances": 31,
+   "depart": 56,
+   "lances": 30,
    "props": 7,
    "requetes": 79
   },
-  "betclic_onglets": {
-   "basket": {
-    "Le Top": 59,
-    "Marqueurs": 20,
-    "Points *": 59,
-    "Résultats *": 59,
-    "Statistiques joueurs": 20
-   },
-   "football": {
-    "Buts *": 70,
-    "Joueurs": 68,
-    "Le Top": 70,
-    "Résultats *": 70,
-    "Score exact": 70,
-    "Stats équipes et joueurs": 61,
-    "SuperSub": 64,
-    "⚡ Fast": 61
-   },
-   "football_americain": {
-    "Joueurs": 1,
-    "Le Top": 1,
-    "Points *": 1,
-    "Résultats *": 1,
-    "Touchdowns / Field Goals": 1
-   },
-   "handball": {
-    "Buteurs": 3,
-    "Buts *": 12,
-    "Le Top": 12,
-    "Résultats *": 12
-   },
-   "hockey": {
-    "Buteurs": 22,
-    "Buts *": 23,
-    "Le Top": 23,
-    "Résultats *": 23
-   },
-   "tennis": {
-    "Jeux *": 3,
-    "Le Top": 3,
-    "Points & Service": 3,
-    "Résultats *": 3,
-    "Sets *": 3,
-    "⚡ Fast": 3
-   },
-   "volley": {
-    "Joueurs": 1,
-    "Le Top": 42,
-    "Points *": 42,
-    "Résultats *": 42,
-    "Sets *": 42
-   }
-  },
+  "betclic_onglets": {},
   "netbet_controle": {
    "ok": true,
    "seuil_relatif": 0.15,
@@ -313,8 +268,8 @@
      "match": "Castellón – Eibar",
      "source": "Pinnacle",
      "cote_netbet": 1.43,
-     "cote_reference": 1.565,
-     "ecart_relatif": 0.0863,
+     "cote_reference": 1.559,
+     "ecart_relatif": 0.0826,
      "aberrant": false
     },
     {
@@ -344,17 +299,17 @@
     {
      "match": "Atlético Nacional – Once Caldas",
      "source": "Pinnacle",
-     "cote_netbet": 1.61,
+     "cote_netbet": 1.58,
      "cote_reference": 1.73,
-     "ecart_relatif": 0.0693,
+     "ecart_relatif": 0.0867,
      "aberrant": false
     },
     {
      "match": "Atlético Nacional – Once Caldas",
      "source": "PMU",
-     "cote_netbet": 1.61,
+     "cote_netbet": 1.58,
      "cote_reference": 1.61,
-     "ecart_relatif": 0.0,
+     "ecart_relatif": 0.0186,
      "aberrant": false
     }
    ],
@@ -404,19 +359,17 @@
    "reference_seule": true
   },
   "fraicheur_prematch": {
-   "pinnacle_premiere_lecture": "2026-12-09T13:24:52+00:00",
-   "pinnacle_derniere_lecture": "2026-12-09T13:25:20+00:00",
+   "pinnacle_premiere_lecture": "2026-12-09T13:30:57+00:00",
+   "pinnacle_derniere_lecture": "2026-12-09T13:31:26+00:00",
    "books_premiere_lecture": "2026-12-09T12:58:13+00:00",
-   "books_derniere_lecture": "2026-12-09T13:24:41+00:00",
-   "ecart_enveloppe_secondes": 1627.0
+   "books_derniere_lecture": "2026-12-09T13:30:47+00:00",
+   "ecart_enveloppe_secondes": 1993.0
   },
   "historique_cotes": {
-   "lignes": 1207
+   "lignes": 306
   },
   "marches_inconnus": {
-   "betclic": 3399,
-   "pmu": 1168,
-   "betclic-issues": 36
+   "pmu": 1168
   },
   "smarkets_cache": {
    "reutilise": false,
@@ -440,32 +393,32 @@
    "alerte_envoyee": false
   },
   "controle": {
-   "conforme": 521,
+   "conforme": 520,
    "a_verifier": 4,
    "non_conforme": 8,
-   "mesures": 26598,
+   "mesures": 26814,
    "matchs_suspects": 0
   },
   "modele_lignes": {
-   "lignes": 6004,
+   "lignes": 6077,
    "par_modele": {
-    "poisson": 1886,
-    "normale": 4118
+    "poisson": 1955,
+    "normale": 4122
    },
-   "matchs": 389
+   "matchs": 392
   },
   "mouvement": {
    "actif": true,
-   "ancres": 15183,
-   "mesures": 4481,
-   "annotees": 0,
-   "figees": 0
+   "ancres": 15213,
+   "mesures": 10333,
+   "annotees": 1,
+   "figees": 1
   },
   "surebets": {
    "surebets": 0,
    "suspects": 0,
    "verifies": 0,
-   "familles": 11549
+   "familles": 11462
   },
   "origine": {},
   "reglement": false,
@@ -474,18 +427,18 @@
    "dernier_reglement": "2026-12-09T12:37:53+00:00"
   },
   "controle_publie": false,
-  "fin": "2026-12-09T13:26:11+00:00",
+  "fin": "2026-12-09T13:32:17+00:00",
   "cotes": {
-   "francaises": 92426,
-   "pinnacle": 93492,
-   "polymarket": 13819,
+   "francaises": 92419,
+   "pinnacle": 93411,
+   "polymarket": 13682,
    "smarkets": 0,
-   "matchbook": 8069,
+   "matchbook": 8006,
    "betfair": 0
   },
-  "matchs_francais": 1285,
-  "opportunites": 31,
-  "opportunites_suspectes": 0,
+  "matchs_francais": 1284,
+  "opportunites": 33,
+  "opportunites_suspectes": 1,
   "nouveaux_paris": 0,
   "surveillance": {
    "problemes": 1,
@@ -496,30 +449,6 @@
   }
  },
  "historique": [
-  {
-   "debut": "2026-12-09T08:27:14+00:00",
-   "mode": "complet",
-   "opportunites": 36,
-   "nouveaux_paris": 3
-  },
-  {
-   "debut": "2026-12-09T08:28:33+00:00",
-   "mode": "complet",
-   "opportunites": 36,
-   "nouveaux_paris": 0
-  },
-  {
-   "debut": "2026-12-09T08:29:37+00:00",
-   "mode": "complet",
-   "opportunites": 36,
-   "nouveaux_paris": 0
-  },
-  {
-   "debut": "2026-12-09T08:31:08+00:00",
-   "mode": "complet",
-   "opportunites": 38,
-   "nouveaux_paris": 0
-  },
   {
    "debut": "2026-12-09T08:32:47+00:00",
    "mode": "complet",
@@ -1700,6 +1629,30 @@
    "debut": "2026-12-09T13:24:40+00:00",
    "mode": "complet",
    "opportunites": 31,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-09T13:26:15+00:00",
+   "mode": "complet",
+   "opportunites": 34,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-09T13:27:56+00:00",
+   "mode": "complet",
+   "opportunites": 34,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-09T13:29:29+00:00",
+   "mode": "complet",
+   "opportunites": 33,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-09T13:30:46+00:00",
+   "mode": "complet",
+   "opportunites": 33,
    "nouveaux_paris": 0
   }
  ],
