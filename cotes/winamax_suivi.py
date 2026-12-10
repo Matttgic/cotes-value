@@ -8,12 +8,15 @@ paris : une mesure, dans ``donnees/winamax_suivi.json``.
 
 Mesure : CLV contre la clôture Pinnacle lue dans les 30 min avant le match, une par cote française (la première
 détection, comme la règle), moyenne et erreur type par match (``protocole.moyenne_par_match``).
+
+Résultat (ajouté le 10/12/2026) : chaque value est réglée avec les scores des paris (cotes/pipeline/reglement.py),
+à une mise fictive de ``MISE`` € ; le bilan dit ce qu'aurait rapporté une mise par cote. Toujours aucun pari.
 """
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from . import simulation
+from . import reglement, simulation
 from .statistiques import moyenne_par_match
 
 FICHIER = "winamax_suivi.json"
@@ -22,6 +25,7 @@ BOOKMAKER = "Winamax"
 REVOIR_LE = "2026-12-05"
 Z95 = 1.96
 CLOS_APRES_H = 1        # plus de lecture de clôture une heure après le coup d'envoi
+MISE = 10.0             # mise fictive du bilan, par cote (la mise fixe des paris) : rien n'est joué
 CHAMPS = ("id", "reference", "detecte", "bookmaker", "sport", "ligue", "match_id", "domicile", "exterieur", "debut",
           "marche", "periode", "ligne", "issue", "joueur", "pari", "cote", "cote_juste", "ecart", "statut",
           "cote_juste_cloture", "clv", "cloture_lue", "clv_minimum", "cote_juste_cloture_pinnacle",
@@ -71,6 +75,46 @@ def clv(p: dict) -> float | None:
     return p["cote"] / juste - 1
 
 
+def a_regler(suivi: list[dict], maintenant: datetime) -> list[tuple[dict, dict]]:
+    """Values notées sans résultat dont le match a commencé : (entrée, copie au format d'un pari en cours, mise de
+    ``MISE`` €) pour cotes/resultats.py et cotes/reglement.py. L'entrée ne change qu'avec ``reporter``."""
+    out = []
+    for e in suivi or []:
+        if not isinstance(e, dict) or "resultat" in e or not all(e.get(k) for k in (
+                "id", "match_id", "sport", "marche", "periode", "issue", "cote")):
+            continue
+        debut = simulation._heure(e.get("debut"))
+        if debut and debut.tzinfo and debut <= maintenant:
+            out.append((e, {"ligne": None, "joueur": None, **e, "statut": "en_cours", "mise": MISE}))
+    return out
+
+
+def reporter(paires: list[tuple[dict, dict]]) -> int:
+    """Recopie sur chaque entrée le règlement de sa copie (``a_regler``) ; renvoie le nombre d'entrées réglées."""
+    n = 0
+    for e, q in paires:
+        if q.get("statut") in reglement.GAIN:
+            e.update(resultat=q["statut"], gain=q["gain"], regle_le=q["regle_le"])
+            n += 1
+    return n
+
+
+def resultat(suivi: list[dict]) -> dict:
+    """Ce qu'aurait rapporté ``MISE`` € sur chaque cote française (la première détection, comme le bilan des paris
+    uniques), une fois le match commencé : réglées, gagnées, gain net, ROI ; les autres sont en attente."""
+    notees = [p for p in suivi if isinstance(p, dict)]
+    premiers = simulation.premiers_par_selection(notees)
+    uniques = [p for p in notees if id(p) in premiers]
+    reglees = [p for p in uniques if p.get("resultat") in reglement.GAIN and isinstance(p.get("gain"), (int, float))]
+    net = round(sum(p["gain"] for p in reglees), 2)
+    mises = MISE * len(reglees)                     # remboursées comprises, comme le ROI du site (statsBU)
+    return {"mise": MISE, "uniques": len(uniques), "reglees": len(reglees),
+            "gagnees": sum(p["resultat"] in ("gagne", "demi_gagne") for p in reglees),
+            "perdues": sum(p["resultat"] in ("perdu", "demi_perdu") for p in reglees),
+            "net": net, "roi": round(net / mises, 5) if mises else None,
+            "en_attente": sum("resultat" not in p and p.get("statut") == "clos" for p in uniques)}
+
+
 def bilan(suivi: list[dict]) -> dict:
     """CLV Pinnacle des values closes, une par cote française (première détection), avec son intervalle à 95 %."""
     clos = [p for p in suivi if isinstance(p, dict) and p.get("statut") == "clos"]
@@ -78,7 +122,8 @@ def bilan(suivi: list[dict]) -> dict:
     mesures = [(c, p["match_id"]) for p in clos if id(p) in premiers and (c := clv(p)) is not None]
     out = {"bookmaker": BOOKMAKER, "depuis": DEBUT, "revoir_le": REVOIR_LE, "notees": len(suivi),
            "en_cours": sum(p.get("statut") == "en_cours" for p in suivi if isinstance(p, dict)),
-           "closes": len(clos), "n": len(mesures), "matchs": 0, "moyenne": None, "ic95": None, "p": None}
+           "closes": len(clos), "n": len(mesures), "matchs": 0, "moyenne": None, "ic95": None, "p": None,
+           "resultat": resultat(suivi)}
     if mesures:
         m = moyenne_par_match([c for c, _ in mesures], [k for _, k in mesures])
         out.update(matchs=m["matchs"], moyenne=round(m["moyenne"], 5), p=m["p"])

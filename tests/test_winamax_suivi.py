@@ -83,3 +83,57 @@ def test_cycle_ecrit_le_suivi_et_ne_bloque_jamais(tmp_path):
     journal = {"echecs": []}
     suivre_winamax(tmp_path, [], None, set(), T, journal)               # justes illisibles : erreur notée, pas levée
     assert "erreur" in journal["winamax_suivi"]
+
+
+# Résultat à 10 € fictifs (ajouté le 10/12/2026) : réglé comme un pari, jamais compté dans les paris.
+def _notee(**k):
+    return {"id": "wx1", "reference": "Pinnacle", "detecte": LU, "bookmaker": "Winamax", "sport": "football",
+            "match_id": "winamax|1", "domicile": "Arsenal", "exterieur": "Chelsea", "debut": DEBUT.isoformat(),
+            "marche": "RESULTAT_1N2", "periode": "MATCH", "issue": "DOM", "cote": 2.1, "statut": "clos", **k}
+
+
+def test_a_regler_copie_au_format_d_un_pari():
+    suivi = [_notee(), _notee(id="wx2", debut=(T + timedelta(days=2)).isoformat()), _notee(id="wx3", resultat="perdu")]
+    paires = W.a_regler(suivi, DEBUT + timedelta(hours=3))
+    assert [e["id"] for e, _ in paires] == ["wx1"]                     # match pas commencé ou déjà réglé : non
+    e, q = paires[0]
+    assert q["statut"] == "en_cours" and q["mise"] == W.MISE and q["ligne"] is None
+    assert e["statut"] == "clos" and "mise" not in e                     # l'entrée ne change qu'au report
+
+
+def test_value_reglee_par_le_pari_frere_puis_bilan(tmp_path):
+    from cotes.pipeline.reglement import regler_winamax
+    suivi = [_notee()]
+    frere = {"id": "p1", "bookmaker": "PMU", "sport": "football", "match_id": "pmu|9", "domicile": "Arsenal",
+             "exterieur": "Chelsea", "debut": DEBUT.isoformat(), "statut": "perdu", "gain": -10,
+             "preuve_reglement": {"origine": "automatique", "sources": ["espn"], "scores": {"MATCH": [2, 1]}}}
+    maintenant = DEBUT + timedelta(hours=4)
+    out = regler_winamax(tmp_path, suivi, W.a_regler(suivi, maintenant), [frere], [], {}, maintenant)
+    assert out == {"a_regler": 1, "regles": 1, "meme_pari": 0, "par_match_frere": 1}
+    assert suivi[0]["resultat"] == "gagne" and suivi[0]["gain"] == 11.0 and suivi[0]["statut"] == "clos"
+    assert json.loads((tmp_path / W.FICHIER).read_text())[0]["resultat"] == "gagne"
+    r = W.bilan(suivi)["resultat"]
+    assert r["reglees"] == 1 and r["gagnees"] == 1 and r["net"] == 11.0 and abs(r["roi"] - 1.1) < 1e-5
+    assert W.a_regler(suivi, maintenant) == []                         # réglée une fois pour toutes
+
+
+def test_bilan_une_mise_par_cote_rembourse_compris():
+    suivi = [_notee(resultat="gagne", gain=11.0),
+             _notee(id="wx1b", reference="Polymarket", detecte="2026-11-26T11:59:30+00:00", resultat="gagne", gain=11.0),
+             _notee(id="wx2", match_id="winamax|2", resultat="rembourse", gain=0.0),
+             _notee(id="wx3", match_id="winamax|3", resultat="perdu", gain=-10.0),
+             _notee(id="wx4", match_id="winamax|4")]
+    r = W.resultat(suivi)
+    assert r["uniques"] == 4 and r["reglees"] == 3 and r["gagnees"] == 1 and r["perdues"] == 1
+    assert r["net"] == 1.0 and abs(r["roi"] - 1 / 30) < 1e-5 and r["en_attente"] == 1
+    assert W.resultat([])["roi"] is None
+
+
+def test_meme_cote_reglee_comme_pari_reprise_telle_quelle(tmp_path):
+    from cotes.pipeline.reglement import regler_winamax
+    suivi = [_notee(cote=3.0)]
+    pari = {**_notee(id="p1", cote=2.9), "statut": "demi_gagne", "gain": 4.5}   # Winamax repris le 01/12
+    maintenant = DEBUT + timedelta(hours=4)
+    out = regler_winamax(tmp_path, suivi, W.a_regler(suivi, maintenant), [pari], [], {}, maintenant)
+    assert out["meme_pari"] == 1 and out["regles"] == 1
+    assert suivi[0]["resultat"] == "demi_gagne" and suivi[0]["gain"] == 10.0     # 10 € × 0,5 × (3,0 − 1)

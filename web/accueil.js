@@ -65,6 +65,17 @@ function texteSuiviWinamax(w) {
   const ic=w.ic95 ? ` [${pct(w.ic95[0])} ; ${pct(w.ic95[1])}]` : '';
   return `CLV Winamax depuis le ${depuis} : <b class="${signe(w.moyenne)}">${pct(w.moyenne)}</b>${ic} sur ${w.n} cote${w.n>1?'s':''} (${w.matchs} match${w.matchs>1?'s':''}). À revoir le ${revoir}.`;
 }
+// Bilan des values Winamax notées (cotes/winamax_suivi.py › resultat) : mise fictive fixe, en euros tels quels
+// (jamais ramenée à la bankroll : rien n'est joué), une par cote comme les paris uniques.
+function texteBilanWinamax(w) {
+  const r=w && w.resultat;
+  if(!r) return '';
+  const mise=`${Math.round(r.mise)} € fictifs par cote`, attente=r.en_attente ? ` · ${r.en_attente} en attente de résultat` : '';
+  if(!r.reglees) return `Bilan (${mise}) : aucune value réglée pour l'instant${attente}.`;
+  const net=(r.net>0?'+':'')+Number(r.net).toFixed(2).replace('.',',')+' €';
+  return `Bilan (${mise}) : <b class="${signe(r.net)}">${net}</b> · ROI <b class="${signe(r.roi)}">${pct(r.roi)}</b>`
+    +` · ${r.reglees} réglée${r.reglees>1?'s':''}, ${r.gagnees} gagnée${r.gagnees>1?'s':''}${attente}.`;
+}
 // Zones de l'accueil tirées du catalogue des prises : « en chargement » tant qu'il manque (aria-busy, comme les onglets
 // qui attendent donnees.json), puis un message si la connexion l'a empêché. Vrai quand l'accueil doit s'arrêter là.
 function accueilEnAttente(attente, echec) {
@@ -96,6 +107,7 @@ function rendreAccueil() {
   document.getElementById('acc-winamax-n').textContent=winamax.length ? String(winamax.length) : '';
   document.getElementById('acc-winamax').innerHTML=winamax.length ? winamax.map(ligneAccueilPari).join('')
     : '<p class="aide">Aucune value Winamax au dernier relevé.</p>';
+  document.getElementById('acc-winamax-bilan').innerHTML=texteBilanWinamax(D.winamax_suivi);
   document.getElementById('acc-winamax-clv').innerHTML=texteSuiviWinamax(D.winamax_suivi);
   // Catalogue des prises encore en route (catalogue.json, web/modele.html › chargerCatalogue) : les chiffres tirés des
   // paris attendent (aria-busy), sans rien noter pour la visite suivante (comparerChiffres) ; le reste est déjà là.

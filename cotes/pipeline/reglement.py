@@ -8,6 +8,7 @@ from pathlib import Path
 
 from cotes import euria, flashscore, livescore, propline, reglement, resultats_nhl, scores365, theodds, thesportsdb
 from cotes import resultats as resultats_mod
+from cotes import winamax_suivi
 from cotes.depot.json_io import ecrire_json, lire_json
 from cotes.pipeline.contexte import Contexte
 from cotes.pipeline.outils import charger_paris, etape, signaler
@@ -112,6 +113,40 @@ def _regler_milieux(donnees: Path, doc: dict, milieux: list[dict], enregistremen
     return {"a_regler": len(milieux), "regles": regles}
 
 
+def regler_winamax(donnees: Path, suivi: list[dict], paires: list[tuple[dict, dict]], paris: list[dict],
+                   enregistrements: list, manuels: dict, maintenant: datetime) -> dict:
+    """Règle les values Winamax notées (``winamax_suivi.a_regler``) comme des paris, puis réécrit
+    ``winamax_suivi.json``. Même cote déjà réglée comme pari (Winamax repris le 01/12/2026) : son statut tel quel ;
+    sinon les résultats lus pour ce cycle et ceux des paris réglés sur le même match (``par_freres``)."""
+    cle = lambda p: tuple(p.get(c) for c in ("match_id", "marche", "periode", "ligne", "issue", "joueur"))
+    regles_paris = {cle(p): p["statut"] for p in paris if p.get("statut") in reglement.GAIN}
+    wx, repris = [], 0
+    for _, q in paires:
+        statut = regles_paris.get(cle(q))
+        if statut:
+            q.update(statut=statut, gain=reglement.gain(statut, q["mise"], q["cote"]),
+                     regle_le=maintenant.isoformat(timespec="seconds"))
+            repris += 1
+        else:
+            wx.append(q)
+    resultats = {}
+    for p in wx:
+        if p["match_id"] not in resultats and (r := resultats_mod.consensus(p, enregistrements, maintenant)):
+            resultats[p["match_id"]] = r
+    for p in wx:
+        r = resultats.get(p["match_id"])
+        if r and (p.get("periode") in reglement.SOUS_PERIODES or p.get("marche") == "HALF_TIME_FULL_TIME"):
+            resultats[p["match_id"]] = resultats_mod.completer_periodes(p, r, enregistrements)
+    ids_wx = {p["match_id"] for p in wx}
+    freres = {k: v for k, v in resultats_mod.par_freres(paris + wx, resultats, maintenant).items() if k in ids_wx}
+    resultats.update(freres)
+    reglement.appliquer(wx, resultats, manuels, maintenant)
+    regles = winamax_suivi.reporter(paires)
+    if regles:
+        ecrire_json(donnees / winamax_suivi.FICHIER, suivi)
+    return {"a_regler": len(paires), "regles": regles, "meme_pari": repris, "par_match_frere": len(freres)}
+
+
 def effectuer_reglement(paris, donnees: Path, maintenant: datetime, journal: dict, mode_reglement: str) -> bool:
     # Le règlement ne lit pas Smarkets : les cotes de l'échange ne servent pas à solder un pari.
     # 4. règlement : ESPN, LiveScore, Flashscore, NHL et les secours, plus les résultats
@@ -129,16 +164,21 @@ def effectuer_reglement(paris, donnees: Path, maintenant: datetime, journal: dic
         if not isinstance(doc_euria, dict):
             doc_euria = {}
         milieux = euria.a_regler([e for e in doc_euria.get("episodes_milieux") or [] if isinstance(e, dict)], maintenant)
+        # values Winamax notées sans pari (cotes/winamax_suivi.py) : réglées avec les mêmes scores, mise fictive
+        suivi_wx = lire_json(donnees / winamax_suivi.FICHIER, [])
+        suivi_wx = suivi_wx if isinstance(suivi_wx, list) else []
+        paires_wx = winamax_suivi.a_regler(suivi_wx, maintenant)
+        wx = [q for _, q in paires_wx]
         # Les corrections vérifiées sont disponibles sans nouvelle requête réseau.
         reglement.appliquer(paris, {}, manuels, maintenant)
         enregistrements = []
-        for sport, depuis in resultats_mod.a_lire(paris + milieux, maintenant).items():
+        for sport, depuis in resultats_mod.a_lire(paris + milieux + wx, maintenant).items():
             n = len(resultats_mod.ERREURS_ESPN)
             enregistrements += etape(f"resultats_espn_{sport}", journal, resultats_mod.lire_espn,
                                      sport, depuis, datetime.now(timezone.utc)) or []
             signaler(journal, f"resultats_espn_{sport}", resultats_mod.ERREURS_ESPN[n:])
         # LiveScore : gratuit, sans clé (football, hockey, basket, tennis)
-        for sport, depuis in livescore.a_lire(paris + milieux, maintenant).items():
+        for sport, depuis in livescore.a_lire(paris + milieux + wx, maintenant).items():
             n = len(livescore.ERREURS)
             enregistrements += etape(f"resultats_livescore_{sport}", journal, livescore.lire, sport,
                                      livescore.jours_a_lire(depuis, maintenant)) or []
@@ -156,14 +196,15 @@ def effectuer_reglement(paris, donnees: Path, maintenant: datetime, journal: dic
         # Flashscore : secours gratuit pour ce qu'aucune source n'a validé, et seule source du volley, du handball
         # et du rugby sans PulseScore (une source seule ne règle qu'après 24 h : cotes/resultats.py)
         restants = [p for p in paris if p["statut"] in ("en_cours", "a_regler") and p["match_id"] not in resultats]
-        for sport, jours in flashscore.jours_a_lire(restants + milieux, maintenant).items():
+        restants_wx = [p for p in wx if not resultats_mod.consensus(p, enregistrements, maintenant)]
+        for sport, jours in flashscore.jours_a_lire(restants + milieux + restants_wx, maintenant).items():
             n = len(flashscore.ERREURS)
             enregistrements += etape(f"resultats_flashscore_{sport}", journal, flashscore.lire, sport, jours,
                                      maintenant) or []
             signaler(journal, f"resultats_flashscore_{sport}", flashscore.ERREURS[n:])
         # 365Scores : deuxième avis gratuit pour le basket, le volley, le handball et le rugby (score final seul).
         # Deux sources d'accord règlent tout de suite ; en désaccord, le pari attend une saisie à la main.
-        for sport, jours in scores365.jours_a_lire(restants + milieux, maintenant).items():
+        for sport, jours in scores365.jours_a_lire(restants + milieux + restants_wx, maintenant).items():
             n = len(scores365.ERREURS)
             enregistrements += etape(f"resultats_365scores_{sport}", journal, scores365.lire, sport, jours,
                                      maintenant) or []
@@ -235,6 +276,9 @@ def effectuer_reglement(paris, donnees: Path, maintenant: datetime, journal: dic
                     and (d := resultats_mod.reporte(p, enregistrements))}
         journal["resultats"]["reportes"] = len(reportes)
         reglement.appliquer(paris, resultats, manuels, maintenant, reportes)
+        if paires_wx:
+            journal["winamax_reglement"] = etape("winamax_reglement", journal, regler_winamax, donnees, suivi_wx,
+                                                 paires_wx, paris, enregistrements, manuels, maintenant)
         # pourquoi les paris « à régler » ne se règlent pas (pour le diagnostic)
         vus = set()
         journal["resultats"]["non_regles"] = [
