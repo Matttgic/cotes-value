@@ -1,6 +1,6 @@
 {
  "dernier_cycle": {
-  "debut": "2026-12-11T20:11:06+00:00",
+  "debut": "2026-12-11T20:16:40+00:00",
   "mode": "complet",
   "etapes": {
    "betfair": {
@@ -40,19 +40,36 @@
     "cycle_rapide": true
    },
    "matchbook": {
-    "secondes": 7.2,
+    "secondes": 7.8,
+    "ok": true
+   },
+   "betclic_direct": {
+    "secondes": 10.4,
     "ok": true
    },
    "polymarket": {
-    "secondes": 18.9,
+    "secondes": 15.2,
     "ok": true
    },
    "pmu_direct": {
-    "secondes": 42.4,
+    "secondes": 37.6,
+    "ok": true
+   },
+   "pinnacle": {
+    "secondes": 38.7,
+    "ok": true,
+    "degrade": true,
+    "erreurs": [
+     "sport 27 matchups : HTTP 403",
+     "sport 37 matchups : HTTP 403"
+    ]
+   },
+   "pinnfeed": {
+    "secondes": 0.3,
     "ok": true
    },
    "netbet": {
-    "secondes": 44.2,
+    "secondes": 44.3,
     "ok": true,
     "degrade": true,
     "erreurs": [
@@ -60,30 +77,12 @@
      "budget"
     ]
    },
-   "pinnacle": {
-    "secondes": 47.2,
-    "ok": true,
-    "degrade": true,
-    "erreurs": [
-     "sport 22 matchups : HTTP 403",
-     "sport 17 matchups : HTTP 403",
-     "sport 37 matchups : HTTP 403"
-    ]
-   },
-   "pinnfeed": {
-    "secondes": 3.6,
-    "ok": true
-   },
    "winamax_direct": {
-    "secondes": 59.0,
+    "secondes": 52.7,
     "ok": true
    },
    "unibet_direct": {
-    "secondes": 70.5,
-    "ok": true
-   },
-   "betclic_direct": {
-    "secondes": 73.1,
+    "secondes": 56.8,
     "ok": true
    },
    "smarkets": {
@@ -97,11 +96,11 @@
     "ok": true
    },
    "modele_lignes": {
-    "secondes": 1.6,
+    "secondes": 1.3,
     "ok": true
    },
    "comparaison": {
-    "secondes": 4.4,
+    "secondes": 3.6,
     "ok": true
    },
    "origine": {
@@ -115,13 +114,13 @@
   },
   "phases": {
    "demarrage": 0.3,
-   "hors_cycle_precedent": 2.2,
-   "collecte": 80.0,
-   "analyse": 21.6,
-   "prise": 2.1,
+   "hors_cycle_precedent": 0.0,
+   "collecte": 63.6,
+   "analyse": 19.1,
+   "prise": 2.3,
    "reglement": 0.0,
-   "sauvegarde": 0.8,
-   "alertes": 2.0
+   "sauvegarde": 0.9,
+   "alertes": 1.9
   },
   "cycle_rapide": true,
   "betfair": {
@@ -148,41 +147,40 @@
    "ok": true,
    "requetes": 7,
    "erreurs": [],
-   "matchs": 247,
-   "lignes": 10405
+   "matchs": 245,
+   "lignes": 10310
   },
   "matchbook_fraicheur": {
-   "lignes": 10405,
-   "source_connue": 10388,
+   "lignes": 10310,
+   "source_connue": 10308,
    "source_inconnue": 0,
-   "source_invalide": 17,
+   "source_invalide": 2,
    "mouvement_min_s": 0,
-   "mouvement_max_s": 29230,
-   "reception": "2026-12-11T20:11:06+00:00"
+   "mouvement_max_s": 29564,
+   "reception": "2026-12-11T20:16:40+00:00"
   },
   "pinnfeed": {
-   "requetes": 2,
-   "lus": [
+   "requetes": 0,
+   "lus": [],
+   "rejoues": [
     "soccer"
    ],
-   "rejoues": [],
    "lignes": 7684,
    "pause_s": 368,
-   "quota_restant": "752",
    "requetes_jour": 248,
    "erreurs": [],
    "marches_pinnfeed": 3402,
    "marches_lus": 3402,
-   "age_median_s": 33
+   "age_median_s": 354
   },
   "pinnacle_fraicheur": {
    "seuil_min": 10,
    "seuil_loin_min": 16,
    "proche_h": 2,
-   "age_max_s": 875,
-   "age_min_s": 135,
-   "lignes": 130991,
-   "lignes_perimees": 450,
+   "age_max_s": 805,
+   "age_min_s": 69,
+   "lignes": 130941,
+   "lignes_perimees": 5475,
    "rechauffeur": "ok",
    "rechauffeur_cause": null,
    "rechauffeur_duree_s": 8.1,
@@ -195,21 +193,21 @@
     "extrait": null
    },
    "choix_prix": {
-    "head_200": 70,
-    "choisi_autre": 4,
-    "complement": 4,
-    "complement_marches": 1262,
-    "head_403": 3,
+    "head_200": 51,
+    "choisi_autre": 3,
+    "complement": 6,
+    "complement_marches": 2516,
+    "head_403": 4,
     "ortho_refusee": 2,
-    "choisi_fixe": 1,
-    "reprise_403": 3,
-    "matchups_sans_speciaux": 3,
+    "choisi_fixe": 2,
+    "reprise_403": 2,
+    "matchups_sans_speciaux": 2,
     "sport_vide": 2
    }
   },
   "polymarket_flux": {
-   "jetons": 192,
-   "utilises": 170
+   "jetons": 183,
+   "utilises": 174
   },
   "reprise": {
    "actif": true
@@ -244,60 +242,38 @@
    ]
   },
   "betclic_proches": {
-   "proches": 3,
+   "proches": 0,
    "relances": 0,
    "proches_non_lus": 0,
    "proches_vides": 0
   },
   "unibet_rotation": {
    "secondaires": 63,
-   "depart": 47,
+   "depart": 14,
    "lances": 32,
    "props": 7,
-   "requetes": 85
+   "requetes": 80
   },
   "betclic_onglets": {
    "basket": {
-    "Le Top": 35,
-    "Marqueurs": 21,
-    "Points *": 35,
-    "Résultats *": 35,
-    "Statistiques joueurs": 21
+    "Le Top": 2,
+    "Points *": 2,
+    "Résultats *": 2
    },
    "football": {
-    "Buts *": 140,
-    "Joueurs": 134,
-    "Le Top": 140,
-    "Résultats *": 140,
-    "Score exact": 140,
-    "Stats équipes et joueurs": 81,
-    "SuperSub": 114,
-    "⚡ Fast": 87
-   },
-   "handball": {
-    "Buts *": 9,
-    "Le Top": 9,
-    "Résultats *": 9
-   },
-   "hockey": {
-    "Buteurs": 15,
-    "Buts *": 45,
-    "Le Top": 45,
-    "Résultats *": 45
+    "Buts *": 6,
+    "Joueurs": 6,
+    "Le Top": 6,
+    "Résultats *": 6,
+    "Score exact": 6,
+    "SuperSub": 6,
+    "⚡ Fast": 6
    },
    "rugby": {
-    "Essais": 7,
-    "Handicap": 11,
-    "Joueurs": 7,
-    "Le Top": 11,
-    "Points/Score": 10,
-    "Résultats *": 11
-   },
-   "volley": {
-    "Le Top": 29,
-    "Points *": 29,
-    "Résultats *": 29,
-    "Sets *": 29
+    "Handicap": 2,
+    "Le Top": 2,
+    "Points/Score": 2,
+    "Résultats *": 2
    }
   },
   "netbet_controle": {
@@ -351,20 +327,19 @@
    "reference_seule": true
   },
   "fraicheur_prematch": {
-   "pinnacle_premiere_lecture": "2026-12-11T20:11:19+00:00",
-   "pinnacle_derniere_lecture": "2026-12-11T20:11:59+00:00",
+   "pinnacle_premiere_lecture": "2026-12-11T20:11:59+00:00",
+   "pinnacle_derniere_lecture": "2026-12-11T20:17:15+00:00",
    "books_premiere_lecture": "2026-12-11T19:06:53+00:00",
-   "books_derniere_lecture": "2026-12-11T20:11:08+00:00",
-   "ecart_enveloppe_secondes": 3906.0
+   "books_derniere_lecture": "2026-12-11T20:16:42+00:00",
+   "ecart_enveloppe_secondes": 4222.0
   },
   "historique_cotes": {
-   "lignes": 409
+   "lignes": 293
   },
   "marches_inconnus": {
-   "betclic": 4462,
+   "betclic": 26,
    "winamax": 10,
-   "betclic-issues": 62,
-   "pmu": 1257
+   "pmu": 1142
   },
   "smarkets_cache": {
    "reutilise": false,
@@ -381,21 +356,21 @@
    "conforme": 516,
    "a_verifier": 5,
    "non_conforme": 8,
-   "mesures": 40502,
+   "mesures": 39932,
    "matchs_suspects": 0
   },
   "modele_lignes": {
-   "lignes": 9100,
+   "lignes": 9125,
    "par_modele": {
-    "poisson": 6308,
-    "normale": 2792
+    "poisson": 6341,
+    "normale": 2784
    },
-   "matchs": 603
+   "matchs": 597
   },
   "mouvement": {
    "actif": true,
-   "ancres": 25232,
-   "mesures": 24220,
+   "ancres": 24715,
+   "mesures": 22663,
    "annotees": 3,
    "figees": 0
   },
@@ -403,7 +378,7 @@
    "surebets": 0,
    "suspects": 0,
    "verifies": 0,
-   "familles": 15976
+   "familles": 15884
   },
   "origine": {},
   "reglement": false,
@@ -412,17 +387,17 @@
    "dernier_reglement": "2026-12-11T19:46:34+00:00"
   },
   "controle_publie": false,
-  "fin": "2026-12-11T20:12:51+00:00",
+  "fin": "2026-12-11T20:18:06+00:00",
   "cotes": {
-   "francaises": 131181,
-   "pinnacle": 130991,
-   "polymarket": 20873,
+   "francaises": 130786,
+   "pinnacle": 130941,
+   "polymarket": 21056,
    "smarkets": 0,
-   "matchbook": 10405,
+   "matchbook": 10310,
    "betfair": 0
   },
-  "matchs_francais": 1313,
-  "opportunites": 43,
+  "matchs_francais": 1310,
+  "opportunites": 50,
   "opportunites_suspectes": 0,
   "nouveaux_paris": 0,
   "surveillance": {
@@ -434,24 +409,6 @@
   }
  },
  "historique": [
-  {
-   "debut": "2026-12-11T13:22:58+00:00",
-   "mode": "complet",
-   "opportunites": 80,
-   "nouveaux_paris": 18
-  },
-  {
-   "debut": "2026-12-11T13:24:25+00:00",
-   "mode": "complet",
-   "opportunites": 63,
-   "nouveaux_paris": 0
-  },
-  {
-   "debut": "2026-12-11T13:26:19+00:00",
-   "mode": "complet",
-   "opportunites": 71,
-   "nouveaux_paris": 0
-  },
   {
    "debut": "2026-12-11T13:28:49+00:00",
    "mode": "complet",
@@ -1638,6 +1595,24 @@
    "debut": "2026-12-11T20:11:06+00:00",
    "mode": "complet",
    "opportunites": 43,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-11T20:12:55+00:00",
+   "mode": "complet",
+   "opportunites": 49,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-11T20:14:56+00:00",
+   "mode": "complet",
+   "opportunites": 51,
+   "nouveaux_paris": 0
+  },
+  {
+   "debut": "2026-12-11T20:16:40+00:00",
+   "mode": "complet",
+   "opportunites": 50,
    "nouveaux_paris": 0
   }
  ],
