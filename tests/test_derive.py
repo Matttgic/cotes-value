@@ -1,4 +1,4 @@
-"""Dérive des sources : volume, marchés disparus, non reconnus, cotes figées, alerte (cotes/derive.py)."""
+"""Dérive des sources : volume, marchés disparus, non reconnus, cotes figées (cotes/derive.py)."""
 from datetime import datetime, timedelta, timezone
 
 from cotes import derive, surveillance
@@ -196,34 +196,15 @@ def test_mesures_du_cycle_ecarte_pannes_caches_et_sources_coupees():
     assert "inconnus" not in m["pinnacle"] and m["pinnacle"]["empreinte"] == 0
 
 
-class Reponse:
-    status = 200
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        return False
-
-
-def test_alerte_une_fois_puis_nouvel_essai_si_l_envoi_echoue(tmp_path, monkeypatch):
+def test_derive_sans_notification_pushover(tmp_path, monkeypatch):
+    # Marché/volume perdu : visible sur la page Santé (étape dégradée), mais aucun Pushover.
     monkeypatch.setenv("MEMOIRE_CHEMIN", str(tmp_path / "memoire"))
-    env = {"PUSHOVER_APP_TOKEN": "jeton", "PUSHOVER_USER_KEY": "cle"}
-    envois = []
-
-    def ouvrir(requete, timeout=0):
-        envois.append(requete.data.decode())
-        if len(envois) == 1:
-            raise OSError("réseau")
-        return Reponse()
-
     etapes = {"pmu_direct": {"ok": True}}
     resumes = []
     for i, l in enumerate([variees(40, i) for i in range(14)] + [variees(12, i) for i in range(7)]):
         m = derive.mesures_du_cycle(etapes, {"pmu": l}, {})
-        resumes.append(derive.mettre_a_jour(tmp_path, m, T0 + timedelta(minutes=5 * i), env, ouvrir))
-    assert [r["alerte_envoyee"] for r in resumes[17:]] == [False, True, False, False]
-    assert len(envois) == 2 and "PMU" in envois[1] and "Source+qui+d%C3%A9rive" in envois[1]
+        resumes.append(derive.mettre_a_jour(tmp_path, m, T0 + timedelta(minutes=5 * i)))
+    assert all("alerte_envoyee" not in r for r in resumes)
     assert resumes[-1]["etapes"] == {"pmu_direct": ["dérive : 72 cotes, 240 d'habitude"]}
     assert (tmp_path / "memoire" / "derive_sources.json.gz").exists()
     assert "erreur" in derive.mettre_a_jour(tmp_path, None, T0)        # ne lève jamais

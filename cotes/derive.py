@@ -19,8 +19,8 @@ bouge pas ; au bout de ``ADOPTION_MIN`` le nouveau niveau devient l'habitude (ch
 Tout est en minutes, jamais en cycles : mêmes durées sur GitHub (5 min) et sur le serveur en direct (1 min).
 
 L'état vit dans la mémoire de travail (cotes/memoire.py, ``derive_sources``), hors de la branche « donnees » ;
-perdu, il se réapprend en une heure. Une anomalie marque l'étape « dégradée » (page Santé, journal d'incidents) et
-envoie un message Pushover, une fois par source et par signal. Aucun pari n'est bloqué. Ne lève jamais.
+perdu, il se réapprend en une heure. Une anomalie marque l'étape « dégradée » (page Santé, journal d'incidents),
+sans notification Pushover : seuls les paris alertent sur Pushover. Aucun pari n'est bloqué. Ne lève jamais.
 """
 from __future__ import annotations
 
@@ -29,10 +29,8 @@ import os
 import zlib
 from collections import defaultdict
 from datetime import datetime, timedelta
-from urllib.request import urlopen
 
 from . import memoire
-from .echecs import alerter_pushover
 from .temps import instant_utc
 
 FICHIER = "derive_sources"
@@ -236,8 +234,8 @@ def suivre(etat: dict, mesures: dict[str, dict], maintenant: datetime) -> tuple[
     return suivant, constats
 
 
-# Sources jouées (références et bookmakers de STRATEGIE.md) : seules celles-ci déclenchent une alerte Pushover
-# et un incident de dérive. Les sources observées (Smarkets, OlyBet, Vbet) restent mesurées dans ``constats`` sans bruit.
+# Sources jouées (références et bookmakers de STRATEGIE.md) : seules celles-ci déclenchent un incident de dérive
+# (page Santé). Les sources observées (Smarkets, OlyBet, Vbet) restent mesurées dans ``constats`` sans bruit.
 SOURCES_ALERTEES = frozenset({"pinnacle", "polymarket", "matchbook", "pmu", "unibet-fr", "netbet", "betclic", "winamax"})
 
 
@@ -245,15 +243,6 @@ def messages(constats: dict[str, list[dict]]) -> dict[str, list[str]]:
     """{étape du journal: [texte]} pour marquer les étapes dégradées (page Santé, journal d'incidents)."""
     return {ETAPES[s]: [PREFIXE + c["detail"] for c in vus]
             for s, vus in constats.items() if s in ETAPES and s in SOURCES_ALERTEES}
-
-
-def envoyer(constats: dict[str, list[dict]], env=None, ouvrir=urlopen) -> bool:
-    """Un message Pushover pour les constats nouveaux des sources jouées. Faux si rien n'est parti."""
-    lignes = [f"{NOMS.get(s, s)} : {c['detail']} (depuis {str(c['depuis'])[11:16]} UTC)"
-              for s, vus in constats.items() if s in SOURCES_ALERTEES for c in vus if c.get("nouveau")]
-    if not lignes:
-        return False
-    return alerter_pushover(f"Source qui dérive ({len(lignes)})", "\n".join(lignes), env, ouvrir)
 
 
 def mesures_du_cycle(etapes: dict, lignes_par_source: dict[str, list], releve_inconnus: dict | None = None,
@@ -274,21 +263,14 @@ def mesures_du_cycle(etapes: dict, lignes_par_source: dict[str, list], releve_in
     return out
 
 
-def mettre_a_jour(donnees, mesures: dict[str, dict], maintenant: datetime, env=None, ouvrir=urlopen) -> dict:
-    """Lit l'état, juge le cycle, alerte, réécrit l'état. Rend le résumé publié dans le journal de cycle."""
+def mettre_a_jour(donnees, mesures: dict[str, dict], maintenant: datetime) -> dict:
+    """Lit l'état, juge le cycle, réécrit l'état. Rend le résumé publié dans le journal de cycle.
+
+    Aucune notification Pushover : la dérive se voit sur la page Santé et dans le journal d'incidents."""
     try:
         etat = memoire.lire(donnees, FICHIER, {}, ancien_aussi=False)
         suivant, constats = suivre(etat, mesures, maintenant)
-        nouveaux = sum(1 for s, vus in constats.items() if s in SOURCES_ALERTEES for c in vus if c.get("nouveau"))
-        envoye = bool(nouveaux) and envoyer(constats, env, ouvrir)
-        if nouveaux and not envoye:         # pas parti : nouvel essai au cycle suivant
-            for source, vus in constats.items():
-                if source not in SOURCES_ALERTEES:
-                    continue
-                for c in vus:
-                    if c.get("nouveau"):
-                        suivant[source]["alertes"].pop(c["genre"], None)
         memoire.ecrire(donnees, FICHIER, suivant, retirer_ancien=False)
-        return {"sources": len(mesures), "constats": constats, "etapes": messages(constats), "alerte_envoyee": envoye}
+        return {"sources": len(mesures), "constats": constats, "etapes": messages(constats)}
     except Exception as e:  # noqa: BLE001
         return {"sources": 0, "constats": {}, "etapes": {}, "erreur": type(e).__name__}

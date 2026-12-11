@@ -781,7 +781,7 @@ def collecter(ctx: Contexte) -> None:
         # avant la fin du flux Orbit. Hors du contrôle de conformité des intitulés, comme les autres bourses.
         references["Betfair"] = bf_lignes
     # Dérive des sources (cotes/derive.py) : volume anormal, marchés disparus ou non reconnus, cotes figées.
-    # Une anomalie marque l'étape dégradée (page Santé, journal d'incidents) et alerte ; aucun pari n'est bloqué.
+    # Une anomalie marque l'étape dégradée (page Santé, journal d'incidents), sans Pushover ; aucun pari n'est bloqué.
     if mode == "complet":
         par_source = {"pinnacle": pin, "polymarket": poly, "smarkets": sm_lignes, "matchbook": mb_lignes}
         for l in francais:
