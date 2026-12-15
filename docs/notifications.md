@@ -1,4 +1,6 @@
-# Notifications Chrome — Cotes Value
+# Notifications — Cotes Value
+
+> Les notifications du navigateur ne sont plus proposées. Utilisez le bloc Pushover dans l’onglet Notifications. Les instructions Chrome ci-dessous sont conservées comme référence historique.
 
 Dans Chrome sur Android, ouvrir l'onglet **Notifications**, cocher les stratégies,
 puis **Activer les notifications** et accepter la permission Chrome. Le bouton

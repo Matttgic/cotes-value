@@ -102,12 +102,12 @@ def test_historique_des_cotes_en_echec_est_note(tmp_path, monkeypatch, capsys):
     assert "::warning title=Non bloquant %3A historique_cotes::OSError: disque plein" in capsys.readouterr().out
 
 
-def test_alertes_chrome_en_echec_code_1_annonce_et_note(tmp_path):
+def test_alertes_pushover_en_echec_code_1_annonce_et_note(tmp_path):
     donnees = tmp_path / "donnees"
     donnees.mkdir()
     (donnees / "paris.json").write_text("[]", encoding="utf-8")
     (donnees / "etat.json").write_text(json.dumps({"dernier_cycle": {}}), encoding="utf-8")
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("ACTIONS_ID_TOKEN", "PUSHOVER", "ALERTE_WEBHOOK"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("ACTIONS_ID_TOKEN", "PUSHOVER", "ALERTE_WEBHOOK", "SERVEUR_DIRECT"))}
 
     def lancer():
         return subprocess.run([sys.executable, "scripts/envoyer_notifications.py", "--donnees", str(donnees),
@@ -116,25 +116,25 @@ def test_alertes_chrome_en_echec_code_1_annonce_et_note(tmp_path):
     # 1. plantage du script (fichier manquant) : traceback et code 1 comme avant, mais annoncé et noté
     r = lancer()
     assert r.returncode == 1 and "Traceback" in r.stderr
-    assert "::warning title=Non bloquant %3A alertes_chrome::FileNotFoundError" in r.stdout
-    # 2. envoi refusé (pas d'identité GitHub Actions hors CI) : code 1 inchangé (continue-on-error), annoncé et noté
+    assert "::warning title=Non bloquant %3A alertes_pushover::FileNotFoundError" in r.stdout
+    # 2. Sans identité GitHub, le canal Chrome ne peut plus échouer ni produire de 401.
     (donnees / "opportunites_actuelles.json").write_text("[]", encoding="utf-8")
     r = lancer()
-    assert r.returncode == 1, r.stderr
-    assert "::warning title=Non bloquant %3A alertes_chrome::Identité GitHub Actions indisponible" in r.stdout
+    assert r.returncode == 0, r.stderr
+    assert "::warning" not in r.stdout
     etat = json.loads((donnees / "etat.json").read_text(encoding="utf-8"))
-    assert etat["echecs_recents"]["total"] == 2 and etat["dernier_cycle"] == {}
-    assert [e["etape"] for e in etat["echecs_recents"]["liste"]] == ["alertes_chrome"] * 2
+    assert etat["echecs_recents"]["total"] == 1 and etat["dernier_cycle"] == {}
+    assert [e["etape"] for e in etat["echecs_recents"]["liste"]] == ["alertes_pushover"]
 
 
 def test_workflow_garde_continue_on_error_et_signale_l_echec():
     import yaml
     wf = yaml.safe_load((RACINE / ".github/workflows/collecte.yml").read_text(encoding="utf-8"))
     steps = wf["jobs"]["cycle"]["steps"]
-    i = next(i for i, s in enumerate(steps) if s.get("name") == "Envoyer les nouvelles alertes Chrome")
-    assert steps[i]["continue-on-error"] is True and steps[i]["id"] == "alertes_chrome"
+    i = next(i for i, s in enumerate(steps) if s.get("name") == "Envoyer les nouvelles alertes Pushover")
+    assert steps[i]["continue-on-error"] is True and steps[i]["id"] == "alertes_pushover"
     suivant = steps[i + 1]
-    assert suivant["if"] == "steps.alertes_chrome.outcome == 'failure'"
+    assert suivant["if"] == "steps.alertes_pushover.outcome == 'failure'"
     assert "::warning" in suivant["run"] and "secrets" not in json.dumps(suivant)
 
 

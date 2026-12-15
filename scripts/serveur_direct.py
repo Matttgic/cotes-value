@@ -6,7 +6,7 @@ Boucle continue, à la place de la chaîne GitHub Actions (5 minutes, parfois re
   d'un cycle ou d'un règlement GitHub en cours, puis reprise de leurs données ;
 - chaque cycle (au plus un par ``PERIODE_S``, 60 s par défaut) : collecte, comparaison, paris, puis alertes
   Pushover tout de suite (python -m cotes cycle, puis alertes ; stratégies du bloc « Alertes
-  Pushover » du site). Les alertes Chrome restent réservées à GitHub Actions (le service exige son identité) ;
+  Pushover » du site).
 - toutes les ``PUBLICATION_S`` (300 s) : règlement (effectif une fois par heure), battement, un commit et un push
   de « donnees », puis publication du site par le workflow site.yml ;
 - toutes les heures : mise à jour du code (``git pull --ff-only``) ; si le code a changé, le programme s'arrête et

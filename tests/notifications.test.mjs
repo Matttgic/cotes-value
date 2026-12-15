@@ -86,19 +86,6 @@ test('abonnement expiré supprimé sans réessayer les autres paris du même app
   const r=await handler(req('dispatch',{generated_at:iso(now),alertes:[alert,{...alert,id:'c'.repeat(64)}]}));
   assert.equal(r.status,200);assert.equal(removed,1);assert.equal(sent,1);
 });
-test('le service worker refuse les doublons et les notifications périmées',async()=>{
-  const handlers={},seen=new Set(),shown=[];
-  const ctx={Date,self:{addEventListener:(type,fn)=>{handlers[type]=fn;},
-    registration:{showNotification:async(...a)=>shown.push(a)}}};
-  vm.createContext(ctx);vm.runInContext(readFileSync(new URL('../web/sw.js',import.meta.url),'utf8'),ctx);
-  ctx.claim=async id=>{if(seen.has(id)) return false;seen.add(id);return true;};
-  async function push(data) {let work;handlers.push({data:{json:()=>data},waitUntil:p=>{work=p;}});await work;}
-  const packet={id:'a'.repeat(64),title:'PMU 2,00',body:'Test',debut:iso(Date.now()+3600000),expires_at:iso(Date.now()+300000)};
-  await push(packet);await push(packet);assert.equal(shown.length,1);
-  await push({...packet,id:'b'.repeat(64),expires_at:iso(Date.now()-1)});assert.equal(shown.length,1);
-  await push({...packet,id:'c'.repeat(64),debut:'invalide'});assert.equal(shown.length,1);
-});
-
 test('M3 Max 3 est un choix distinct, sans abonnement automatique',()=>{
   const a={...alert,strategies:['m3_structure'],labels:['M3 Max 3'],validations:{m3_structure:iso(now-30000)}};
   assert.ok(validAlert(a,now));
@@ -155,12 +142,20 @@ test('une requête UTF-8 découpée en milieu de caractère reste valide',async(
   assert.equal(r.status,200);
 });
 
-test('le service worker ne crée aucun cache réseau et les requêtes privées évitent le cache',()=>{
-  const handlers={};const ctx={self:{addEventListener:(type,fn)=>{handlers[type]=fn;}}};
+test('le worker n’affiche plus de push et se désinscrit à la mise à jour',async()=>{
+  const handlers={}, actions=[];
+  const registration={
+    pushManager:{getSubscription:async()=>({unsubscribe:async()=>actions.push('abonnement')})},
+    getNotifications:async()=>[{close:()=>actions.push('notification')}],
+    unregister:async()=>actions.push('worker'),
+  };
+  const ctx={self:{registration,addEventListener:(type,fn)=>{handlers[type]=fn;}}};
   vm.createContext(ctx);vm.runInContext(readFileSync(new URL('../web/sw.js',import.meta.url),'utf8'),ctx);
-  assert.equal(handlers.fetch,undefined);
-  const code=readFileSync(new URL('../web/notifications.js',import.meta.url),'utf8');
-  assert.ok(code.includes("method:'POST',cache:'no-store',credentials:'omit'"));
+  for(const type of ['push','notificationclick','fetch']) assert.equal(handlers[type],undefined);
+  let fin;
+  handlers.activate({waitUntil:p=>{fin=p;}});
+  await fin;
+  assert.deepEqual(actions,['abonnement','notification','worker']);
 });
 
 test('le lien du match n\'est transmis que s\'il est sûr',async()=>{
@@ -185,23 +180,6 @@ test('la notification envoyée porte l\'adresse du match, ou rien',async()=>{
   assert.equal((await run('https://www.winamax.fr/paris-sportifs/match/1')).url,'https://www.winamax.fr/paris-sportifs/match/1');
   assert.equal('url' in await run('http://www.winamax.fr/x'),false);
   assert.equal('url' in await run(undefined),false);
-});
-
-test('toucher la notification ouvre le match chez le bookmaker, le bouton ouvre le site',async()=>{
-  const handlers={},ouvertes=[];
-  const ctx={URL,Date,self:{addEventListener:(type,fn)=>{handlers[type]=fn;},
-    registration:{scope:'https://matttgic.github.io/cotes-value/',showNotification:async(...a)=>ouvertes.push(['montree',...a])},
-    clients:{matchAll:async()=>[],openWindow:async u=>{ouvertes.push(['ouverte',u]);},claim:async()=>{}}}};
-  vm.createContext(ctx);vm.runInContext(readFileSync(new URL('../web/sw.js',import.meta.url),'utf8'),ctx);
-  const clic=async(action,url)=>{let work;handlers.notificationclick({action,notification:{close(){},data:{id:'a'.repeat(64),url}},waitUntil:p=>{work=p;}});await work;};
-  await clic('', 'https://www.betclic.fr/football-s1/x-c1/y-m2');
-  await clic('site','https://www.betclic.fr/football-s1/x-c1/y-m2');
-  await clic('', 'https://evil.example/x');
-  await clic('', null);
-  assert.deepEqual(ouvertes.map(o=>o[1]),['https://www.betclic.fr/football-s1/x-c1/y-m2',
-    'https://matttgic.github.io/cotes-value/?alerte='+'a'.repeat(64)+'#paris',
-    'https://matttgic.github.io/cotes-value/?alerte='+'a'.repeat(64)+'#paris',
-    'https://matttgic.github.io/cotes-value/?alerte='+'a'.repeat(64)+'#paris']);
 });
 
 test('GitHub lit le choix Pushover, sinon les cases des appareils Chrome, sans rien d\'autre',async()=>{

@@ -163,11 +163,11 @@ jobs:
 
       # Non bloquante (continue-on-error), mais visible : le script annonce l'échec (::warning::) et l'ajoute à
       # etat.json › echecs_recents (page Santé) ; l'étape suivante l'annonce aussi s'il s'est arrêté avant.
-      - name: Envoyer les nouvelles alertes Chrome
-        id: alertes_chrome
+      - name: Envoyer les nouvelles alertes Pushover
+        id: alertes_pushover
         continue-on-error: true
         env:
-          # Pushover (envoyé avant Chrome) : inactif sans les deux secrets ET sans stratégie cochée.
+          # Pushover : inactif sans les deux secrets ET sans stratégie cochée.
           # Stratégies : celles cochées sur le site (fonction cv-notifications redéployée). PUSHOVER_STRATEGIES, si elle est
           # remplie (clés séparées par des virgules, liste : scripts/envoyer_notifications.py --strategies), les remplace.
           PUSHOVER_APP_TOKEN: ${{ secrets.PUSHOVER_APP_TOKEN }}
@@ -178,9 +178,9 @@ jobs:
           PUSHOVER_BANKROLL: ${{ vars.PUSHOVER_BANKROLL || '1000' }}
         run: python -m cotes alertes --donnees donnees --flux notifications-rapides.json
 
-      - name: Signaler un échec des alertes Chrome
-        if: steps.alertes_chrome.outcome == 'failure'
-        run: echo "::warning title=Alertes Chrome (non bloquant)::Envoi en échec ; détail dans le journal de l'étape précédente et dans etat.json › echecs_recents (page Santé)."
+      - name: Signaler un échec des alertes Pushover
+        if: steps.alertes_pushover.outcome == 'failure'
+        run: echo "::warning title=Alertes Pushover (non bloquant)::Envoi en échec ; détail dans le journal de l'étape précédente et dans etat.json › echecs_recents (page Santé)."
 
       # Toujours, même si le push échoue plus bas : un cycle suivant ne renvoie pas les mêmes alertes.
       - name: Copier les alertes déjà envoyées

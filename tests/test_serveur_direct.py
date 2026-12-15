@@ -154,7 +154,7 @@ def test_installation_service_et_configuration_coherents():
     # toutes les variables que GitHub passe au cycle et aux alertes existent aussi sur le serveur
     collecte = yaml.safe_load((racine / ".github/workflows/collecte.yml").read_text(encoding="utf-8"))
     etapes = collecte["jobs"]["cycle"]["steps"]
-    for nom in ("Cycle (collecte, comparaison, paris, site)", "Envoyer les nouvelles alertes Chrome"):
+    for nom in ("Cycle (collecte, comparaison, paris, site)", "Envoyer les nouvelles alertes Pushover"):
         env = next(s for s in etapes if s.get("name") == nom)["env"]
         manquantes = {k for k in env if k not in cles and k not in ("REPRISE_CHEMIN", "MEMOIRE_CHEMIN")}
         assert not manquantes, manquantes

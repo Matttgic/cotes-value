@@ -68,7 +68,6 @@ def test_paris_json_lu_une_seule_fois(tmp_path, monkeypatch):
     monkeypatch.setattr(E, "preparer", lambda d, **kw: vus.setdefault("preparer", kw["paris_bruts"])
                         or {"generated_at": "2026-10-30T00:00:00+00:00", "alertes": []})
     monkeypatch.setattr(E, "pushover", lambda d, f, env=None, paris=None: vus.setdefault("pushover", paris) or {})
-    monkeypatch.setattr(E, "transmettre", lambda f: {"envoye": 0})
     E.envoyer_et_journaliser(tmp_path, tmp_path / "notifications.json")
     assert len(lectures) == 1
     assert vus["preparer"] is vus["pushover"]
@@ -78,11 +77,10 @@ def test_paris_json_illisible_chacun_relit_comme_avant(tmp_path, monkeypatch):
     vus = {}
     monkeypatch.setattr(E, "preparer", lambda d, **kw: vus.setdefault("preparer", kw["paris_bruts"])
                         or {"generated_at": "2026-10-30T00:00:00+00:00", "alertes": []})
-    monkeypatch.setattr(E, "transmettre", lambda f: {"envoye": 0})
     E.envoyer_et_journaliser(tmp_path, tmp_path / "notifications.json")   # pas de paris.json : pas de levée
     assert vus["preparer"] is None
     journal = json.loads((tmp_path / "notifications_diagnostic.json").read_text())["cycles"][-1]
-    assert "webhook" not in journal and journal["resultat"] == {"envoye": 0}
+    assert "webhook" not in journal and journal["resultat"] == {"ok": True, "envoyees": 0}
 
 
 def test_client_une_session_par_fil_sans_cookie():

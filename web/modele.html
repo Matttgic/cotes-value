@@ -327,31 +327,12 @@
     <p class="aide" id="pushover-aide">Choisis-le à ton premier enregistrement : lui seul permet de modifier ton choix. À resaisir sur un autre appareil.</p>
     <p><button class="btn" id="pushover-sauver">Enregistrer pour Pushover</button></p>
     <p class="aide" id="pushover-message" role="status" aria-live="polite"></p>
-    <div class="cache"><h3 class="bu-titre">Notifications Chrome (facultatif)</h3>
-    <div class="carte notif-appareil">
-      <p id="notif-etat" role="status" aria-live="polite">Vérification de cet appareil…</p>
-      <div class="notif-boutons"><button class="btn" id="notif-activer">Activer les notifications</button>
-        <button class="btn secondaire" id="notif-test" disabled>Envoyer un test</button>
-        <button class="btn secondaire" id="notif-arreter" hidden>Désactiver</button></div>
-    </div>
-    <h3 class="bu-titre">Rapidité des alertes</h3>
-    <div class="bu-table notif-rapidite" id="notif-rapidite"></div>
-    <h3 class="bu-titre">Me prévenir pour</h3>
-    <label class="notif-filtre"><input type="checkbox" data-filtre="notif-strategies"> Activées seulement</label>
-    <fieldset class="carte" id="notif-strategies"><legend>Stratégies à suivre</legend></fieldset>
-    <p><button class="btn" id="notif-sauver" disabled>Enregistrer mes choix</button></p>
-    <p class="aide" id="notif-message" role="status" aria-live="polite"></p>
-    </div>
-    <h3 class="bu-titre">Dernières alertes</h3>
+    <h3 class="bu-titre">Derniers signaux préparés</h3>
     <div class="bu-table" id="notif-dernieres"></div>
     <p class="aide">Un pari pris par trois stratégies = une seule alerte. Vérifie la cote avant de miser : elle a pu bouger.</p>
-    <details class="mode-emploi"><summary>Délais et derniers envois</summary><div id="notif-diagnostic"></div><p class="aide">Une réponse du service Push ne confirme pas la réception sur le téléphone. Chrome, le réseau et l’économie de batterie peuvent retarder l’affichage. L’heure de réception API ne certifie pas l’heure de mise à jour interne du fournisseur.</p></details>
-    <details class="aide"><summary>Si tu ne reçois rien</summary>
-      <p>Utilise Chrome sur Android et autorise les notifications du site et de Chrome dans les paramètres du téléphone.
-      L’économie de batterie, une coupure réseau ou un arrêt forcé de Chrome peuvent retarder les alertes.
-      Un plafond quotidien atteint ou aucune nouvelle sélection peuvent aussi expliquer l’absence d’alerte.</p>
-      <p>Les préférences concernent cet appareil. Elles sont conservées avec un identifiant aléatoire et son abonnement de notification ;
-      aucun compte ni adresse e-mail n’est demandé. Désactiver supprime l’abonnement du serveur.</p>
+    <details class="mode-emploi"><summary>Délais et derniers envois</summary>
+      <div class="bu-table notif-rapidite" id="notif-rapidite"></div><div id="notif-diagnostic"></div>
+      <p class="aide">Un envoi accepté par Pushover ne confirme pas sa réception sur le téléphone.</p>
     </details>
   </section>
   <section class="onglet" id="o-regler">
@@ -1504,7 +1485,6 @@ rendreDiffere("controle", rendreSante);
 // « #paris?ref=Smarkets » : la page est avant le ?, la référence est appliquée au filtre des paris uniques.
 const ancreDepart = lireAncre();
 const depart = ancreDepart.page || lire("onglet") || "accueil";
-__NOTIFICATIONS_JS__
 __JOURNAL_JS__
 __PUSHOVER_JS__
 __VOYANT_JS__
