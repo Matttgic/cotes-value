@@ -125,7 +125,7 @@ def alertes_du_cycle(donnees: Path, flux: Path, journal: dict) -> None:
     try:
         bilan = envoi.envoyer_et_journaliser(donnees, flux)
         if not bilan.get("ok"):
-            envoi.signaler_echec(donnees, bilan.get("erreur") or "Envoi des alertes Chrome en échec")
+            envoi.signaler_echec(donnees, bilan.get("erreur") or "Envoi Pushover en échec")
         journal["alertes_du_cycle"] = {"ok": bool(bilan.get("ok"))}
     except Exception as e:  # noqa: BLE001 - une alerte ratée ne fait pas tomber le cycle
         envoi.signaler_echec(donnees, e)

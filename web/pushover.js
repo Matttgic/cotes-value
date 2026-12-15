@@ -56,7 +56,7 @@
     defini=!!d.defini;choisies=new Set(d.strategies||[]);
     if(defini && typeof suiviPushover==='function') {suiviPushover(choisies);if(typeof rendreMesStrategies==='function') rendreMesStrategies();}
     etat.textContent=defini?`Choix enregistré : ${choisies.size} stratégie${choisies.size>1?'s':''}.`:
-      'Aucun choix enregistré : Pushover suit pour l’instant les cases de l’abonnement Chrome, s’il existe.';
+      'Aucun choix enregistré pour Pushover. Coche les stratégies à recevoir.';
   } catch {etat.textContent='Choix indisponible pour le moment. Recharge la page pour réessayer.';sauver.disabled=true;}
   dessiner();
   sauver.onclick=async()=>{

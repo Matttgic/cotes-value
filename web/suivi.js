@@ -118,9 +118,7 @@ const suiviJourParis = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', {tim
 const suiviLire = () => { try { return JSON.parse(lire(CLE_SUIVI) || '{}') || {}; } catch { return {}; } };
 const suiviPeriode = () => { try { return JSON.parse(lire(CLE_PERIODE) || '{}') || {}; } catch { return {}; } };
 
-// Appelées par Notifications (coche enregistrée, arrêt) ; `since` : début de l'abonnement connu du serveur.
-// Les stratégies choisies pour Pushover comptent aussi : elles sont gardées à part (CLE_SUIVI_PUSHOVER) et réunies à
-// celles de l'abonnement Chrome, pour qu'une coche ou un arrêt de l'un n'arrête pas le suivi de l'autre.
+// Conserve les périodes de suivi entre deux enregistrements des choix Pushover.
 const CLE_SUIVI_PUSHOVER = 'cv-suivi-pushover-v1';
 const DEBUT_PUSHOVER_SITE = Date.parse('2026-10-25T12:44:00Z');       // choix Pushover lu depuis le site
 const suiviPushoverLire = () => { try { const l = JSON.parse(lire(CLE_SUIVI_PUSHOVER) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
@@ -131,14 +129,7 @@ function suiviEnregistrer(cochees, depuis) {
 }
 function suiviPushover(choisies) {
   ecrire(CLE_SUIVI_PUSHOVER, JSON.stringify([...choisies]));
-  let chrome = [];
-  try { const d = JSON.parse(lire('cv-notifications-v1') || 'null'); if (d?.enabled && Array.isArray(d.strategies)) chrome = d.strategies; } catch {}
-  suiviEnregistrer(chrome, DEBUT_PUSHOVER_SITE);
-}
-function suiviAmorcer(cochees, since) {                  // appareil déjà abonné avant cette fonction : on part de l'abonnement
-  if (Object.keys(suiviLire()).length || !cochees.length) return;
-  const t = Date.parse(since);
-  suiviEnregistrer(cochees, Number.isFinite(t) ? t : Date.now());
+  suiviEnregistrer([], DEBUT_PUSHOVER_SITE);
 }
 
 // --- affichage
@@ -236,7 +227,7 @@ function rendreMesStrategies() {
   else document.querySelectorAll('#mes-periode input[data-p]').forEach(i => i.value = suiviPeriode()[i.dataset.p] || '');
   const sortie = document.getElementById('mes-contenu');
   if (!cles.length) {
-    sortie.innerHTML = '<p class="vide">Aucune stratégie suivie. Coche tes stratégies dans <button type="button" class="btn secondaire" data-aller="notifications">Notifications</button> puis « Enregistrer mes choix » : leurs paris s’ajoutent ici à partir de ce moment.</p>';
+    sortie.innerHTML = '<p class="vide">Aucune stratégie suivie. Coche tes stratégies dans <button type="button" class="btn secondaire" data-aller="notifications">Notifications</button> puis « Enregistrer pour Pushover » : leurs paris s’ajoutent ici à partir de ce moment.</p>';
     sortie.querySelector('[data-aller]').onclick = () => { ouvrir('notifications'); window.scrollTo(0, 0); };
     return;
   }

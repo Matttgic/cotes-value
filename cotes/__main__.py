@@ -2,7 +2,7 @@
 
     python -m cotes cycle [options]        # collecte, comparaison, paris, règlement si échu, site (scripts/cycle.py)
     python -m cotes reglement [options]    # règlement seul (cycle --seulement-reglement)
-    python -m cotes alertes [options]      # alertes Chrome, Pushover et webhook (scripts/envoyer_notifications.py)
+    python -m cotes alertes [options]      # alertes Pushover (scripts/envoyer_notifications.py)
     python -m cotes site [options]         # site depuis les données enregistrées, sans collecter
     python -m cotes archiver [options]     # archive mensuelle des données brutes (scripts/archiver_donnees_brutes.py)
     python -m cotes references [options]   # historique des références en release (cotes/depot/references.py)
@@ -26,7 +26,7 @@ COMMANDES = {
 AIDE = {
     "cycle": "collecte, comparaison, paris, règlement si échu, site",
     "reglement": "règlement seul (cycle --seulement-reglement)",
-    "alertes": "alertes Chrome, Pushover et webhook",
+    "alertes": "alertes Pushover",
     "site": "site depuis les données enregistrées, sans collecter",
     "archiver": "archive mensuelle des données brutes",
     "references": "historique des références : publier les jours terminés, ou les télécharger",

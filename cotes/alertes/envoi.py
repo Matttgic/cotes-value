@@ -1,8 +1,4 @@
-"""Transmet le flux public à l'expéditeur, authentifié par l'identité GitHub Actions.
-
-Aucune clé Web Push ou donnée d'abonnement n'est nécessaire dans GitHub.
-Une panne de notification ne doit pas interrompre la collecte ni le règlement.
-"""
+"""Envoie les alertes Pushover sans bloquer la collecte ni le règlement."""
 from __future__ import annotations
 
 import argparse
@@ -308,21 +304,6 @@ def recap_pushover(donnees: Path, paris: list[dict], envoyes: dict, env, mainten
         return {"actif": True, "envoye": False, "erreur": type(e).__name__}
 
 
-def statuts_web(paris: list[dict] | None, maintenant: datetime) -> list[dict]:
-    """Statuts vivants pour le web push (``notifications.json``) : toute prise des 3 dernières heures, alertée ou non ;
-    le service ne remplace que les notifications réellement envoyées et encore affichées (web/sw.js)."""
-    from cotes.alertes import statut as statut_mod
-    from cotes.notifications import empreinte_prix
-    if not paris:
-        return []
-    try:
-        envoyes = {empreinte_prix(p): p.get("decide_le") or p.get("detecte") for p in paris
-                   if p.get("statut") == "en_cours" and isinstance(p.get("decide_le") or p.get("detecte"), str)}
-        return statut_mod.statuts(paris, envoyes, maintenant)[:100]
-    except Exception:  # noqa: BLE001 - les statuts ne bloquent jamais l'envoi des alertes
-        return []
-
-
 def envoyer_et_journaliser(donnees: Path, destination: Path) -> dict:
     from cotes.depot.json_io import ecrire_json
     retenues: list = []
@@ -331,15 +312,12 @@ def envoyer_et_journaliser(donnees: Path, destination: Path) -> dict:
     except (OSError, ValueError):
         paris = None                                # chacun relit et gère l'erreur comme avant
     flux = preparer(donnees, retenues=retenues, paris_bruts=paris)
-    flux["statuts"] = statuts_web(paris, datetime.now(timezone.utc))
     ecrire_json(destination, flux)
-    push = pushover(donnees, flux, paris=paris)     # d'abord : c'est le canal le plus rapide
     debut = datetime.now(timezone.utc)
-    if os.environ.get("SERVEUR_DIRECT") == "oui":
-        # Serveur en direct : le service n'accepte l'envoi Chrome que de GitHub Actions. Pushover part, rien n'échoue.
-        bilan = {"ok": True, "chrome": "non transmises ici (serveur en direct)"}
-    else:
-        bilan = transmettre(flux)
+    push = pushover(donnees, flux, paris=paris)
+    bilan = {"ok": not push.get("echecs"), "envoyees": push.get("envoyees", 0)}
+    if not bilan["ok"]:
+        bilan["erreur"] = "Envoi Pushover en échec"
     fin = datetime.now(timezone.utc)
     # Données publiques de diagnostic uniquement, jamais d'abonnement ni de jeton.
     journal = {"prepare_le": flux["generated_at"], "envoi_demande_le": debut.isoformat(),
@@ -358,35 +336,9 @@ def signaler_echec(donnees: Path | None, erreur) -> None:
     ``etat.json`` › ``echecs_recents`` (page Santé). Message court, jamais de jeton (cotes/echecs.py)."""
     from cotes import echecs
     if donnees is not None:
-        echecs.enregistrer(donnees, "alertes_chrome", erreur)
+        echecs.enregistrer(donnees, "alertes_pushover", erreur)
     else:
-        echecs.annoter("alertes_chrome", echecs.message_court(erreur))
-
-
-def transmettre(flux: dict, env=None, ouvrir=urlopen) -> dict:
-    env = os.environ if env is None else env
-    url = env.get("ACTIONS_ID_TOKEN_REQUEST_URL", "")
-    credential = env.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "")
-    if not url.startswith("https://") or not credential:
-        return {"ok": False, "erreur": "Identité GitHub Actions indisponible"}
-    try:
-        sep = "&" if "?" in url else "?"
-        requete = Request(url + sep + urlencode({"audience": "cotes-value-notifications"}),
-                          headers={"Authorization": f"Bearer {credential}"})
-        with ouvrir(requete, timeout=20) as r:
-            token = json.load(r).get("value")
-        if not isinstance(token, str) or not token:
-            return {"ok": False, "erreur": "Identité GitHub invalide"}
-        requete = Request(API + "/dispatch", data=json.dumps(flux, ensure_ascii=False).encode(),
-                          headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
-        with ouvrir(requete, timeout=60) as r:
-            d = json.load(r)
-        # Liste blanche : ne jamais imprimer des jetons ou abonnements renvoyés par erreur.
-        return {k: d[k] for k in ("ok", "sent", "expired", "failed", "devices") if k in d}
-    except HTTPError as e:
-        return {"ok": False, "erreur": f"Service notifications HTTP {e.code}"}
-    except (URLError, OSError, ValueError, TypeError):
-        return {"ok": False, "erreur": "Service notifications indisponible"}
+        echecs.annoter("alertes_pushover", echecs.message_court(erreur))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -401,12 +353,14 @@ def main(argv: list[str] | None = None) -> int:
         for cle, nom in sorted(NOMS.items(), key=lambda x: x[1]):
             print(f"{cle}\t{nom}")
         return 0
+    if args.donnees is None:
+        p.error("--donnees est requis pour envoyer les alertes Pushover")
     try:
-        bilan = envoyer_et_journaliser(args.donnees,args.flux) if args.donnees else transmettre(json.loads(args.flux.read_text(encoding="utf-8")))
+        bilan = envoyer_et_journaliser(args.donnees, args.flux)
     except Exception as e:  # noqa: BLE001 - noté et annoncé, puis code 1 comme avant (étape non bloquante)
         signaler_echec(args.donnees, e)
         raise
     print(json.dumps(bilan, ensure_ascii=False))
     if not bilan.get("ok"):
-        signaler_echec(args.donnees, bilan.get("erreur") or "Envoi des alertes Chrome en échec")
+        signaler_echec(args.donnees, bilan.get("erreur") or "Envoi Pushover en échec")
     return 0 if bilan.get("ok") else 1

@@ -184,7 +184,7 @@ les blocs. Le choix est mémorisé.
 ## Serveur en direct (option)
 
 Un serveur Contabo aux États-Unis fait tourner la collecte en continu : un cycle toutes les 3 minutes environ,
-alertes Pushover en 1 à 2 minutes (les notifications Chrome restent réservées à GitHub Actions). GitHub reste
+alertes Pushover en 1 à 2 minutes. GitHub reste
 la roue de secours et reprend tout seul si le serveur s'arrête.
 [Le serveur, installer, vérifier](docs/serveur-direct.md).
 

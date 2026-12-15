@@ -1,10 +1,8 @@
 import pytest
-import io
 import json
 from datetime import timedelta
 
 from cotes.notifications import flux
-from scripts.envoyer_notifications import transmettre
 from tests.test_theodds import NOW, pari
 
 from pathlib import Path
@@ -53,22 +51,6 @@ def test_date_de_validation_reste_propre_a_chaque_strategie():
     b=flux([p],[p,q],{'base_uniques':{id(p)},'base_polymarket':{id(q)}},NOW)['alertes'][0]
     assert b['validations']['base_uniques']==p['detecte']
     assert b['validations']['base_polymarket']==q['detecte']
-
-
-def test_identite_github_et_aucun_secret_dans_le_diagnostic():
-    appels=[]
-    def ouvrir(req,timeout):
-        appels.append(req)
-        return io.BytesIO(json.dumps({'value':'jeton-secret'} if len(appels)==1 else
-             {'ok':True,'sent':0,'devices':0,'subscription':'secret-interdit'}).encode())
-    env={'ACTIONS_ID_TOKEN_REQUEST_URL':'https://example.test/token?x=1',
-         'ACTIONS_ID_TOKEN_REQUEST_TOKEN':'identite-secrete'}
-    r=transmettre({'alertes':[]},env,ouvrir)
-    assert r=={'ok':True,'sent':0,'devices':0}
-    assert 'audience=cotes-value-notifications' in appels[0].full_url
-    assert appels[1].get_header('Authorization')=='Bearer jeton-secret'
-    assert 'secret' not in json.dumps(r)
-    assert not transmettre({},env={})['ok']
 
 
 def prise_pin2(**kw):

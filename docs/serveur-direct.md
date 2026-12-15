@@ -244,7 +244,7 @@ Un arrêt volontaire de plus de 30 minutes donne une alerte : mettre le check en
 ## Limites
 
 - Le serveur ne règle pas les paris plus souvent : le règlement reste horaire.
-- Les notifications Chrome ne partent pas du serveur : le service qui les envoie n'accepte que GitHub Actions.
+- Les alertes navigateur ont été retirées ; les alertes sont envoyées via Pushover.
   Les alertes arrivent par Pushover (stratégies du bloc « Alertes Pushover »). Elles reviennent dès que
   GitHub reprend la main.
 - Un lancement à la main de « Collecte et comparaison » ou du règlement pendant que le serveur tourne est arrêté

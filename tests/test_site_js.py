@@ -349,3 +349,11 @@ const note=document.getElementById("bu-note-cotes").textContent;
 assert.ok(note.includes("Cote de 10 au plus : 2 paris") && note.includes("Cote supérieure à 10 : 2 paris"), note);
 assert.ok(note.includes("−20") || note.includes("-20"), note);
 ''')
+
+
+def test_page_notifications_ne_propose_plus_chrome():
+    section = MODELE.split('id="o-notifications"', 1)[1].split('</section>', 1)[0]
+    assert 'id="pushover-sauver"' in section
+    assert 'id="journal-reel"' in section
+    assert 'id="notif-activer"' not in section
+    assert '__NOTIFICATIONS_JS__' not in MODELE
