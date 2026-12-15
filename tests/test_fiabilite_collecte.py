@@ -253,13 +253,10 @@ def test_serveur_direct_maj_code_10_min_et_cycle_complet_5_min():
     assert SD.CYCLE_COMPLET_S == 300
 
 
-# --- D : Dérive sans bruit sur sources observées + Pushover sur pannes prolongées ---
+# --- D : La page Santé suit les incidents, sans envoi Pushover ---
 
-def test_derive_ignore_smarkets_et_olybet_pour_pushover_et_incidents(tmp_path, monkeypatch):
+def test_derive_suit_smarkets_sans_generer_incident(tmp_path, monkeypatch):
     monkeypatch.setenv("MEMOIRE_CHEMIN", str(tmp_path / "memoire"))
-    env = {"PUSHOVER_APP_TOKEN": "jeton", "PUSHOVER_USER_KEY": "cle"}
-    envois = []
-    ouvrir = lambda req, timeout=0: envois.append(req.data.decode()) or _Rep(200)
 
     def serie(n):
         return [{"bookmaker": "smarkets", "sport": "football", "match_id": f"s|{i}", "marche": "RESULTAT_1N2",
@@ -267,35 +264,26 @@ def test_derive_ignore_smarkets_et_olybet_pour_pushover_et_incidents(tmp_path, m
                 for i in range(n) for x in ("DOM", "NUL", "EXT")]
 
     etapes = {"smarkets": {"ok": True}}
-    res = None
     for i, n in enumerate([40] * 14 + [10] * 6):
-        m = derive.mesures_du_cycle(etapes, {"smarkets": serie(n)}, {})
-        res = derive.mettre_a_jour(tmp_path, m, T0 + timedelta(minutes=5 * i), env, ouvrir)
-    assert "smarkets" in res["constats"]                   # toujours suivi pour diagnostic
-    assert res["etapes"] == {}                             # pas d'incident sur la page Santé
-    assert res["alerte_envoyee"] is False and envois == [] # aucun spam Pushover
+        mesures = derive.mesures_du_cycle(etapes, {"smarkets": serie(n)}, {})
+        res = derive.mettre_a_jour(tmp_path, mesures, T0 + timedelta(minutes=5 * i))
+    assert "smarkets" in res["constats"]
+    assert res["etapes"] == {}
+    assert "alerte_envoyee" not in res
 
 
-def test_surveillance_alerte_pushover_sur_panne_prolongee_critique_et_retour(tmp_path, monkeypatch):
-    monkeypatch.setattr(surveillance, "SEUIL_CYCLES", 10)  # cadence serveur 1 min
-    env = {"PUSHOVER_APP_TOKEN": "jeton", "PUSHOVER_USER_KEY": "cle"}
-    envois = []
-    ouvrir = lambda req, timeout=0: envois.append(req.data.decode()) or _Rep(200)
-    panne_pin = {"pinnacle": {"ok": False, "erreurs": ["budget dépassé"]},
-                 "olybet": {"ok": False, "erreurs": ["HTTP 503"]}}
-    r1 = surveillance.surveiller(tmp_path, panne_pin, T0, env=env, ouvrir=ouvrir)
-    assert r1["messages"] == [] and envois == []
-    # 16 min plus tard (seulement 2 cycles, sous SEUIL_CYCLES=10) : Pinnacle atteint son seuil horloge (15 min)
-    r2 = surveillance.surveiller(tmp_path, panne_pin, T0 + timedelta(minutes=16), env=env, ouvrir=ouvrir)
-    assert r2["messages"] == ["Pinnacle en panne"] and r2.get("pushover_envoyees") == 1
-    assert len(envois) == 1 and "Pinnacle+en+panne" in envois[0]
-    # OlyBet (non joué) même après 10 cycles ne déclenche pas Pushover
-    for i in range(2, 11):
-        surveillance.surveiller(tmp_path, {"pinnacle": {"ok": False, "erreurs": ["budget dépassé"]},
-                                           "olybet": {"ok": False, "erreurs": ["HTTP 503"]}},
-                                T0 + timedelta(minutes=16 + i), env=env, ouvrir=ouvrir)
-    assert len(envois) == 1                                # pas d'alerte Pushover pour OlyBet
-    # Rétablissement de Pinnacle : notifié une fois sur Pushover
-    r3 = surveillance.surveiller(tmp_path, {"pinnacle": {"ok": True}, "olybet": {"ok": True}},
-                                 T0 + timedelta(minutes=30), env=env, ouvrir=ouvrir)
-    assert "Pinnacle rétablie" in r3["messages"] and len(envois) == 2
+def test_surveillance_journalise_panne_puis_retour_sans_pushover(tmp_path, monkeypatch):
+    monkeypatch.setattr(surveillance, "SEUIL_CYCLES", 3)
+    etapes = {"pinnacle": {"ok": False, "erreurs": ["budget dépassé"]}}
+    assert surveillance.surveiller(tmp_path, etapes, T0)["messages"] == []
+    assert surveillance.surveiller(tmp_path, etapes, T0 + timedelta(minutes=16))["messages"] == []
+    panne = surveillance.surveiller(tmp_path, etapes, T0 + timedelta(minutes=17))
+    assert panne == {"problemes": 1, "messages": ["Pinnacle en panne"]}
+    incidents = json.loads((tmp_path / surveillance.INCIDENTS).read_text())
+    assert incidents["en_cours"]["pinnacle"]["cycles"] == 3
+
+    retour = surveillance.surveiller(tmp_path, {"pinnacle": {"ok": True}}, T0 + timedelta(minutes=18))
+    assert retour == {"problemes": 0, "messages": ["Pinnacle rétablie"]}
+    incidents = json.loads((tmp_path / surveillance.INCIDENTS).read_text())
+    assert not incidents["en_cours"]
+    assert incidents["termines"][-1]["source"] == "Pinnacle"

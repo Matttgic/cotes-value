@@ -13,7 +13,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from cotes import controle
+from cotes import controle, defis
+from cotes.direct import boosts_sites
 from scripts import cycle
 
 VIDE = ([], {"ok": True, "erreurs": [], "requetes": 0})
@@ -59,6 +60,9 @@ def cycle_a_blanc(tmp_path, monkeypatch):
         raise AssertionError(f"réseau interdit dans le cycle à blanc : {args[1:]}")
 
     monkeypatch.setattr(socket.socket, "connect", connexion_interdite)
+    # Ces lectures annexes utilisent également des clients natifs, non interceptés par socket.connect.
+    monkeypatch.setattr(boosts_sites, "lire_tous", lambda *a, **k: ([], {}))
+    monkeypatch.setattr(defis, "lire_tous", lambda *a, **k: ([], {}))
     maintenant = datetime.now(timezone.utc)
     pinnacle, winamax = _lignes(maintenant)
     _controle_conforme(donnees, winamax, maintenant)
